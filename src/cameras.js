@@ -5,7 +5,7 @@ export const cameras = [
   ['Crossing', [8.4,1.7,-.68], [0,4.4,1], 81],
   ['Keel', [7,-6,12], [0,1,0], 71],
   ['Crown', [-4,13,-6], [0,6,3], 73],
-  ['Relay',[-8.56,1.69,.48],[-10.39,1.52,0],61],
+  ['Bulkhead',[-9.35,1.69,.48],[-13,1.68,0],61],
   ['Crew',[0,1.44,20.3],[0,1,17.3],41],
   ['Lounge',[-1.96,1.54,10.12],[-6.71,1.77,.2],69],
   ['Wachhund',[.25,1.66,6],[3.85,1.53,10],67],
@@ -13,15 +13,17 @@ export const cameras = [
   ['Bridge',[0,1.67,.5],[0,1.86,-7.5],62],
   ['Throttle',[-1.85,1.63,-8.7],[0,1.7,-12.4],66],
   ['Helm',[2.45,1.66,-4.6],[0,1.42,-7.46],62],
-  ['Engine lifts',[0,1.7,7],[0,1.65,12.4],65],
-  ['Bridge lifts',[0,1.7,0],[0,1.65,7.45],65],
+  ['Engine exit',[0,1.7,7],[0,1.65,12.4],65],
+  ['Bridge exit',[0,1.7,0],[0,1.65,7.45],65],
   ['Service Pistol',[0,1.66,24],[0,1.66,15.5],67],
   ['Chalk',[.56,1.6,19],[-1.62,1.66,19],65],
   ['Mystery',[-.7,1.61,9],[1.8,1.63,9],68],
-  ['Passage',[-1.65,1.66,11],[0,1.66,-12],67],
+  ['Passage',[0,1.66,14.25],[0,1.6,-4],67],
   ['Strike',[0,1.67,.5],[0,1.86,-7.5],62],
-  ['Aim',[0,1.66,24],[0,1.66,15.5],43]
+  ['Aim',[0,1.66,24],[0,1.66,15.5],43],
+  ['Radio',[0,1.66,4.64],[0,1.76,-3.5],64],
+  ['Lab',[0,1.66,4.64],[0,1.76,-3.5],64]
 ]
-export const deckAt=i=>i>=16?['hall','hall','hall','engine','bridge','hall'][i-16]:i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
-export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B','N','M','P','T','V']
-export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top'}
+export const deckAt=i=>i>=16?['hall','hall','hall','bridge','bridge','hall','radio','lab'][i-16]:i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
+export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B','N','M','P','T','V','Y','O']
+export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top',22:'left center',23:'right center'}

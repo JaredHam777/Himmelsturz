@@ -1,14 +1,18 @@
 export const names={
+  radio:'03  /  Radio Room',
+  lab:'06  /  Research Lab',
   hall:'04  /  Resonance Hall',
   engine:'02  /  Engine Room',
   bridge:'09  /  Command Bridge',
   lounge:'07  /  Observation Lounge'
 }
 export const stops=[
-  ['hall','Power both lift relays','Port → Engine room','Starboard → Lounge'],
-  ['engine','Start the engines at the fan','Port → Hall','Starboard → Bridge'],
-  ['bridge','Set the course at the helm','Port → Lounge','Starboard → Engine room'],
-  ['lounge','Hold for one full wave','Port → Bridge','Starboard → Hall']
+  ['hall','Collect points to open doors','Port → Engine','Starboard → Lounge'],
+  ['engine','Start the engines at the fan','Port walk','300 pts'],
+  ['radio','Tune three radio signals','Forward walk','250 pts'],
+  ['lab','Optional serum · +50 HP','Aft walk','250 pts'],
+  ['bridge','Set the course at the helm','Through radio room','400 pts'],
+  ['lounge','Hold for one full wave','Starboard walk','350 pts']
 ]
 export function guide(run,el){
   const chart=el('chart')
@@ -28,17 +32,16 @@ export function guide(run,el){
   addEventListener('keydown',e=>{
     if(e.code!=='Tab'||!run.active)return
     e.preventDefault()
-    if(!el('lift').hidden)return
     chart.hidden=false
   })
   addEventListener('keyup',e=>{if(e.code==='Tab')close()})
   addEventListener('blur',close)
   let last=''
   return ()=>{
-    const visible=run.active&&el('lift').hidden
+    const visible=run.active
     el('location').hidden=!visible
     if(!visible){close();return}
-    const done=[run.equipment.boosted,run.enginesRunning,run.courseLocked,run.beaconSent]
+    const done=[run.opened.size>0,run.enginesRunning,run.clearance,run.serum,run.courseLocked,run.beaconSent]
     const state=run.deck+done.join()
     if(state===last)return
     last=state

@@ -1,6 +1,6 @@
 # Himmelsturz
 
-A Three.js survival prototype aboard a fictional 1947 research airship. Explore the resonance hall and its four catwalks, the engine room, the command bridge and the observation lounge. See [milestones and release checks](MILESTONES.md). The upper gantries remain scenery.
+**Version 0.9.0** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -14,27 +14,51 @@ A Three.js survival prototype aboard a fictional 1947 research airship. Explore 
 
 ## Controls
 
-Click Enter hall. Move with WASD, sprint with Shift and hold Tab for the directory. Hold the right mouse button to aim, click or hold left mouse to fire and press R to reload. Headshots deal double damage. A defeat earns 100 points, or 150 for a headshot. Escape pauses the game. Choosing a camera resets the run.
+Select **Enter hall** to start. Watch for orange hatches and sparks on the floor before crew members emerge. Follow the objective arrow and look toward a nearby door, fixture or chalk outline to see its prompt.
+
+| Input | Action |
+| --- | --- |
+| WASD, mouse | Move and look |
+| Shift, Space | Sprint and jump |
+| Left mouse, right mouse | Click or hold to fire, hold to aim |
+| F | Melee |
+| R | Reload early. An empty slot reloads automatically if it has reserves. |
+| Mouse wheel or Q | Swap between the starter and secondary slots |
+| E | Open a door, operate a station, buy equipment or claim a prize |
+| G | Refill the selected slot at a chalk outline |
+| Hold Tab | Show the deck chart and objective progress while play continues |
+| Escape | Pause. Choose Resume to continue. Choosing a camera resets the run. |
+
+A defeat earns 100 points. Headshots deal double damage and earn 150 points on a defeat. After a fatal hit the camera falls to the deck. Choose **Try again** after the short debrief to begin a fresh run.
+
+### Chapter 1 route
+
+Start in **Resonance Hall** facing forward along the central catwalk. Door prices are paid once per run. Closed doors block movement and hits. Walking between rooms keeps the wave running.
+
+| Destination | Route from the hall | Door price | What to do inside |
+| --- | --- | ---: | --- |
+| Engine room | Port, left at the central crossing | 300 | Start the engines by the fan for double damage, restored reserves and 250 points. |
+| Radio room | Forward past the tower | 250 | Watch the moving marker and press E inside the band three times to decode flight clearance for 250 points. If you miss, retry on the next sweep. |
+| Command bridge | Continue through the radio room | 400 | Once the engines are running and clearance is decoded, set the course at the helm for 250 points. |
+| Observation lounge | Starboard, right at the central crossing | 350 | After setting the course, finish the current wave here and stay for the entire next wave to send the beacon. |
+| Research lab | Aft, behind your starting position | 250 | Optional serum restores health and raises maximum HP to 150. |
+
+Leaving the lounge early resets transmission progress. Sending the beacon completes Chapter 1, awards 1,000 points and refills reserves. Endless survival begins after a ten-second break. Press Escape to view your result.
 
 ### Stores
 
-Five illuminated chalk plaques and one mystery box serve the four decks. Use E to buy or equip, F at any plaque to refill the current gun and Q to swap between the starter and the secondary slot. The starter refill costs 100 points. Other refills cost 150. If both slots are empty, F grants an emergency pistol supply. The twelve models are fictional period designs.
+The twelve fictional period designs share two inventory slots. Your starter stays available when you replace the secondary. At any chalk outline, **G** refills the selected slot for 100 points for the starter or 150 for a secondary. When every slot and its reserves are empty, G grants a free emergency starter supply.
 
-| Deck | Stock |
+| Room | Stock |
 | --- | --- |
 | Hall | Dienst 44 behind the starting position, Kurier ahead on the left and the mystery box farther down the right rail |
 | Engine room | Donnerpaar |
 | Bridge | Luchs |
 | Lounge | Wachhund |
 
-The box costs 600 points. Wait for the selection to settle and press E within 12 seconds to claim the prize. Accepting a new secondary replaces the old one. Your starter stays available.
+The box costs 600 points. Wait for the selection to settle and press E again within 12 seconds to claim the prize.
 
-### Mission
-
-1. Power both hall relays with E for 200 points each. This restores health and reserves and doubles damage.
-2. Walk forward into a powered door or press E nearby. The moving passage gives a view into the next room. W accelerates, S reverses and A/D move laterally. Decks use separate coordinate systems. Combat pauses in transit.
-3. Take the port route to the engine room and use the throttle. Take the starboard route to the bridge and set a course at the helm. Both objectives award 250 points each.
-4. Take the port route into the lounge. Finish the current wave and stay for the entire following wave. Leaving early resets transmission. The beacon completes Chapter 1, grants 1,000 points and refills reserves. Endless survival follows a ten-second break. Escape shows the chapter result. The starboard passage returns to the hall.
+### Display
 
 Open Settings before starting or while paused. Native resolution follows the screen pixel ratio up to 8,294,400 pixels. Select 125% or 150% for supersampling or 75% for performance. The menu reports the actual render dimensions. Turning off flashes freezes the electrical effects.
 
@@ -44,9 +68,21 @@ See [audio sources and review](AUDIO.md) for the CC0 recordings and the listenin
 
 ## Review cameras
 
-Press 1–9, 0, J, K, L, semicolon, U, I or B to change views and H to hide the overlay. Append `?cam=2` for Gantry or `?review&cam=2` for a fixed animation frame with controls hidden. C toggles a draggable concept comparison on views 1, 2, 9, J and K. Use `?cam=1&compare=1` for a direct link. Camera 7 inspects the port relay. Camera 8 poses all three crew variants in the browser only. Camera 9 looks along the lounge windows and B previews the starting service pistol and 0 previews the Wachhund. N, M, P, T and V inspect the chalk shop, box, passage, storm and aim view. J and K frame the engine room and bridge against art/decks.png at 2:1. L and semicolon inspect the throttle and helm. U and I look back at the lifts. See src/cameras.js. Compare Approach and Gantry at 3:2 with the upper-right and lower-left panels of art/concept.png.
+Open **Cameras** from the menu or use the shortcuts below. Press H to hide the overlay. The [camera registry](src/cameras.js) lists the positions, framing and room for each view.
 
-Install Chromium with `npx playwright install chromium`. Run `npm test -- --pair` for just those two views or `npm test` for all 22 PNGs under review/ and a pointer-lock gameplay smoke test.
+| Camera numbers | Keys | Views in order |
+| --- | --- | --- |
+| 1–6 | 1–6 | Approach, Gantry, Resonance, Crossing, Keel, Crown |
+| 7–10 | 7, 8, 9, 0 | Bulkhead, Crew, Lounge, Wachhund |
+| 11–16 | J, K, L, semicolon, U, I | Engine, Bridge, Throttle, Helm, Engine exit, Bridge exit |
+| 17–22 | B, N, M, P, T, V | Service Pistol, Chalk, Mystery, Passage, Strike, Aim |
+| 23–24 | Y, O | Radio, Lab |
+
+Use the camera number in the URL. For example, `?cam=2` opens Gantry and `?review&cam=2` freezes the scene with the controls hidden. Press C to drag a divider between the reference art and the live render, or append `&compare=1` to a camera URL. The [hall and lounge sheet](art/concept.png) covers 1, 2 and 9 at 3:2. The [engine and bridge sheet](art/decks.png) covers J and K at 2:1. The [radio and lab sheet](art/cabins.png) covers Y and O at 1:1.
+
+Install Chromium with `npx playwright install chromium`. Run `npm test` for the gameplay and audio checks, all 24 PNGs under `review/`, and a pointer-lock smoke test. To capture fewer views, use `node tools/review.js --pair` for Approach and Gantry, or use a room flag such as `--radio` or `--lab`.
+
+Run `node tools/poses.js` to compare four frames per model in `review/Poses.png` and check that every reload returns to idle.
 
 Run `npm run desktop` for 1920 × 1080 camera captures and an opening gameplay screenshot under review/desktop. It reports the WebGL renderer and antialiasing state and fails on browser shader errors.
 
@@ -55,9 +91,7 @@ Run `npm run desktop` for 1920 × 1080 camera captures and an opening gameplay s
 Use a separate background process from this directory. Save hand edits separately as these commands regenerate the named files.
 
 - `blender -b --python-exit-code 1 -P tools/coil.py` creates art/Resonanz.blend and public/coil.glb.
-- `npm test -- --export` also exports all four rooms to review/ as GLBs.
-- `blender -b --python-exit-code 1 -P tools/stage.py` builds art/Hall.blend with grouped geometry and twelve cameras. Append `-- --engine` or `-- --bridge` to rebuild the corresponding art/Engine.blend or art/Bridge.blend with three cameras each. The chamber is generated in src/hall.js. Patina, atmospheric effects, electrical arcs and gameplay are rendered in the browser.
+- `node tools/review.js --export` exports the six rooms as separate GLBs under `review/`. Add a room flag such as `--lounge` to export only that room.
+- `blender -b --python-exit-code 1 -P tools/stage.py` imports the hall GLB and creates `art/Hall.blend`. Append `-- --engine`, `-- --bridge`, `-- --lounge`, `-- --radio` or `-- --lab` for the corresponding room. Each export includes the cameras assigned to that room in the camera registry.
 
-- `npm test -- --lounge --export` captures both lounge views and writes review/Lounge.glb. Run `blender -b --python-exit-code 1 -P tools/stage.py -- --lounge` to regenerate art/Lounge.blend. The lounge geometry is defined in src/lounge.js. The mountains are a generated panorama. The first-person meter renders separately in the browser.
-
-Crew use articulated procedural meshes. Sound is synthesized locally on play.
+Use the game for final comparisons. It renders the procedural crew, first-person animations, material weathering, electrical effects, storms and HUD. The Blender copies are editable staging scenes.

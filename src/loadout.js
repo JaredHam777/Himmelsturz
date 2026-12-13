@@ -17,10 +17,10 @@ export function loadout(){
       return prize<0?'[E] Mystery box  ·  600 pts':'[E] Take '+guns[prize].name+'  ·  '+Math.ceil(elapsed)+'s'
     }
     const gun=guns[shop.gunId]
-    if(slots.every(s=>!s.ammo&&!s.reserve))return '[F] Emergency pistol supply  ·  Free'
+    if(slots.every(s=>!s.ammo&&!s.reserve))return '[G] Emergency pistol supply  ·  Free'
     const same=item().id===shop.gunId
     return (same?'':shop.gunId===0?'[E] Service pistol  ·  ':'[E] '+gun.name+'  '+gun.price+' pts  ·  ')+
-      (same?'[E/F]':'[F]')+' Refill '+model().name+'  '+(item().id?150:100)+' pts'
+      (same?'[E/G]':'[G]')+' Refill '+model().name+'  '+(item().id?150:100)+' pts'
   }
   function buy(shop,points,refill=false){
     const id=shop.gunId
@@ -29,7 +29,7 @@ export function loadout(){
       if(prize>=0){
         equip(prize)
         prize=-1
-        return [0,model().name+' equipped  ·  Q swaps']
+        return [0,model().name+' equipped  ·  Wheel swaps']
       }
       if(points<600)return [0,'Need '+(600-points)+' more pts']
       const pool=guns.map((_,i)=>i).filter(i=>i>0&&i!==slots[1]?.id)
@@ -54,7 +54,7 @@ export function loadout(){
     if(slots.some(s=>s.id===id)){index=id?1:0;remaining=0;return [0,model().name+' equipped']}
     if(points<guns[id].price)return [0,'Need '+(guns[id].price-points)+' more pts']
     equip(id)
-    return [guns[id].price,model().name+' equipped  ·  Q swaps']
+    return [guns[id].price,model().name+' equipped  ·  Wheel swaps']
   }
   function tick(dt){
     if(spin>0)spin=Math.max(0,spin-dt)

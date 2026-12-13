@@ -6,7 +6,7 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 | --- | --- | --- | --- |
 | Basic playable prototype | 1–3 days | Passed | Start from menu, move, aim, hit a crew member, score, pause and restart. |
 | Functional round-based survival | 3–7 days | Passed | Clear successive waves, earn and spend points, take damage, die, reset and retain best wave. |
-| Detailed playable airship | 1–2 weeks | Passed in 0.6.0 | Traverse four distinct rooms, operate each station in order, send beacon and return alive. Check all eight lift directions, pursuit, readable exits and desktop renders. |
+| Detailed playable airship | 1–2 weeks | Passed in 0.6.0, expanded in 0.9.0 | Walk between six rooms, operate the engine, radio and helm, transmit from the lounge and visit the optional lab. Check pursuit, readable exits and desktop renders. |
 | First ground destination and docking | 1–2 weeks | Next | Start aboard, watch approach and docking, walk ashore, survive a wave, complete a ground objective and reboard. Check departure, missed boarding, repeated visits and run state. |
 | Polished single-player vertical slice | 3–6 weeks | Open | First-time players can finish a full ship and shore mission unaided. Record their route, deaths and confusion. Profile frame times on named hardware, verify audio cues, resolve progression blockers and repeat the run. |
 | Full multi-location experience | 2–4 months | Open | Complete a circuit through multiple distinct ground stops with persistent progression. Verify every departure, return and missed ride. |
@@ -14,10 +14,18 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 
 ## Repeatable release checks
 
-1. Run `node tools/game-test.js` for movement, combat, invalid actions, pursuit, lift links, pause, death and reset. Run `node tools/route-test.js` to navigate from spawn using movement, mouse and interaction inputs. Both run on every Pages push.
-2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 22 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
-3. Run `node tools/desktop.js airship 11,12,13,14`. Compare the PNGs with [the deck concept](art/decks.png) and inspect the lift views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
+1. Run `node tools/game-test.js` for movement, combat, invalid actions, pursuit, gate collision, jumping, melee, refills, wheel swaps, pause, death and reset. Run `node tools/route-test.js` to navigate from spawn using movement, mouse and interaction inputs. Both run on every Pages push.
+2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 24 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
+3. Run `node tools/desktop.js airship 11,12,13,14,15,16,23,24`. Compare the PNGs with [the deck concept](art/decks.png) and [the radio and lab concept](art/cabins.png). Inspect the exit views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
+
+## 0.9.0 connected airship · 2026-12-12
+
+The six rooms now occupy one continuous map. Five paid doors replace timed lift travel. The crew pursue the player through open doors. At the radio, press E while the marker is inside the band three times to earn flight clearance. A miss allows another attempt on the next sweep. The optional lab serum raises maximum health to 150. Setting the course and holding the lounge for a full wave still completes Chapter 1.
+
+The movement and equipment pass adds jumping, sprint and landing motion, melee on F, refills on G, wheel swapping and a falling camera on death. `node tools/loadout-test.js`, `node tools/game-test.js` and `node tools/route-test.js` passed locally. One scripted run at each of 20, 60 and 120 simulation updates per second reached the lab after the beacon in 98, 89 and 89 simulated seconds respectively. All three reached wave 5 with 150 HP. The scripted player tracks crew positions for aim. These checks establish reachability and state continuity. Human difficulty and rendering performance still need separate playtests.
+
+The 24 camera checks passed. The 1080p review used SwiftShader with antialiasing. Comparing Radio and Lab with the concept showed a deliberate difference in Radio. Side desks leave the central bridge route clear. Exit checks caught reversed wayfinding signs and a plain connector floor. Both were corrected and rechecked. The packaged app displayed the E prompt above the shop and hid it while Tab was held. The reload pose sheet covers all twelve designs, with independent support-hand movement and an automated return-to-idle check. The hands remain stylized. Check whether prompts stay readable in motion and whether the crew remain visible during changes in lighting. Ask a first-time player to tune the radio, distinguish G from F and complete the lounge hold without coaching. Docking, ground exploration and reboarding remain the next milestone.
 
 ## 0.8.0 playtest response · 2026-12-12
 

@@ -12,7 +12,7 @@ try {
   page.on('pageerror',e=>{console.error(e);errors.push(e)})
   page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
   await mkdir('review',{recursive:true})
-  const filter=['hall','lounge','bridge','engine'].find(d=>process.argv.includes('--'+d))
+  const filter=['hall','lounge','bridge','engine','radio','lab'].find(d=>process.argv.includes('--'+d))
   const first=filter?cameras.findIndex((_,i)=>deckAt(i)===filter):0
   await page.goto(server.resolvedUrls.local[0]+'?review&cam='+(first+1))
   await page.waitForSelector('body[data-render]',{state:'attached'})
@@ -58,6 +58,13 @@ try {
       if(crop!==(i===10?'50% 100%':'50% 0%'))throw Error('Deck crop '+crop)
       await page.keyboard.press('c')
     }
+    if(i===22||i===23){
+      await page.keyboard.press('c')
+      await page.waitForSelector('#compare.square')
+      const crop=await page.locator('#reference').evaluate(o=>getComputedStyle(o).backgroundPosition)
+      if(crop!==(i===22?'0% 50%':'100% 50%'))throw Error('Cabin crop '+crop)
+      await page.keyboard.press('c')
+    }
     if(i===8){
       await page.keyboard.press('c')
       await page.waitForSelector('#compare')
@@ -74,7 +81,7 @@ try {
   }
   await writeFile('review/metrics-'+(filter||'all')+'.json',JSON.stringify(report,null,2))
   if(process.argv.includes('--export')){
-    for(const id of filter?[filter]:['hall','lounge','engine','bridge']){
+    for(const id of filter?[filter]:['hall','lounge','engine','bridge','radio','lab']){
       const data=await page.evaluate(d=>window.exportHall(d),id)
       await writeFile('review/'+id[0].toUpperCase()+id.slice(1)+'.glb',Buffer.from(data,'base64'))
     }

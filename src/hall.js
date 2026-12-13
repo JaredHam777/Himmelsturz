@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
-import {installRelays} from './relays.js'
 import {foundryFinish} from './finish.js'
 const V = (...a)=>new T.Vector3(...a)
 export async function hall(scene){
@@ -115,29 +114,8 @@ export async function hall(scene){
       }
     }
   }
-  // Stitched envelopes and suspension lines
-  const fabric=metal(0x4c5e79,.28)
-  const seam=new T.CylinderGeometry(1,1,1,56)
-  const bladder=new T.CylinderGeometry(1,1,1,128,480,true)
-  const verts=bladder.attributes.position
-  for(let i=0;i<verts.count;i++){
-    const x=verts.getX(i),z=verts.getZ(i),d=verts.getY(i)*120
-    const a=Math.atan2(z,x)
-    const tuck=Math.pow(Math.cos(d*Math.PI/3),16)
-    const radius=1.01-.024*tuck+.0035*Math.sin(56*a+Math.sin(d*3))+.0017*Math.sin(d*17+9*a)
-    verts.setXYZ(i,x*radius,d/120,z*radius)
-  }
-  bladder.computeVertexNormals()
+  // Keep the gallery under the deck; both side runs now continue into rooms.
   for(const s of [-1,1]){
-    beam(fabric,[s*21,7,-60],[s*21,7,60],9.4,bladder)
-    for(let z=-54;z<=54;z+=3){
-      beam(steel,[s*21,7,z],[s*21,7,z+.085],9.32,seam)
-      beam(black,[s*12,13,z],[s*9,-9,z+4],.045)
-    }
-    for(let i=-5;i<=5;i++){
-      const x=s*(21-9.52*Math.cos(i*.23)),y=7+9.52*Math.sin(i*.23)
-      beam(steel,[x,y,-60],[x,y,60],.043)
-    }
     for(let z=-32;z<=32;z+=8){
       if(Math.abs(z)>8)beam(black,[s*8,10,z],[s*1.6,-.4,z+4],.035)
       for(let k=0;k<3;k++){
@@ -166,12 +144,6 @@ export async function hall(scene){
     }
   }
   for(const s of [-1,1]){
-    for(const z of [-38,38]){
-      box(steel,0,2,z,7,6,1)
-      box(black,0,1.5,z-s*.51,2.9,3,.1)
-      box(gold,0,3.1,z-s*.52,3,.14,.12)
-      for(let k=-2;k<=2;k++)box(steel,k*.52,1.5,z-s*.58,.46,2.88,.15)
-    }
     for(const z of [-24,-16,-8,8,16,24]){
       for(const y of [-12,-5,12]){
         beam(steel,[s*8,y,z],[s*8,y+3,z+8],.17,cube)
@@ -238,7 +210,7 @@ export async function hall(scene){
         beam(gold,pos(s*1.5,0,w),pos(s*1.5,1.09,w),.054)
         for(const h of [.55,1.05])beam(gold,pos(s*1.5,h,w-.086),pos(s*1.5,h,w+.086),.068)
         slab(black,s*1.5,.12,w,.16,.24,.16)
-        if((w+end)%4===0)lamp(...pos(s*1.5,1.07,w))
+        if((w+end)%4===0)lamp(...pos(s*1.525,1.07,w))
         if(w<end)beam(steel,pos(s*1.5,-.32,w),pos(s*1.5,-1,w+2),.085)
       }
       slab(steel,s*1.5,-1,0,.15,.14,length)
@@ -247,12 +219,7 @@ export async function hall(scene){
   for(const s of [-1,1]){
     bridge(0,0,s*22,32)
     bridge(s*11,0,0,10,true)
-    // Grilled lift gates mark the end of the accessible deck.
-    for(const z of [-1.55,1.55])box(steel,s*10.6,2,z,.36,4,.3)
-    for(const h of [.15,1.1,3.5])box(gold,s*10.6,h,0,.15,.12,3.2)
-    for(let j=-6;j<=6;j++)box(steel,s*10.6,1.75,j*.225,.09,3.5,.055)
-    lamp(s*10.6,3.57,0)
-    box(black,s*18,-9,0,.7,20,115)
+    box(black,s*18,-10,0,.7,18,115)
     for(let k=-48;k<=48;k+=4){
       beam(steel,[s*16,-18,k],[s*16,-1,k],.33,cube)
       beam(steel,[s*16,-14,k],[s*16,-2,k+4],.23,cube)
@@ -295,7 +262,6 @@ export async function hall(scene){
   for(let i=-6;i<6;i++)for(let j=-6;j<6;j++)box(steel,i+.5,-.16,j+.5,.98,.32,.98)
   beam(black,[0,-20,0],[0,-.2,0],3.5)
   for(let y=-18;y<0;y+=2)beam(edge,[0,y,0],[0,y+.19,0],3.8)
-  installRelays(scene,{box,beam,light,glow,steel,edge,black,gold})
   for(const {geo,mat,list} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,list.length)
     list.forEach((m,i)=>mesh.setMatrixAt(i,m))

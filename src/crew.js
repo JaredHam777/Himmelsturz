@@ -375,13 +375,22 @@ export function createCrew(index=0){
   const actor=models[variant].clone(), joints={}
   actor.traverse(o=>{joints[o.name]=o})
   actor.scale.y=[1.04,1.055,1.07][variant]
+  // Keep navigation and pooling on the actor root. The rig can slide and
+  // turn during a fall without moving the gameplay position.
+  const rig=new T.Group()
+  rig.add(...actor.children)
+  actor.add(rig)
   const updateShadows=contactPatches(actor,joints)
   const offset=index*2.39
   let lastTime=0, hitTime=-Infinity, fallPose=null
   actor.userData.flinch=()=>{hitTime=lastTime}
   actor.userData.animate=(time,speed=1)=>{
     if(fallPose || time<lastTime || time-lastTime>.5)hitTime=-Infinity
-    fallPose=null
+    if(fallPose){
+      rig.position.set(0,0,0)
+      rig.rotation.set(0,0,0)
+      fallPose=null
+    }
     lastTime=time
     joints.ember.visible=true
     const recoil=Math.sin(pi*Math.min(1,(time-hitTime)/.24))
@@ -408,31 +417,60 @@ export function createCrew(index=0){
     }
     updateShadows()
   }
-  // Fold the knees before the torso hits the deck. Preserve the active stride
-  // on the first frame and interpolate from that pose regardless of frame rate.
-  actor.userData.collapse=progress=>{
+  // Sample the last walk pose once. Every stage is driven by normalized time,
+  // so a missed frame cannot impart extra momentum or change the resting pose.
+  actor.userData.collapse=(progress,direction,critical=false)=>{
     const p=T.MathUtils.clamp(progress,0,1)
     if(!fallPose){
-      fallPose={}
-      for(const [key,obj] of Object.entries(joints))fallPose[key]=[obj.position.y,...obj.rotation.toArray()]
+      const impulse=direction?new T.Vector3(direction.x,0,direction.z):new T.Vector3()
+      impulse.applyQuaternion(actor.quaternion.clone().invert())
+      if(impulse.lengthSq()<.001)impulse.set(0,0,-1)
+      impulse.normalize()
+      const turn=T.MathUtils.clamp(Math.atan2(-impulse.x,-impulse.z),-1.4,1.4)
+      const variation=Math.cos(offset+lastTime*1.8)
+      const start={}
+      for(const [name,bone] of Object.entries(joints))start[name]=bone.rotation.clone()
+      fallPose={start,base:joints.coat.position.y,impulse,critical,
+        turn:turn+.16*variation,variation,impact:(critical ? .53:.625)+variation*.026}
     }
-    const ease=T.MathUtils.smoothstep(p,0,.92)
-    const bounce=.028*Math.sin(pi*T.MathUtils.smoothstep(p,.88,1))
-    function pose(name,h,x,y,z,blend=ease){
-      const [py,rx,ry,rz]=fallPose[name], obj=joints[name]
-      const mix=(a,b)=>T.MathUtils.lerp(a,b,blend)
-      obj.position.y=mix(py,h)+(bounce+.245*Math.sin(pi*ease))*(name==='coat'||name.startsWith('leg')?1:0)
-      obj.rotation.set(mix(rx,x),mix(ry,y),mix(rz,z))
+    const {start,base,impulse,turn,variation,impact}=fallPose
+    const snap=fallPose.critical
+    const smooth=(a,b)=>T.MathUtils.smoothstep(p,a,b)
+    const contact=T.MathUtils.clamp((p-.115)/(impact-.115),0,1)
+    const settle=smooth(impact,.97)
+    const kick=Math.sin(pi*smooth(0,.31))
+    const bounce=Math.sin(pi*smooth(impact,impact+.18))
+    const slide=(snap ? .38:.23)*(1-(1-Math.min(1,p/.8))**2)
+    rig.position.copy(impulse).multiplyScalar(slide)
+    rig.rotation.y=turn*smooth(.02,impact+.1)
+    const y=T.MathUtils.lerp(base,.155,contact**1.83)+.036*bounce
+    const pose=(name,x,y,z,f)=>{
+      const a=start[name]
+      joints[name].rotation.set(T.MathUtils.lerp(a.x,x,f),T.MathUtils.lerp(a.y,y,f),T.MathUtils.lerp(a.z,z,f))
     }
-    joints.ember.visible=p<.35
-    pose('coat',.165,-1.57,.05,.04,T.MathUtils.smoothstep(p,.08,.94))
-    pose('skull',.552,[-.49,-.675,-.73][variant],.64,.12)
+    joints.ember.visible=p<(snap ? .08:.24)
+    joints.coat.position.y=y
+    pose('coat',-1.565+.06*bounce,.07*variation,.16*variation*(1-settle),smooth(.055,impact+.065))
+    joints.coat.rotation.x-=kick*(snap ? .38:.17)
+    pose('skull',-.23+.13*bounce,.68*variation,.21*variation,smooth(.08,impact+.19))
+    joints.skull.rotation.x-=(snap ? .64:.33)*kick
     for(const s of [-1,1]){
-      pose('leg'+s,.165,-1.514,0,.18*s)
-      pose('shin'+s,-.397,.008,0,0)
-      pose('foot'+s,-.396,.22,0,0)
-      pose('arm'+s,.426,.63,0,s===1?1.16:-.936)
-      pose('hand'+s,-.288,-.18,0,.26*s)
+      const side=s*variation
+      const lag=.045*side
+      const bend=.74*Math.sin(pi*smooth(.085+lag,impact+.26+lag))
+      // The knees flex as the pelvis drops. The feet skid ahead, then settle
+      // independently after the shoulders and head contact the deck.
+      const thigh=joints['leg'+s]
+      thigh.position.y=y
+      const reach=Math.acos(T.MathUtils.clamp((y-.115)/(.793*Math.cos(bend)),0,1))
+      pose('leg'+s,-reach-bend,.052*s,.21*s+.09*variation,smooth(0,.24))
+      pose('shin'+s,2*bend,0,0,smooth(0,.24))
+      const ankle=T.MathUtils.lerp(reach-bend,.17+.26*side,smooth(impact-.095,impact+.26))
+      pose('foot'+s,ankle,.19*s,0,smooth(0,.22))
+      const land=smooth(.095+lag,impact+.23+lag)
+      pose('arm'+s,.1,0,s*(.99+.41*side),land)
+      joints['arm'+s].rotation.x-=kick*(.33+.17*side)
+      pose('hand'+s,.05,.15*s,.3*s,smooth(.22+lag,impact+.29+lag))
     }
     updateShadows()
   }

@@ -1,11 +1,11 @@
 """Prepare an editable Blender copy without creating thousands of objects in the live session."""
 import bpy, os, sys
-model=next((m for m in ['Engine','Bridge','Lounge'] if '--'+m.lower() in sys.argv),'Hall')
+model=next((m for m in ['Engine','Bridge','Lounge','Lab','Radio'] if '--'+m.lower() in sys.argv),'Hall')
 from collections import defaultdict
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(f'review/{model}.glb'))
 scene=bpy.context.scene
-scene.name="Himmelsturz | "+dict(Hall="Resonance Hall",Lounge="Observation Lounge",Engine="Engine Room",Bridge="Command Bridge")[model]
+scene.name="Himmelsturz | "+dict(Hall="Resonance Hall",Lounge="Observation Lounge",Engine="Engine Room",Bridge="Command Bridge",Radio="Radio Room",Lab="Research Lab")[model]
 groups=defaultdict(list)
 for o in scene.objects:
     if o.type=='MESH':
@@ -34,7 +34,7 @@ for data, objects in groups.items():
     discard.extend(objects[1:])
 bpy.data.batch_remove(ids=discard)
 cameras=[o for o in scene.objects if o.type=='CAMERA']
-assert len(cameras)==(dict(Hall=12,Lounge=2,Engine=4,Bridge=4)[model])
+assert len(cameras)==(dict(Hall=12,Lounge=2,Engine=3,Bridge=5,Radio=1,Lab=1)[model])
 scene.camera=next(o for o in cameras if o.name==('Approach' if model=='Hall' else model))
 scene.render.resolution_x=2000 if model in ('Bridge','Engine') else 1500
 scene.render.resolution_y=1000

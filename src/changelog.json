@@ -1,5 +1,16 @@
 [
   {
+    "id": "one-airship-09",
+    "date": "2026-12-12",
+    "title": "One continuous airship",
+    "notes": [
+      "Walk through six connected rooms. Spend points at marked doors and watch for crew following you between decks.",
+      "Restore engine power, tune three signals in Radio, set the helm and defend the lounge. Visit the lab for extra health.",
+      "Use E at highlighted objects, G for supplies, F for melee and Space to jump. Scroll or press Q to switch between two weapons.",
+      "New glove and reload animations, stronger sprint movement, blood impacts and falling crew make close encounters easier to read."
+    ]
+  },
+  {
     "id": "quartermaster-08",
     "date": "2026-12-12",
     "title": "The quartermaster's stores",

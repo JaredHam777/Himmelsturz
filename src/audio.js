@@ -63,7 +63,7 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
   }
   function deck(id){
     room=id
-    if(playing)bed.gain.setTargetAtTime(({hall:.055,bridge:.04,lounge:.031,engine:.13})[id],ctx.currentTime,.3)
+    if(playing)bed.gain.setTargetAtTime(({hall:.055,bridge:.04,lounge:.031,engine:.13,lab:.04,radio:.036})[id],ctx.currentTime,.3)
   }
   function start(){
     if(playing||!bank)return
@@ -143,5 +143,5 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     playing=false
     timer=setTimeout(pause,3200)
   }
-  return {breach,deck,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
+  return {swing:()=>play("drop",.19,1.42),breach,deck,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
 }

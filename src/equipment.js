@@ -45,8 +45,9 @@ export function createEquipment(){
   })
   const brass=metal(0xb2712a,0xffedb0,60), gold=metal(0xe3a64c,0xffedb0,66)
   const nickel=metal(0x424453,0x9d98a2)
-  const glove=metal(0x221d21,0x393037,16), seam=metal(0x594239,0x46352c,15)
-  const sleeve=metal(0x28303d,0x191923,12)
+  const glove=metal(0x382c2a,0x352b25,13), seam=metal(0x5a4132,0x4d3528,16)
+  const thread=metal(0xa2825d,0x433b32,10), padded=metal(0x49362c,0x393230,26)
+  const sleeve=metal(0x343e4a,0x1e1d21,11)
 
 
   const batches=new Map()
@@ -64,21 +65,53 @@ export function createEquipment(){
   const copper=metal(0x92452d,0xc6906c,42)
   const ebony=metal(0x131318,0x606470,34)
   const half=Math.PI/2
-  // Leather gauntlet and overlapping, piped uniform cuff.
-  box(sleeve,.17,-2.32,.76,1.28,2.03,1.24,.39,-.36,0,.12)
-  for(let i=0;i<4;i++)box(i===1?seam:glove,.094,-1.58-i*.105,.421+i*.039,
-    1.171,.152,1.124,.07,-.34,0,.12)
-  box(glove,.038,-1.18,.191,1.016,1.073,.944,.28,-.4)
-  box(seam,-.384,-1.118,.351,.208,.596,.653,.081,-.4)
-  box(glove,-.415,-1.118,.372,.191,.561,.608,.079,-.4)
-  for(let i=0;i<3;i++){
-    const y=-.74-i*.216
-    box(glove,-.316,y,-.188+i*.074,.45,.238,.601,.109,-.25)
-    box(seam,-.536,y,-.167+i*.074,.046,.149,.328,.021,-.25)
-    box(glove,-.555,y,-.167+i*.074,.04,.116,.271,.018,-.25)
+  // Sweep tapered leather and cloth profiles through a series of rounded folds.
+  function sculptFabric(mat,rows,radial=14){
+    const points=rows.map(([x,y,z])=>new T.Vector3(x,y,z))
+    const line=new T.CatmullRomCurve3(points,false,'catmullrom',.39)
+    const segments=(rows.length-1)*3
+    const tube=new T.TubeGeometry(line,segments,1,radial,false)
+    const p=tube.attributes.position
+    for(let j=0;j<=segments;j++){
+      const t=j/segments,center=line.getPointAt(t)
+      // The radius profile follows the same chord-length parameter as the curve.
+      const u=line.getUtoTmapping(t)* (rows.length-1)
+      const k=Math.min(rows.length-2,Math.floor(u))
+      const radius=T.MathUtils.lerp(rows[k][3],rows[k+1][3],u-k)
+      for(let i=0;i<=radial;i++){
+        const index=j*(radial+1)+i
+        const pt=new T.Vector3().fromBufferAttribute(p,index).sub(center).multiplyScalar(radius).add(center)
+        p.setXYZ(index,pt.x,pt.y,pt.z)
+      }
+    }
+    tube.computeVertexNormals()
+    part(tube,mat,0,0,0)
   }
-  box(glove,-.499,-.796,.202,.292,.29,.903,.134,.21,-.12)
-  box(seam,-.644,-.81,.229,.031,.185,.546,.014,.21,-.12)
+  function stitch(mat,coords,r=.012){
+    part(new T.TubeGeometry(new T.CatmullRomCurve3(coords.map(p=>new T.Vector3(...p))),14,r,5,false),mat,0,0,0)
+  }
+  // Fitted right glove, curled finger pads, and the reinforced thumb seam.
+  sculptFabric(sleeve,[[1.83,-3.34,3.96,.99],[1.14,-2.47,2.85,.87],[.96,-2.23,2.57,.903],
+    [.85,-2.21,2.39,.812],[.84,-2.07,2.21,.924],[.68,-1.96,1.98,.771],[.53,-1.81,1.68,.821],[.42,-1.59,1.33,.685]],24)
+  sculptFabric(glove,[[.537,-1.862,1.824,.62],[.487,-1.793,1.664,.711],[.423,-1.696,1.45,.711],[.285,-1.412,1.072,.565],[.131,-1.204,.598,.57]])
+  sculptFabric(seam,[[.449,-1.683,1.554,.85],[.414,-1.651,1.465,.859],[.392,-1.608,1.364,.824],[.356,-1.562,1.302,.746]])
+  sphere(glove,.096,-1.005,.47,.613,.61,.585)
+  sphere(padded,.349,-.831,.201,.334,.555,.62)
+  for(let i=0;i<3;i++){
+    const y=-.782-.226*i,z=-.098+.088*i, r=.137-i*.008
+    sculptFabric(glove,[[.492,y+.012,z,.105],[.381,y+.063,z-.425,r],[.015,y+.027,z-.609,r+.005],
+      [-.364,y+.034,z-.528,r+.019],[-.521,y,z-.313,r],[-.53,y-.033,z-.099,r*.89],[-.503,y-.033,z+.018,r*.42],[-.476,y-.031,z+.053,.004]])
+    sphere(padded,-.558,y+.006,z-.327,.107,.117,.157)
+    stitch(seam,[[-.635,y+.079,z-.393],[-.672,y,z-.334],[-.633,y-.088,z-.281]])
+  }
+  sculptFabric(glove,[[-.047,-1.28,.842,.239],[-.252,-.919,.664,.285],[-.44,-.756,.473,.21],
+    [-.527,-.66,.211,.176],[-.535,-.565,-.062,.16],[-.492,-.522,-.225,.106],[-.475,-.513,-.278,.005]],18)
+  sphere(padded,-.492,-.703,.319,.215,.163,.209)
+  stitch(seam,[[-.375,-.97,.857],[-.582,-.84,.576],[-.692,-.661,.22],[-.663,-.552,-.119]],.021)
+  for(let j=0;j<7;j++)sphere(thread,-.698+.007*(j-3)**2,-.59-j*.031,-.033+j*.091,.012,.012,.021)
+  for(let j=-1;j<=1;j++){
+    stitch(seam,[[.212*j-.081,-.788,.949],[.209*j+.049,-1.071,1.052],[.147*j+.193,-1.402,1.16]],.019)
+  }
 
   function assemble(parent){
     for(const [mat,parts] of batches){
@@ -114,7 +147,6 @@ export function createEquipment(){
   wood.colorSpace=T.SRGBColorSpace
   const relief=metal(0xffffff,0x705748,25)
   relief.map=wood
-  assemble(arm)
   box(ox,0,-.79,.008,.736,1.72,1.01,.142,-.291)
   box(relief,0,-.793,.04,.778,1.51,.889,.104,-.291)
   box(ebony,0,-1.609,.239,.823,.141,1.083,.056,-.291)
@@ -163,20 +195,8 @@ export function createEquipment(){
   sphere(brass,-.409,-.503,.063,.026,.077,.077)
   sphere(ox,-.432,-.503,.063,.014,.053,.053)
   assemble(starter)
-  box(glove,.016,-1.003,.477,.947,.964,.571,.219,-.32)
-  box(seam,.021,-1.071,.746,.818,.622,.127,.061,-.32)
-  box(glove,.021,-1.063,.765,.771,.586,.132,.062,-.32)
-  for(let i=-2;i<=2;i++)box(seam,i*.115,-1.047,.837,.014,.261,.019,.005,-.32,0,i*.055)
-  // Stitched thumb panel with burnished creases.
-  box(glove,-.526,-.594,.056,.252,.285,.764,.124,.18,-.168)
-  box(seam,-.65,-.592,.025,.033,.167,.529,.015,.18,-.168)
-  box(glove,-.668,-.594,.017,.029,.133,.482,.014,.18,-.168)
-  for(let i=0;i<8;i++)box(seam,-.677,-.541-i*.01,-.168+i*.052,.014,.012,.028,.005,.18,-.168)
-  assemble(arm)
-
   // Presentation extents in overlay space, independent of the arcade stats.
   const lengths=[3,4.24,5.67,4.73,3.56,4.35,6.78,5.44,5.39,5.93,6.48,5.71]
-  const ivory=metal(0xc8b89b,0xb9ab95,29)
   const olive=metal(0x374536,0x78855d,29)
   const oxide=metal(0x54423f,0x9c8872,41)
   const oak=relief.clone()
@@ -304,25 +324,34 @@ export function createEquipment(){
     }
     box(shell,0,.552,-L+.208,.116,.421,.193,.028)
     box(dot,0,.773,-L+.208,.067,.043,.073,.008)
-    if(!short){
-      // A second glove, with leather panels wrapping the silhouette.
-      const z=compact?-2.63:heavy?-2.961:-3.077
-      box(sleeve,-1.087,-2.798,z+1.026,1.026,4.434,1.028,.289,-.462,0,-.389)
-      for(let j=0;j<3;j++){
-        box(j===1?seam:glove,-.458-.043*j,-1.094-j*.136,z+.193+j*.07,1.042,.122,1.053,.058,-.462,0,-.389)
-      }
-      box(glove,-.223,-.535,z,.951,.837,.976,.241)
-      for(let j=0;j<4;j++){
-        box(glove,-.469,-.211,z-.341+j*.224,.339,.598,.222,.104,.064,0,.187)
-        box(seam,-.631,-.137,z-.341+j*.224,.031,.218,.157,.014,.064,0,.187)
-      }
-      box(glove,-.516,.046,z+.123,.294,.275,.882,.128,.132,-.043)
-      box(seam,-.656,.047,z+.123,.029,.148,.633,.012,.132,-.043)
-      box(ox,-.389,-.923,z+.121,1.023,.224,1.076,.1,-.341,0,-.442)
-    }
     assemble(model)
     arm.add(model)
     return model
+  }
+  // Independent sleeve and glove so each gesture can change the hand pose.
+  const support=new T.Group()
+  arm.add(support)
+  {
+      const z=0
+      sculptFabric(sleeve,[[-2.876,-3.296,z+3.286,1.027],[-2.156,-2.654,z+2.299,.965],
+        [-1.79,-2.311,z+1.799,.832],[-1.688,-2.214,z+1.639,.876],[-1.429,-1.977,z+1.392,.786],
+        [-1.234,-1.812,z+1.109,.824],[-1.102,-1.654,z+.927,.698],[-.873,-1.477,z+.648,.742],[-.69,-1.253,z+.467,.626]],24)
+      sculptFabric(glove,[[-.937,-1.545,z+.762,.712],[-.812,-1.37,z+.587,.692],
+        [-.669,-1.202,z+.457,.595],[-.559,-.928,z+.214,.548],[-.332,-.622,z+.014,.486]])
+      sculptFabric(seam,[[-.866,-1.469,z+.678,.774],[-.811,-1.37,z+.588,.793],[-.717,-1.288,z+.509,.783],[-.652,-1.21,z+.443,.701]])
+      sphere(glove,-.193,-.485,z,.595,.469,.567)
+      for(let j=0;j<4;j++){
+        const u=z-.354+j*.239, h=[-.011,.055,.029,-.065][j]
+        sculptFabric(glove,[[-.486,-.502,u,.131],[-.546,-.289,u-.015,.147],[-.538,-.132+h,u,.13],
+          [-.425,.052+h,u,.116],[-.323,.071+h,u,.043]],10)
+        sphere(padded,-.622,-.289,u-.011,.082,.125,.105)
+        stitch(seam,[[-.672,-.181,u-.095],[-.674,-.16,u],[-.659,-.151,u+.074]],.01)
+      }
+      sculptFabric(glove,[[-.568,-.569,z+.361,.212],[-.733,-.231,z+.397,.169],
+        [-.733,-.013,z+.243,.163],[-.612,.067,z-.047,.139],[-.529,.063,z-.213,.009]])
+      stitch(seam,[[-.855,-.391,z+.391],[-.902,-.168,z+.335],[-.868,-.016,z+.184],[-.745,.097,z-.052]],.017)
+      for(let j=0;j<7;j++)sphere(thread,-.916+.009*(j-2)**2,-.283+.057*j,z+.354-.06*j,.011,.017,.014)
+      assemble(support)
   }
   const flashCanvas=document.createElement('canvas')
   flashCanvas.width=flashCanvas.height=256
@@ -334,8 +363,27 @@ export function createEquipment(){
   arm.add(flare)
   const amber=new T.Color(0xff913b),white=new T.Color(0xffffff)
   const size=new T.Vector2()
-  let stride=0,last=0,current=starter
-  return function draw(renderer,{gunId=0,ads=0,moving=false,pulseAge=Infinity,time=0,reloadProgress=1,reloading=false}){
+  // Per-model animation accents: drop, lateral drift, roll, pitch, beat, return.
+  // All are presentation-only curves controlled by the shared game clock.
+  const gestures=[
+    [.78,-.49,.61,-.36,.53,.22],
+    [.63,.17,-.53,-.21,.4,.15],
+    [1.03,-.73,.32,-.19,.56,.35],
+    [.52,-.68,-.3,-.45,.46,.29],
+    [.41,-.36,.83,-.12,.38,.23],
+    [.94,.21,-.64,-.32,.64,.27],
+    [.87,-.75,.21,-.24,.33,.18],
+    [.91,-.32,-.19,-.35,.49,.46],
+    [.74,-.43,.47,-.23,.72,.24],
+    [1.18,.34,-.29,-.22,.61,.4],
+    [.46,-.57,.53,-.18,.44,.32],
+    [1.26,-.16,.38,-.28,.53,.48]
+  ]
+  let stride=0,run=0,lift=0,landing=0,phase=0,wasAirborne=false,last=0,current=starter
+  return function draw(renderer,{
+    gunId=0,ads=0,moving=false,pulseAge=Infinity,time=0,reloadProgress=1,reloading=false,
+    sprinting=false,airborne=false,verticalSpeed=0,jumpHeight=0,meleeAge=Infinity
+  }){
     const id=guns[gunId]?gunId:0
     const model=models[id]??=sculpt(id)
     if(model!==current){
@@ -347,21 +395,58 @@ export function createEquipment(){
     const width=5*size.x/size.y
     camera.aspect=size.x/size.y
     camera.updateProjectionMatrix()
-    const mix=T.MathUtils.lerp, aim=T.MathUtils.clamp(ads,0,1)
-    const L=lengths[id], distance=3/L
-    const scale=Math.min(1.25,width/5.8)*mix(.52+.48*distance,1.35,aim)
-    const kick=Math.exp(-pulseAge*11)
-    stride=T.MathUtils.damp(stride,moving?1:0,10,Math.max(0,Math.min(.1,time-last)))
+    const {lerp:mix,smoothstep:smooth,damp,clamp}=T.MathUtils
+    const dt=clamp(time-last,0,.1)
+    if(time<last){stride=run=lift=landing=phase=0;wasAirborne=false}
     last=time
+    stride=damp(stride,(moving||sprinting)&&!airborne?1:0,11,dt)
+    run=damp(run,sprinting&&!airborne?1:0,9,dt)
+    lift=damp(lift,airborne?clamp(verticalSpeed/6,-1,1):0,16,dt)
+    if(wasAirborne&&!airborne)landing=1
+    else landing=damp(landing,0,13,dt)
+    wasAirborne=airborne
+    phase+=dt*(7.85+run*4.6)
+    const sway=stride*Math.sin(phase)
+    const bob=stride*Math.sin(phase*2-.43)
+    const kick=Math.exp(-pulseAge*11)
+    const L=lengths[id], distance=3/L
+    const progress=reloading?clamp(reloadProgress,0,1):0
+    const [depth,drift,roll,tilt,beat,settle]=gestures[id]
+    const dip=smooth(progress,0,beat)*(1-smooth(progress,beat,1))
+    const rebound=Math.sin(Math.PI*smooth(progress,beat,.999))*settle
+    const oneHand=id===0||guns[id].kind==='pistol'
+    const reach=smooth(progress,beat*.29,beat)*(1-smooth(progress,beat+.03,beat+(1-beat)*.85))
+    const rest=guns[id].kind==='compact'?-2.63:guns[id].kind==='heavy'?-2.961:-3.077
+    support.visible=!oneHand||reach>0
+    support.position.set(
+      oneHand?mix(-2.1,-.24,reach):-.92*dip+.55*reach,
+      oneHand?mix(-4.6,.46,reach):-1.25*dip+1.32*reach,
+      oneHand?mix(-.3,-1.28,reach):rest+(.74+depth*.46)*reach)
+    support.rotation.set(-.22*dip,drift*reach,-roll*.65*reach)
+    const armBack=smooth(meleeAge,0,.095)*(1-smooth(meleeAge,.095,.188))
+    const swipe=smooth(meleeAge,.073,.202)*(1-smooth(meleeAge,.213,.516))
+    const aim=clamp(ads,0,1)*(1-dip)*(1-swipe)
+    const hip=1-aim
+    const scale=Math.min(1.25,width/5.8)*mix(.59+.41*distance,1.35,aim)
     arm.scale.setScalar(scale)
-    const sway=stride*Math.sin(time*8)
-    const dip=reloading?Math.sin(Math.PI*reloadProgress):0
-    const idleX=.59*width+.108*sway+kick*.144-dip*.5
-    const idleY=-5+1.447*scale+.039*Math.sin(time*2.4)+.088*stride*Math.sin(time*16)
-    arm.rotation.set(mix(.423+.029*distance,.02,aim)+kick*mix(.17,.044,aim)*distance-dip*.409,
-      mix(.733+.017*sway,0,aim)-dip*.174,
-      mix(-.086+.019*sway+kick*.042,0,aim)+dip*.341,'YXZ')
-    arm.position.set(mix(idleX,0,aim),mix(idleY,-(.877+.02*L)*scale,aim)+kick*.084-dip*1.075,.25)
+    // Follow the lower-right-to-center diagonal in perspective. Scale the side
+    // offset with the viewport and cap the angle for ultrawide screens.
+    const x=Math.min(4.43,width*.458)
+    const y=-5+1.565*scale
+    const heading=Math.atan2(x,10.2)
+    const incline=Math.atan2(-y-.32*scale,10.2)
+    const jump=lift*.163+landing*.398+clamp(jumpHeight,0,1)*.086
+    arm.rotation.set(
+      mix(incline,.02,aim)+kick*mix(.151,.044,aim)*distance+dip*tilt+.21*rebound+
+        hip*(bob*(.009+.016*run)-.072*run-.28*jump)+armBack*.19-.14*swipe,
+      mix(heading,0,aim)+hip*(sway*(.017+.036*run)+.069*run)+dip*drift*.211+swipe*.341-armBack*.17,
+      hip*(-.036+(.026+.074*run)*sway+.039*kick-.179*run+.099*lift)+
+        dip*roll-.38*rebound-.98*swipe+.16*armBack,'YXZ')
+    arm.position.set(
+      hip*(x+(.106+.175*run)*sway+.142*kick)+dip*drift-swipe*x*.923+armBack*.299,
+      mix(y,-(.877+.02*L)*scale,aim)+hip*(.038*Math.sin(time*2.39)+(.077+.143*run)*bob-.204*run-jump)+
+        kick*.084-(depth-.46)*dip+rebound+swipe*1.527+armBack*.219,
+      .25+hip*(.121*bob+.19*lift)+dip*.683-swipe*1.79+armBack*.646)
     const burst=Math.max(0,1-pulseAge/.112)
     flare.visible=burst>0
     if(burst>0){

@@ -8,7 +8,8 @@ import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
 import {createEquipment} from './equipment.js'
 import {setVolume,loadAudio} from './audio.js'
-import {passage} from './passage.js'
+import {buildDoors,layout,world} from './world.js'
+import {cabins} from './cabins.js'
 import {buildShops} from './shops.js'
 import {game} from './game.js'
 
@@ -63,9 +64,10 @@ function compareArt(show){
   else params.delete('compare')
   history.replaceState(null,'','?'+params)
   if(show){
-    const wide=surveyIndex>=10
+    const wide=surveyIndex>=10&&surveyIndex<22
+    compare.classList.toggle('square',surveyIndex>=22)
     el('compare').classList.toggle('wide',wide)
-    const url=wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
+    const url=surveyIndex>=22?new URL('../art/cabins.png',import.meta.url):wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
     el('reference').style.backgroundImage='url("'+url.href+'")'
   }
   toggle.textContent=show?'Concept  /  Live   ·   Close C':'Compare art · C'
@@ -75,7 +77,7 @@ toggle.onclick=()=>compareArt(compare.hidden)
 el('play').addEventListener('click',()=>{if(!compare.hidden)compareArt(false)})
 function resize(){
 
-  const aspect=compare.classList.contains('wide')?2:1.5
+  const aspect=compare.classList.contains('square')?1:compare.classList.contains('wide')?2:1.5
   const width=compare.hidden?innerWidth:Math.min(innerWidth,innerHeight*aspect)
   const height=compare.hidden?innerHeight:width/aspect
   const scale=Number(el('resolution').value)||1
@@ -93,14 +95,55 @@ const animate=await hall(scene)
 const deck=new T.Group(),salon=new T.Group()
 deck.add(...scene.children.slice())
 scene.add(deck,salon)
-const hallFog=scene.fog, loungeFog=new T.FogExp2(0x362837,.012)
-const rooms={hall:deck,lounge:salon,engine:new T.Group(),bridge:new T.Group()}
-scene.add(rooms.engine,rooms.bridge)
-const [storm,motors,helm]=await Promise.all([buildLounge(salon),buildEngine(rooms.engine),buildBridge(rooms.bridge)])
-const fog={hall:hallFog,lounge:loungeFog,engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
-const ticks={hall:animate,lounge:storm,engine:motors,bridge:helm}
-const drawPassage=passage()
+const rooms={hall:deck,lounge:salon,engine:new T.Group(),bridge:new T.Group(),radio:new T.Group(),lab:new T.Group()}
+scene.add(rooms.engine,rooms.bridge,rooms.radio,rooms.lab)
+const [storm,motors,helm,cabinStorm]=await Promise.all([buildLounge(salon),buildEngine(rooms.engine),buildBridge(rooms.bridge),cabins(rooms)])
+const doors=buildDoors(scene)
 const updateShops=buildShops(rooms)
+const lamps=[],skies=[],sunlight=[]
+for(const [id,room] of Object.entries(rooms)){
+  const [x,z,rotation]=layout[id]
+  room.position.set(x,0,z)
+  room.rotation.y=rotation
+  room.updateMatrixWorld(true)
+  room.traverse(o=>{
+    if(o.isPointLight)lamps.push({o,p:o.getWorldPosition(new T.Vector3()),cost:0})
+    else if(o.isLight)sunlight.push({o,id})
+    if(o.name==='AlpineSky')skies.push({o,id})
+  })
+}
+const baseFog=scene.fog
+scene.fog=new T.FogExp2(baseFog.color,baseFog.density)
+const fogTargets={hall:baseFog,radio:new T.FogExp2(0x33251c,.019),lab:new T.FogExp2(0x233944,.016),
+  lounge:new T.FogExp2(0x362837,.012),engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
+function lighting(id,dt){
+  // Keep a fixed-size pool of local lights as the camera crosses room boundaries.
+  for(const l of lamps)l.cost=l.p.distanceToSquared(camera.position)
+  lamps.sort((a,b)=>a.cost-b.cost)
+  lamps.forEach(({o},i)=>o.visible=i<16)
+  const source=id==='lab'||id==='radio'?'hall':id
+  for(const light of sunlight)light.o.visible=light.id===source
+  for(const sky of skies)sky.o.visible=sky.id==='bridge'?camera.position.z< -31:camera.position.x>6
+  const blend=run.inRun?1-Math.exp(-dt*3):1
+  scene.fog.color.lerp(fogTargets[id].color,blend)
+  scene.fog.density=T.MathUtils.lerp(scene.fog.density,fogTargets[id].density,blend)
+}
+const pointer=el('interaction'),label=el('actionLabel'),pin=new T.Vector3()
+function projectInteraction(){
+  const item=run.interaction
+  pointer.hidden=true
+  if(!item||!el('chart').hidden)return
+  pin.copy(item.point).project(camera)
+  if(pin.z>1||pin.z< -1||Math.abs(pin.x)>1.15||Math.abs(pin.y)>1.15)return
+  const edge=Math.min(24,19000/innerWidth)+1
+  const x=T.MathUtils.clamp((pin.x+1)*50,edge,100-edge)
+  const y=T.MathUtils.clamp((1-pin.y)*50,24,82)
+  pointer.style.left=x+'%'
+  pointer.style.top=y+'%'
+  pointer.querySelector('kbd').textContent=item.text.startsWith('[G]')?'G':'E'
+  label.textContent=item.text.replace(/^\[(?:E|G)\]\s*/,'').replace('[E/G]','or G')
+  pointer.hidden=false
+}
 const drawGun=createEquipment()
 canvas.addEventListener('contextmenu',event=>event.preventDefault())
 let surveyIndex=0
@@ -144,7 +187,7 @@ function inspectCrew(visible){
   else if(lineup)scene.remove(lineup)
 }
 function view(i){
-  if(run.active)return
+  if(run.active||run.dying)return
   run.reset()
   surveyIndex=i
   toggle.hidden=!artwork[i]
@@ -153,8 +196,8 @@ function view(i){
   if(!compare.hidden)compareArt(true)
   const [name,p,target,fov]=cameras[i]
   inspectCrew(name==='Crew')
-  camera.position.set(...p)
-  camera.lookAt(...target)
+  camera.position.copy(world(deckAt(i),...p))
+  camera.lookAt(world(deckAt(i),...target))
   camera.fov=fov
   camera.updateProjectionMatrix()
   buttons.forEach((b,j)=>b.setAttribute('aria-current',j===i))
@@ -167,7 +210,7 @@ view(cameras[Number(params.get('cam'))-1]?Number(params.get('cam'))-1:0)
 if(params.has('compare')&&!toggle.hidden){panels('survey');compareArt(true)}
 el('overlay').hidden=review
 addEventListener('keydown',e=>{
-  if(run.active)return
+  if(run.active||run.dying)return
   if(e.code==='Escape'){panels('');el('overlay').hidden=false}
   if(e.code==='KeyC'&&!toggle.hidden&&!e.repeat){
     if(compare.hidden)panels('survey')
@@ -188,24 +231,28 @@ try{
 el('play').disabled=false
 let last=performance.now()
 function frame(t){
-  if(!review||dirty||run.active){
+  if(!review||dirty||run.active||run.dying){
     if(run.active){
       toggle.hidden=true
       if(lineup?.parent)scene.remove(lineup)
     }
-    run.update(Math.min(.06,(t-last)*.001))
+    const dt=Math.min(.06,(t-last)*.001)
+    run.update(dt)
     updateChart()
     const id=run.inRun?run.deck:deckAt(surveyIndex)
-    for(const name in rooms)rooms[name].visible=name===id
-    scene.fog=fog[id]
     const time=review?(surveyIndex===20?3.3:1):t*.001
-    const effectTime=!el('lightning').checked&&id==='hall'?1:time
-    ticks[id](effectTime,run.inRun?(id==='engine'?run.enginesRunning:run.courseLocked):surveyIndex>=12,el('lightning').checked)
+    const flashes=el('lightning').checked
+    animate(flashes?time:1)
+    storm(time,false,flashes)
+    cabinStorm(time,flashes)
+    motors(time,run.inRun?run.enginesRunning:surveyIndex>=12)
+    helm(time,run.inRun?run.courseLocked:surveyIndex>=12,flashes)
+    lighting(id,dt)
+    doors(run.opened,dt,!run.inRun&&surveyIndex!==6)
     updateShops(time,!run.inRun&&surveyIndex===18?8:run.offer)
     document.body.dataset.deck=id
     renderer.render(scene,camera)
-    const transit=!run.inRun&&surveyIndex===19?{label:'Engine Room',x:0,elapsed:1.24,turn:0,pitch:0,startPitch:0,startTurn:0}:run.passage
-    if(transit)drawPassage(renderer,camera,transit)
+    projectInteraction()
     document.body.dataset.aiming=run.equipment.ads>.65?'yes':'no'
     if(run.active)drawGun(renderer,run.equipment)
     else if(!run.inRun&&[9,16,21].includes(surveyIndex))drawGun(renderer,{gunId:surveyIndex===9?7:0,ads:surveyIndex===21?1:0,time:1})

@@ -66,3 +66,9 @@ body:has(#chart:not([hidden])) #location{display:none}
 #chart span{display:block;color:#c0c6d0;font-size:.86em}
 @media(max-width:1100px){#location{top:15%}#chart{top:8%;font-size:11px}#chart section{padding:.22em .68em;margin-top:.24em}}
 @media(max-height:450px){#location{display:none}#chart{top:1%;max-height:98vh;font-size:10px}}
+#compare.square{aspect-ratio:1;width:min(100vw,100vh);height:min(100vw,100vh)}
+#compare.square #reference{background-size:200% 100%}
+#interaction{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,calc(-100% - 26px));background:#08131df2;border:1px solid #d4ae70;border-radius:4px;padding:.7em 1em;display:flex;align-items:center;gap:.7em;color:#fff2ce;font:600 clamp(12px,1vw,18px) Consolas,monospace;max-width:min(48vw,380px);width:max-content;box-shadow:0 4px 16px #0009}
+#interaction:after{content:'';position:absolute;left:50%;bottom:-9px;border:8px solid transparent;border-bottom:0;border-top-color:#d4ae70}
+#interaction kbd{font:bold 1.12em Consolas;color:#151d24;background:#ffd794;padding:.25em .48em;border-radius:3px}
+@media(max-height:750px){#chart{top:6%;padding:.7em;font-size:11px;max-height:93vh}#chart section{padding:.2em .7em;margin-top:.27em}}

@@ -1,7 +1,10 @@
-// Continuous input-only traversal. No position writes, inventory changes or skipped waves.
+// Continuous input-only traversal. No position writes, inventory edits or skipped waves.
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {game} from '../src/game.js'
+import {guns} from '../src/arsenal.js'
+import {gates,navigation,zone} from '../src/world.js'
+
 const input={},ui={}
 const el=id=>ui[id]??={style:{},hidden:true}
 globalThis.addEventListener=(id,handler)=>input[id]=handler
@@ -9,96 +12,168 @@ globalThis.document={addEventListener,exitPointerLock(){document.pointerLockElem
 const canvas={requestPointerLock(){document.pointerLockElement=this;input.pointerlockchange()}}
 const audio=new Proxy({},{get:()=>()=>{}})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera()
-const play=game(scene,camera,canvas,el,{audio,switchRelay(){}})
+const play=game(scene,camera,canvas,el,{audio})
 const pos=camera.position
 const key=(code,down)=>input[down?'keydown':'keyup']({code})
-const use=()=>{key('KeyE',true);key('KeyE',false)}
-const trace=()=>[play.deck,pos.x.toFixed(1),pos.z.toFixed(1),el('status').textContent,el('objective').textContent].join(' ')
-let time,dt,visited,autoRecharged
-function step(goal){
-  assert(play.active&&time<210,trace())
+const press=code=>{key(code,true);key(code,false)}
+const status=()=>el('status').textContent
+const points=()=>Number(status().match(/(\d+) PTS/)[1])
+const trace=()=>[time.toFixed(2)+'s',play.deck,pos.x.toFixed(1),pos.z.toFixed(1),status(),el('objective').textContent].join(' ')
+let time,dt,visited,autoRecharged,nav
+
+// Follow the route even while tracking nearby crew. Use the same walkable
+// footprint as the game to avoid attempting to shoot through closed doors.
+function step(goal,defend=true){
+  assert(play.active&&!play.dying&&time<240,trace())
   const [x,z]=goal||[pos.x,pos.z]
   const dx=x-pos.x,dz=z-pos.z
-  const nearest=scene.children.filter(o=>o.userData.animate&&o.visible&&o.position.y===0).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0]
-  const target=nearest?.position
-  const fight=target&&(!goal||target.distanceTo(pos)<5)
-  const yaw=fight?Math.atan2(pos.x-target.x,pos.z-target.z):Math.atan2(-dx,-dz)
-  const pitch=fight?Math.atan2(1.22-pos.y,Math.hypot(pos.x-target.x,pos.z-target.z)):0
+  let target,range=goal?6:24
+  if(defend)for(const actor of scene.children){
+    if(!actor.userData.animate||!actor.visible||actor.position.y!==0)continue
+    const p=actor.position,d=Math.hypot(p.x-pos.x,p.z-pos.z)
+    if(d>=range||!nav.clear(pos,p))continue
+    const head=actor.getObjectByName('skull').localToWorld(new T.Vector3(0,.14,0))
+    if(head.y<1.3)continue
+    target=head
+    range=d
+  }
+  const yaw=target?Math.atan2(pos.x-target.x,pos.z-target.z):Math.atan2(-dx,-dz)
+  const pitch=target?Math.atan2(target.y-pos.y,Math.hypot(pos.x-target.x,pos.z-target.z)):0
   input.mousemove({movementX:(camera.rotation.y-yaw)/.002,movementY:(camera.rotation.x-pitch)/.002})
   const a=Math.atan2(dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw))
-  const octant=Math.round(a*4/Math.PI)
-  for(const [code,v] of Object.entries({KeyW:Math.cos(octant*Math.PI/4),KeyD:Math.sin(octant*Math.PI/4),KeyS:-Math.cos(octant*Math.PI/4),KeyA:-Math.sin(octant*Math.PI/4)}))key(code,goal&&v>.45)
+  const octant=Math.round(a*4/Math.PI)*Math.PI/4
+  for(const [code,v] of Object.entries({KeyW:Math.cos(octant),KeyD:Math.sin(octant),KeyS:-Math.cos(octant),KeyA:-Math.sin(octant)}))key(code,goal&&v>.45)
   key('ShiftLeft',!!goal)
-  input[fight?'mousedown':'mouseup']({button:0})
+  if(target&&range<1.78&&play.equipment.meleeAge>.65)press('KeyF')
+  input[target?'mousedown':'mouseup']({button:0})
+  const {x:oldX,z:oldZ}=pos
   play.update(dt)
-  const {ammo,capacity,reloading,reloadProgress}=play.equipment
-  assert(ammo>=0&&ammo<=capacity&&reloadProgress>=0&&reloadProgress<=1)
+  time+=dt
+  assert(play.active,'Died on route: '+trace()+' reserve '+play.equipment.reserve)
+  assert(Math.hypot(pos.x-oldX,pos.z-oldZ)<=7*dt+.0001,'Unexpected displacement: '+trace())
+  assert(nav.walk(pos.x,pos.z),'Outside open deck: '+trace())
+  assert.equal(play.deck,zone(pos.x,pos.z),trace())
+  if(visited.at(-1)!==play.deck)visited.push(play.deck)
+  const {ammo,capacity,reserve,reloading,reloadProgress}=play.equipment
+  assert(ammo>=0&&ammo<=capacity&&reserve>=0&&reloadProgress>=0&&reloadProgress<=1)
   if(reloading){
-    assert.equal(ammo,0,'the input route never requests a manual charge')
+    assert.equal(ammo,0,'the input route never requests a manual reload')
     autoRecharged=true
   }
-  time+=dt
+}
+function until(done,seconds,label,goal){
+  for(let i=0;i<Math.ceil(seconds/dt)&&!done();i++)step(goal)
+  assert(done(),label+' at '+trace())
 }
 function walk(x,z){
-  const start=time
-  while(Math.hypot(x-pos.x,z-pos.z)>.35){
-    assert(time-start<10,'Blocked on way to '+[x,z]+' from '+trace())
-    step([x,z])
-  }
+  until(()=>Math.hypot(x-pos.x,z-pos.z)<.34,12,'Blocked heading to '+[x,z],[x,z])
 }
-function ride(id){
+function use(){
+  press('KeyE')
+  step(null,false)
+}
+function unlock(id){
+  const gate=gates.find(g=>g.id===id)
+  const {x,z,cost}=gate
+  assert(!play.opened.has(id),trace())
+  assert(Math.hypot(x-pos.x,z-pos.z)<2.65,trace())
+  until(()=>points()>=cost,55,'Could not afford '+id)
+  assert.equal(play.interaction?.gate?.id,id,trace())
+  const before=points()
   use()
-  assert(!el('lift').hidden,trace())
-  while(!el('lift').hidden)step()
-  assert.equal(play.deck,id,trace())
-  assert.equal(play.passage,null,'passage should clear on arrival')
-  visited.push(id)
+  assert(play.opened.has(id),'Failed to open '+id+' '+trace())
+  assert.equal(points(),before-cost,trace())
+  nav.open.add(id)
+  assert.deepEqual(play.opened,nav.open)
 }
+function restore(){
+  const before=points()
+  use()
+  assert.equal(points(),before+250,trace())
+  use()
+  assert.equal(points(),before+250,'Objective paid twice: '+trace())
+}
+
 for(const fps of [20,60,120]){
-  dt=1/fps;time=0;visited=['hall'];autoRecharged=false
+  dt=1/fps;time=0;visited=['hall'];autoRecharged=false;nav=navigation()
   await el('play').onclick()
+  assert.deepEqual([pos.x,pos.z],[0,24])
   assert.equal(play.equipment.ammo,8)
   assert.equal(play.equipment.reserve,48)
   assert.equal(play.equipment.ads,0)
+  assert.equal(play.opened.size,0)
+  assert(!play.clearance&&!play.serum)
   assert(!play.equipment.boosted&&!play.beaconSent&&!play.courseLocked&&!play.enginesRunning)
   step()
-  while(!el('status').textContent.includes('NEXT WAVE'))step()
-  walk(0,4.25);walk(3.42,3.42);walk(4.28,0);walk(9,0);use()
-  walk(4.25,0);walk(3.42,3.42);walk(0,4.22);walk(-3.42,3.42);walk(-4.25,0);walk(-9,0);use()
-  assert(play.equipment.boosted,trace())
-  ride('engine')
-  walk(0,-11.4);use()
-  assert(play.enginesRunning,trace())
-  walk(1.65,11.38);ride('bridge')
-  walk(0,-6.4);use()
+  until(()=>status().includes('NEXT WAVE'),50,'Opening wave stalled')
+  walk(0,4.25);walk(-3.42,3.42);walk(-4.25,0);walk(-12,0)
+  // A closed gate must physically stop a sprint before it is purchased.
+  for(let i=0;i<Math.ceil(.32/dt);i++)step([-18,0])
+  assert(pos.x>=-12.6&&pos.x< -12.2,trace())
+  unlock('engine')
+  walk(-40,0);restore()
+  assert(play.enginesRunning&&play.equipment.boosted,trace())
+  assert.equal(play.equipment.reserve,48)
+  walk(-17,0);walk(-4.25,0);walk(-3.42,-3.42);walk(0,-4.25)
+  walk(0,-35);unlock('radio')
+  walk(0,-43);walk(-2.5,-45)
+  until(()=>el('objective').textContent.includes('inside the band'),4,'No tuning guide')
+  use()
+  assert.match(el('objective').textContent,/Missed signal/)
+  for(let i=1;i<=3;i++){
+    until(()=>el('objective').textContent.includes('PRESS E NOW'),4,'Radio sweep stalled')
+    assert.match(play.interaction.text,new RegExp(i+'/3'))
+    if(i===3)restore()
+    else use()
+    assert.equal(play.clearance,i===3)
+  }
+  assert(play.clearance&&!play.courseLocked,trace())
+  walk(0,-46);walk(0,-50);unlock('bridge')
+  walk(0,-67);restore()
   assert(play.courseLocked,trace())
-  walk(-3,6.4);ride('lounge')
-  walk(0,0)
-  while(!play.beaconSent)step()
-  assert.match(el('status').textContent,/WAVE 3.*3200 PTS.*NEXT WAVE IN 10.*BEACON SENT/)
+  walk(0,-54);walk(0,-46);walk(0,-39)
+  walk(0,-4.25);walk(3.42,-3.42);walk(4.25,0);walk(12,0)
+  unlock('lounge')
+  walk(20,0)
+  assert(play.lounge&&!play.beaconSent,trace())
+  const arrivalWave=Number(status().match(/WAVE (\d+)/)[1])
+  until(()=>play.beaconSent,100,'Beacon stalled')
+  assert(Number(status().match(/WAVE (\d+)/)[1])>arrivalWave,'Require one full wave in lounge')
+  assert.match(status(),/NEXT WAVE IN 10.*BEACON SENT/)
   assert.equal(play.equipment.reserve,48,'beacon should replenish reserves')
-  walk(3,10);ride('hall')
+  walk(4.24,0);walk(3.42,3.42);walk(0,4.24)
   assert(play.beaconSent&&play.courseLocked&&play.enginesRunning)
-  assert(autoRecharged,'the route should exercise automatic recharge')
+  assert(autoRecharged,'the route should exercise automatic reload')
   assert.match(el('ammo').textContent,/DIENST 44.*×2/)
-  console.log(fps+' Hz',visited.join(' → '),Math.round(time)+' s',el('status').textContent)
-  // Spend the chapter reward using the actual hall fixtures before the next wave.
-  walk(4.24,0);walk(3.42,3.42);walk(0,4.24);walk(0,9)
-  use();step()
+
+  // Spend chapter rewards at the two hall fixtures, then explore the lab.
+  walk(0,9)
+  const before=points()
+  use()
   assert(play.offer>0,trace())
-  assert.match(el('status').textContent,/2600 PTS/)
-  for(let i=0;i<fps*1.9;i++)step()
+  assert.equal(points(),before-600)
+  for(let i=0;i<Math.ceil(1.9/dt);i++)step(null,false)
   const prize=play.offer
-  use();step()
+  use()
   assert.equal(play.equipment.gunId,prize)
   assert.equal(play.offer,-1)
-  key('KeyQ',true);key('KeyQ',false)
+  input.wheel({deltaY:1,preventDefault(){}})
   assert.equal(play.equipment.gunId,0)
-  walk(0,19);use();step()
+  walk(0,19)
+  const wallPoints=points()
+  use()
   assert.equal(play.equipment.gunId,1)
-  assert.match(el('status').textContent,prize===1?/2600 PTS/:/2150 PTS/)
-  key('Escape',true)
+  assert.equal(points(),wallPoints-(prize===1?0:guns[1].price))
+  walk(0,35);unlock('lab')
+  walk(0,43);walk(-2.5,45)
+  use()
+  assert(play.serum,trace())
+  assert.match(status(),/150 HP/)
+  assert.deepEqual(visited,['hall','engine','hall','radio','bridge','radio','hall','lounge','hall','lab'])
+  console.log(fps+' Hz',visited.join(' → '),Math.round(time)+' s',status())
+  press('Escape')
   play.reset()
   assert(!play.active&&!play.inRun&&play.deck==='hall')
-  assert.equal(scene.children.length,0,'reset removes actors and breaches')
+  assert.equal(play.opened.size,0,'reset closes all gates')
+  assert.equal(scene.children.length,0,'reset removes actors, effects and breaches')
 }

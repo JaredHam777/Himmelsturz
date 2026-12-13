@@ -64,7 +64,7 @@ export async function buildEngine(root) {
     root.add(o)
     return o
   }
-  function label(text,x,y,z,w,h,back=false){
+  function label(text,x,y,z,w,h){
     const map=texture((c,n,k)=>{
       c.fillStyle='#191414'; c.fillRect(0,0,n,k)
       c.strokeStyle=c.fillStyle='#ffda8e';c.lineWidth=6;c.strokeRect(5,5,n-10,k-10)
@@ -72,18 +72,25 @@ export async function buildEngine(root) {
     },768,128)
     const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
     sign.position.set(x,y,z)
-    if(back)sign.rotation.y=pi
     root.add(sign)
   }
   root.add(new T.HemisphereLight(0xb3cfee,0x8f6b54,1.03))
   const fill=new T.DirectionalLight(0xffe3c6,1.45)
   fill.position.set(-2,6,3)
-  root.add(fill)
+  root.add(fill,fill.target)
   // A continuous lower deck beneath three open grates and yellow safety paint.
   box(dark,0,-.2,0,14,.22,26)
   box(iron,0,8.4,0,14,.2,26)
+  box(iron,0,4.2,-12.95,14,8.5,.22)
+  // A single open bulkhead. The inside faces of the jambs sit at x ±1.4.
+  box(iron,0,5.85,12.89,14,5.3,.22)
+  box(steel,0,3.34,12.746,3.44,.28,.46)
+  box(brass,0,3.26,12.493,3.44,.041,.047)
   for(const s of [-1,1]){
-    box(iron,0,4.2,s*12.95,14,8.5,.22)
+    box(iron,s*4.2,1.6,12.89,5.6,3.2,.22)
+    box(steel,s*1.56,1.6,12.746,.32,3.2,.46)
+    box(brass,s*1.46,1.6,12.493,.041,3.2,.047)
+    for(let i=0;i<12;i++)along(brass,s*1.625,.163+i*.258,12.506,.036,.057)
     box(iron,6.8*s,4.2,0,.25,8.5,26)
     box(steel,4.27*s,-.055,0,4.85,.1,26)
     for(let i=-35;i<=35;i++)box(yellow,2.12*s,.002,i*.36,.24,.008,.174,rot(0,-.56*s,0))
@@ -277,16 +284,7 @@ export async function buildEngine(root) {
     put(bulb,status,s*2.96,4.1,-12.38,.115,.145,.115)
     glow(s*2.96,4.1,-12.23,1.04,0xff4020)
     post(steel,s*2.96,3,-12.57,.076,6)
-    const x=s*1.65
-    pad(teal,x,1.68,12.693,2.78,3.41,.291)
-    for(const d of [-1,1]){
-      pad(iron,x+d*.55,1.4,12.504,1.067,2.81,.18)
-      box(brass,x+d*1.154,1.414,12.37,.064,2.828,.078)
-      for(let j=0;j<4;j++)box(steel,x+d*.59,.66+j*.346,12.403,.67,.073,.075)
-      box(amber,x+d*.56,2.14,12.397,.441,.1,.082)
-    }
-    label(s===-1?'PORT  /  HALL 04':'STARBOARD / BRIDGE 09',x,3.08,12.336,2.37,.38,true)
-    point(x,2.8,11.58,11,4)
+    point(s*1.65,2.8,11.58,11,4)
   }
   for(const h of [3.71,4.12,4.49]){
     across(h===4.12?copper:steel,0,h,12.44,.126,10)
@@ -295,19 +293,8 @@ export async function buildEngine(root) {
   for(const s of [-1,1]){
     post(steel,3.184*s,3.34,12.326,.147,6.68)
     for(let y=.4;y<6.5;y+=1.2)post(brass,3.184*s,y,12.326,.191,.089)
-    for(let i=0;i<8;i++){
-      box(steel,1.65*s,2.59+i*.025,12.392,.92,.014,.08)
-    }
-    for(let i=0;i<5;i++){
-      box(steel,1.65*s+(i-2)*.209,2.69,12.369,.026,.244,.081)
-    }
     put(bulb,amber,1.65*s,3.49,12.321,.085,.085,.085)
     glow(1.65*s,3.49,12.22,.801)
-  }
-  pad(steel,0,1.362,12.67,.371,.91,.316)
-  for(let i=0;i<3;i++){
-    along(brass,0,1.124+i*.236,12.487,.092,.11)
-    along(i===2?amber:dark,0,1.124+i*.236,12.412,.057,.05)
   }
   const ready=luminous(0xff8c25)
   pad(teal,0,.727,-12.398,1.58,1.45,.52)

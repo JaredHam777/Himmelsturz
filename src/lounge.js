@@ -46,7 +46,7 @@ export async function buildLounge(root){
   sky.shadow.intensity=.72
   sky.shadow.autoUpdate=false
   sky.shadow.needsUpdate=true
-  root.add(sky)
+  root.add(sky,sky.target)
   const alps=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
   alps.colorSpace=T.SRGBColorSpace
   const horizon=new T.PlaneGeometry(1,1,96,40)
@@ -65,7 +65,9 @@ export async function buildLounge(root){
   horizon.computeVertexNormals()
   const clouds=new T.MeshBasicMaterial({map:alps,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false})
   const storm=stormSky(clouds)
-  root.add(new T.Mesh(horizon,clouds))
+  const panorama=new T.Mesh(horizon,clouds)
+  panorama.name='AlpineSky'
+  root.add(panorama)
 
   // Curved observation glazing and countersunk rivets.
   const arch=t=>[-5.72+2.46*t*t,.77+3.74*t]
@@ -127,21 +129,26 @@ export async function buildLounge(root){
   box(wood,-5.68,.37,0,.26,.82,28.8)
   box(brass,-5.53,.785,0,.48,.07,28.8)
   const parquet=surface(0x51352b,.18,.29)
+  const worldToLocal=new T.Matrix4()
   const finishWood=parquet.onBeforeCompile
   parquet.onBeforeCompile=shader=>{
     finishWood(shader)
     storm.bind(shader)
+    // Reflection coordinates belong to the lounge even when its deck rotates.
+    shader.uniforms.loungeFromWorld={value:worldToLocal}
     shader.uniforms.mountainLight={value:alps}
-    shader.fragmentShader='uniform sampler2D mountainLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 board=hallPos.xz*vec2(3.4,.38);
+    shader.fragmentShader='uniform mat4 loungeFromWorld; uniform sampler2D mountainLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 localPos=(loungeFromWorld*vec4(hallPos,1.)).xyz;
+      vec3 eye=(loungeFromWorld*vec4(cameraPosition,1.)).xyz;
+      vec2 board=localPos.xz*vec2(3.4,.38);
       board.y+=fract(floor(board.x)*.3819);
       vec2 seam=abs(fract(board)-.5);
       vec2 bevel=smoothstep(vec2(.486,.498)-fwidth(board),vec2(.5),seam);
       float strand=texture2D(patina,hallPos.xz*vec2(.51,.036)).r;
       outgoingLight*=mix(.68,1.27,strand)*(1.-.55*max(bevel.x,bevel.y));
       // The curved window casts a broad, distorted reflection into the varnish.
-      vec3 ray=reflect(normalize(hallPos-cameraPosition),vec3(0.,1.,0.));
-      vec3 pane=hallPos+ray*((hallPos.x+5.2)/max(.05,-ray.x));
+      vec3 ray=reflect(normalize(localPos-eye),vec3(0.,1.,0.));
+      vec3 pane=localPos+ray*((localPos.x+5.2)/max(.05,-ray.x));
       float opening=smoothstep(.85,1.35,pane.y)*(1.-smoothstep(3.8,4.85,pane.y))*
         (1.-smoothstep(13.,14.4,abs(pane.z)))*smoothstep(.05,.32,-ray.x);
       float rib=smoothstep(.016,.1,abs(fract(pane.z/2.4+.5)-.5));
@@ -152,11 +159,20 @@ export async function buildLounge(root){
   }
   box(parquet,-.6,-.11,0,10.5,.2,28.8)
   box(wood,.62,4.59,0,8.08,.18,28.8)
-  box(wood,4.58,2.25,0,.23,4.5,28.8)
+  // The central opening joins the catwalk at x=4.4.
+  box(wood,4.58,3.85,0,.23,1.3,28.8)
+  box(ebony,4.39,3.325,0,.49,.25,3.34)
+  for(const y of [3.25,3.345])box(brass,4.129,y,0,.034,.033,3.34)
+  for(const s of [-1,1]){
+    box(wood,4.58,1.6,s*7.9,.23,3.2,13)
+    box(ebony,4.39,1.6,s*1.535,.49,3.2,.27)
+    for(const z of [1.45,1.545])box(brass,4.129,1.6,z*s,.034,3.2,.033)
+  }
   for(let i=-6;i<=6;i++){
     const z=i*2.4
     box(ebony,.55,4.46,z,7.9,.12,.22)
     for(const s of [-1,1])box(brass,.55,4.386,z+s*.092,7.9,.028,.02)
+    if(!i)continue
     box(frame,4.36,2.25,z,.25,4.5,.26)
     for(const s of [-1,1])box(brass,4.224,2.25,z+s*.088,.026,4.5,.025)
   }
@@ -257,38 +273,19 @@ export async function buildLounge(root){
       box(ivory,x,1.75,z-s*.29,.115,1.09,.124,cyl)
     }
     lamp(.5,2.55,z-s*1.48,14,5.8)
-    const liftZ=10*s
-    box(ebony,4.214,1.72,liftZ,.22,3.44,2.74)
-    for(const t of [-1,1]){
-      box(bronze,4.08,1.38,liftZ+t*.56,.09,2.76,1.08)
-      box(brass,4.02,1.42,liftZ+t*1.18,.12,2.84,.099)
-      for(let i=1;i<=5;i++)box(frame,4.025,1.42,liftZ+t*i*.186,.075,2.84,.038)
-    }
-    box(brass,4.025,2.86,liftZ,.14,.087,2.56)
-    box(ivory,4,1.48,liftZ,.16,.15,.15,sphere)
-    const label=document.createElement('canvas')
-    label.width=768;label.height=128
-    const ctx=label.getContext('2d')
-    ctx.fillStyle='#221515';ctx.fillRect(0,0,768,128)
-    ctx.font='bold 48px Georgia';ctx.textAlign='center';ctx.fillStyle='#ffd794'
-    ctx.fillText((s<0?'PORT   /   BRIDGE 09':'STARBOARD   /   HALL 04'),384,82)
-    const map=new T.CanvasTexture(label)
-    map.colorSpace=T.SRGBColorSpace
-    const sign=new T.Mesh(new T.PlaneGeometry(2.32,.387),new T.MeshBasicMaterial({map}))
-    sign.rotation.y=-Math.PI/2;sign.position.set(4.05,3.15,liftZ);root.add(sign)
-    bloom(3.91,1.48,liftZ,.65)
-    lamp(3.53,2.41,liftZ,5,4)
+    lamp(3.53,2.41,10*s,5,4)
   }
   // Wall sconce pairs and burnished chair rail.
-  for(let j=-3;j<=3;j++){
+  for(let j=-5;j<=5;j++){
+    if(!j)continue
     const z=j*2.4
     for(const s of [-1,1])box(bronze,4.22,2.22,z+s*.105,.09,1.29,.048)
     box(ivory,4.16,2.38,z,.09,.77,.09,cyl)
     for(const y of [1.986,2.77])box(brass,4.16,y,z,.134,.109,.134,cyl)
   }
   for(const h of [.14,.21,1.09,3.73,3.79]){
-    box(brass,4.206,h,0,.037,.036,17.42)
-    for(const s of [-1,1])box(brass,4.206,h,s*12.81,.037,.036,2.95)
+    if(h>3.2)box(brass,4.206,h,0,.037,.036,28.4)
+    else for(const s of [-1,1])box(brass,4.206,h,s*7.92,.037,.036,12.56)
   }
   for(const {geo,mat,items} of batches.values()){
     const o=new T.InstancedMesh(geo,mat,items.length)
@@ -298,6 +295,8 @@ export async function buildLounge(root){
     root.add(o)
   }
   return (time,_state,flashes)=>{
+    root.updateWorldMatrix(true,false)
+    worldToLocal.copy(root.matrixWorld).invert()
     const strike=storm.update(time,flashes)
     sky.intensity=1.54+strike*2.5
   }

@@ -73,7 +73,7 @@ export async function buildBridge(root){
   sun.shadow.bias=-.0002
   sun.shadow.autoUpdate=false
   sun.shadow.needsUpdate=true
-  root.add(sun)
+  root.add(sun,sun.target)
   // The storm wraps around the forward bay and side windows.
   const alps=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
   alps.colorSpace=T.SRGBColorSpace
@@ -85,7 +85,9 @@ export async function buildBridge(root){
   }
   const clouds=new T.MeshBasicMaterial({map:alps,side:T.DoubleSide,toneMapped:false,fog:false,color:0x9cc8dc})
   const storm=stormSky(clouds)
-  root.add(new T.Mesh(sky,clouds))
+  const panorama=new T.Mesh(sky,clouds)
+  panorama.name='AlpineSky'
+  root.add(panorama)
   // Binnacle and compass rose inlaid in waxed oak.
   const grain=artwork(512,1024,c=>{
     c.fillStyle='#744632';c.fillRect(0,0,512,1024)
@@ -278,26 +280,18 @@ export async function buildBridge(root){
       bloom(x,3.833,z+.107,0xff1908,1.27)
       light(x-s*.22,3.726,z,0xff3521,11,4.5)
     }
-    // Aft brass lift gates with readable route plaques.
-    const dx=s*3
-    box(black,dx,1.78,7.685,2.72,3.56,.18)
-    for(const t of [-1,1]){
-      box(bronze,dx+t*.573,1.47,7.542,1.116,2.94,.103)
-      box(brass,dx+t*1.191,1.482,7.43,.102,2.964,.139)
-      for(let j=1;j<7;j++)box(black,dx+t*.173*j,1.45,7.451,.036,2.9,.09)
-    }
-    box(brass,dx,2.982,7.438,2.5,.095,.129)
-    box(ivory,dx,1.432,7.429,.071,.071,.071,ball)
-    light(dx,2.99,6.38,0xffb260,11.6,5.9)
-    const label=artwork(768,144,c=>{
-      c.fillStyle='#181b1d';c.fillRect(0,0,768,144)
-      c.strokeStyle='#bb8a49';c.lineWidth=5;c.strokeRect(6,6,756,132)
-      c.fillStyle='#ffe3ac';c.textAlign='center';c.font='bold 44px Georgia'
-      c.fillText(s<0?'PORT   /   07   LOUNGE':'STARBOARD   /   02   ENGINE',384,88)
-    })
-    box(new T.MeshBasicMaterial({map:label}),dx,3.298,7.536,2.411,.453,1,plane,Q(0,Math.PI,0))
+    // Continue the brass deck inlay up the sides of the open bulkhead.
+    box(steel,s*3.55,1.6,7.9,4.3,3.2,.2)
+    box(black,s*1.57,1.6,7.783,.34,3.2,.414)
+    for(const x of [1.46,1.54,1.63])box(brass,s*x,1.6,7.56,.035,3.2,.04)
+    for(const y of [.25,1.15,2.86])box(bronze,s*3.397,y,7.76,3.314,.071,.094)
+    for(let j=0;j<12;j++)box(brass,s*1.696,.18+j*.26,7.556,.026,.026,.016,ball)
+    light(s*3,2.99,6.38,0xffb260,11.6,5.9)
   }
-  box(steel,0,2.61,7.89,11.4,5.28,.2)
+  box(steel,0,4.25,7.9,11.4,2.1,.2)
+  box(black,0,3.365,7.783,3.48,.33,.414)
+  for(const y of [3.25,3.33,3.41])box(brass,0,y,7.56,3.48,.035,.04)
+  box(mahogany,0,-.036,7.91,2.8,.072,.18)
   box(steel,0,5.421,.47,11.4,.216,15.7)
   for(let j=-3;j<=3;j++)box(black,0,5.192,j*2.1,10.31,.19,.22)
   for(const z of [-5.86,.255,5.78]){

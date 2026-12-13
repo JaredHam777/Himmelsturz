@@ -72,9 +72,31 @@ try{
   await page.keyboard.press('r')
   await page.waitForFunction(()=>document.querySelector('#ammo').textContent.includes('RELOADING'))
   await page.waitForFunction(()=>document.querySelector('#ammo').textContent.startsWith('DIENST 44  8 / '))
+  const marker=page.locator('#interaction')
+  assert(await marker.isHidden())
+  // Approach the first left-hand wall at a slight angle so its marker stays
+  // in view. Stop on the projected prompt instead of timing the walk.
+  await page.evaluate(()=>window.dispatchEvent(new MouseEvent('mousemove',{movementX:-80})))
+  await page.keyboard.down('w')
+  try{
+    await page.waitForFunction(()=>!document.querySelector('#interaction').hidden,null,{timeout:12000})
+  }finally{await page.keyboard.up('w')}
+  assert(await marker.isVisible())
+  assert.equal(await marker.locator('kbd').innerText(),'E')
+  assert.match(await marker.locator('#actionLabel').innerText(),/Kurier\s+450 pts/i)
+  const left=await marker.evaluate(el=>{
+    const rect=el.getBoundingClientRect()
+    return rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight&&
+      (rect.left+rect.right)/2<innerWidth/2
+  })
+  assert(left,'Interaction should be on screen above the left wall display')
+  await page.screenshot({path:'review/Interaction.png'})
+  await page.keyboard.press('e')
+  await page.waitForFunction(()=>document.querySelector('#objective').textContent.includes('Need 300 more pts'),null,{timeout:5000})
   await page.keyboard.down('Tab')
   await page.waitForSelector('#chart')
-  assert.equal(await page.locator('#chart section').count(),4)
+  await marker.waitFor({state:'hidden',timeout:5000})
+  assert.equal(await page.locator('#chart section').count(),6)
   assert.match(await page.locator('#chart .here').innerText(),/Resonance Hall/i)
   assert(await page.locator('#location').isHidden())
   await page.screenshot({path:'review/Directory.png'})
