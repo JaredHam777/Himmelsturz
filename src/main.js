@@ -1,4 +1,7 @@
+import {weatherCycle,windAt} from './weather.js'
+import {precipitation} from './precipitation.js'
 import * as T from 'three'
+import {catwalkMaterials} from './finish.js'
 import {hall} from './hall.js'
 import {buildExterior} from './exterior.js'
 import {buildBridge} from './bridge.js'
@@ -101,7 +104,8 @@ function resize(){
 }
 resize()
 addEventListener('resize',resize)
-const animate=await hall(scene)
+const catwalk=catwalkMaterials()
+const animate=await hall(scene,catwalk)
 const deck=new T.Group(),salon=new T.Group()
 deck.add(...scene.children.slice())
 scene.add(deck,salon)
@@ -109,13 +113,15 @@ const rooms={hall:deck,lounge:salon,port:new T.Group(),stairs:new T.Group(),brid
 rooms.port.scale.x=-1
 scene.add(rooms.port,rooms.stairs,rooms.bridge,rooms.radio,rooms.lab)
 const weather=await createStorm(scene)
+const cycle=weatherCycle(),showPrecipitation=precipitation(scene)
+let weatherTime=0
 const [updateLounge,updatePort,helm]=await Promise.all([buildLounge(salon,weather),buildLounge(rooms.port,weather,true),buildBridge(rooms.bridge),cabins(rooms)])
 rooms.roof=new T.Group()
 rooms.lower=new T.Group()
 scene.add(rooms.roof,rooms.lower)
 buildRoof(rooms.roof)
 const motors=buildLower(rooms.lower)
-buildStairs(rooms.stairs)
+buildStairs(rooms.stairs,catwalk)
 const exterior=buildExterior(scene)
 weather.applyFog(rooms.roof)
 weather.applyFog(exterior)
@@ -145,9 +151,9 @@ function lighting(id,dt){
   exterior.visible=outside||id==='roof'
   for(const [name,room] of Object.entries(rooms)){
     if(name==='stairs')room.visible=true
-    else if(name==='roof')room.visible=upper
+    else if(name==='roof')room.visible=upper||id==='stairs'
     else if(name==='lower')room.visible=below||id==='stairs'||id==='hall'
-    else if(name==='hall')room.visible=!outside&&!below&&!upper
+    else if(name==='hall')room.visible=!outside&&!below&&id!=='roof'
     else room.visible=!below&&(id!=='roof'||outside)
   }
   for(const l of lamps)l.cost=rooms[l.id].visible?l.p.distanceToSquared(camera.position):Infinity
@@ -283,10 +289,16 @@ function frame(t){
     run.update(dt)
     updateChart()
     const id=run.inRun?run.deck:deckAt(surveyIndex)
-    const time=review?(surveyIndex===20||surveyIndex===24?3.3:1):t*.001
+    const advance=review||(run.inRun&&!run.active)?0:Math.min(1,(t-last)*.001)
+    weatherTime+=advance
+    const time=review?(surveyIndex===20||surveyIndex===24?3.3:1):weatherTime
+    const wind=windAt(time)
+    const spell=review?{kind:params.get('weather')||(surveyIndex===24?'rain':surveyIndex===25?'snow':'dry'),amount:1}:cycle(advance)
     const flashes=el('lightning').checked
     animate(flashes?time:1)
-    const flash=weather.update(time,flashes,run.active?audio.thunder:undefined)
+    const flash=weather.update(time,flashes,run.active?audio.thunder:undefined,wind)
+    showPrecipitation(time,spell,wind,flash,id)
+    if(run.active)audio.wind(wind,id,run.rappel!==null,camera.position.y)
     updateLounge(flash)
     updatePort(flash)
     exterior.userData.update(time)

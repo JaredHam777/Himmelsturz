@@ -26,12 +26,13 @@ try{
       if(!data.some(v=>Math.abs(v)>.1))throw Error(name+' is silent')
     }
     const rate=24000
-    async function renderWeather(room,withThunder){
+    async function renderWeather(room,withThunder,gust){
       const context=new OfflineAudioContext(2,rate*6,rate)
       const audio=createAudio(()=>context)
       audio.deck(room)
       audio.start()
       if(withThunder)audio.thunder(0)
+      if(gust!==undefined)audio.wind({x:0,force:gust},room)
       return (await context.startRendering()).getChannelData(0)
     }
     function weatherLevel(mix,ambient,start,end){
@@ -43,6 +44,15 @@ try{
       renderWeather('bridge',true),renderWeather('bridge',false),
       renderWeather('engine',true),renderWeather('engine',false)
     ])
+    const [roof,still,calm,inside]=await Promise.all([
+      renderWeather('roof',false,1),renderWeather('roof',false),
+      renderWeather('roof',false,0),renderWeather('engine',false,1)
+    ])
+    const wind={
+      roof:weatherLevel(roof,still,2,5),
+      calm:weatherLevel(calm,still,2,5),
+      inside:weatherLevel(inside,engineAmbient,2,5)
+    }
     const thunder={
       before:weatherLevel(bridge,bridgeAmbient,.15,.7),
       bridge:weatherLevel(bridge,bridgeAmbient,.9,2),
@@ -58,9 +68,11 @@ try{
       [.6,()=>{mix.step(false,false);mix.thunder(0)}],[1,()=>mix.step(false,false)],
       [1.4,()=>mix.crew(-3,2)],[2.7,()=>{mix.pulse();mix.hit()}],
       [3.04,()=>{mix.pulse();mix.hit();mix.defeat()}],
-      [4.5,mix.reload],[6,()=>mix.pulse(true)],[6.27,()=>mix.pulse(true)],[6.54,()=>mix.pulse(true)],
+      [3.6,()=>mix.wind({x:-3,force:.3},'stairs')],[4.5,mix.reload],
+      [4.7,()=>mix.wind({x:4,force:1},'roof')],[7,()=>mix.wind({x:1,force:.3},'hall')],[6,()=>mix.pulse(true)],[6.27,()=>mix.pulse(true)],[6.54,()=>mix.pulse(true)],
       [7.3,()=>mix.lift(true)],[8.3,mix.shatter],[9.2,mix.arrive],[9.75,()=>setVolume(0)]
     ]
+    cues.sort((a,b)=>a[0]-b[0])
     const stops=cues.map(([t])=>ctx.suspend(t))
     const done=ctx.startRendering()
     for(const [i,stop] of stops.entries()){
@@ -77,10 +89,11 @@ try{
       if(i>L.length-rate*.05)tail=Math.max(tail,Math.abs(L[i]),Math.abs(R[i]))
       samples[i]=Math.round((L[i]+R[i])*16383)
     }
-    return {peak,tail,thunder,count:Object.keys(clips).length,pcm:Array.from(samples)}
+    return {peak,tail,wind,thunder,count:Object.keys(clips).length,pcm:Array.from(samples)}
   })
-  const {peak,tail,thunder,count,pcm}=result
-  console.log({peak,tail,count,thunder})
+  const {peak,tail,wind,thunder,count,pcm}=result
+  console.log({peak,tail,count,wind,thunder})
+  assert(wind.roof>.01&&wind.roof>1.5*wind.calm&&wind.calm>5*wind.inside&&wind.inside>0)
   assert(peak>.1&&peak<1&&tail<.001)
   assert(thunder.before<.00001&&thunder.bridge>.01&&thunder.bridge>1.5*thunder.engine&&thunder.roll>.001)
   const wav=Buffer.alloc(44+pcm.length*2)

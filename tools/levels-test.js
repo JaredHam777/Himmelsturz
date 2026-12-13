@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {game} from '../src/game.js'
-import {stairs,heights} from '../src/world.js'
+import {altitude,stairs,heights} from '../src/world.js'
+import {buildStairs} from '../src/stairs.js'
 
 import {envelopePoint} from '../src/envelope.js'
 
@@ -22,6 +23,41 @@ const input={},ui={}
 const el=id=>ui[id]??={style:{},hidden:true}
 globalThis.addEventListener=(id,handler)=>input[id]=handler
 globalThis.document={addEventListener,exitPointerLock(){document.pointerLockElement=null;input.pointerlockchange()}}
+
+// Test the actual mesh. Traversal alone also passes with walls and ceilings
+// blocking the view because movement uses a separate navigation footprint.
+const stairMesh=new T.Group()
+const paint=()=>{}
+document.createElement=()=>({getContext:()=>({fillRect:paint,strokeRect:paint,fillText:paint})})
+buildStairs(stairMesh)
+delete document.createElement
+stairMesh.updateMatrixWorld(true)
+const raycast=new T.Raycaster()
+function hitDistance(origin,direction,far){
+  raycast.set(origin,new T.Vector3(...direction))
+  raycast.far=far
+  return raycast.intersectObject(stairMesh,true)[0]?.distance ?? Infinity
+}
+for(const {id,to,dir,outer,inner,end,z} of stairs){
+  for(const x of [outer,inner]){
+    const at=new T.Vector3(x,0,z+dir*(2+(end-2)*.47))
+    const floor=altitude(id,at)
+    for(const side of [-1,1]){
+      at.y=floor+1.05
+      const rail=hitDistance(at,[side,0,0],1.4)
+      assert(rail>1.1&&rail<1.4,id+' flight needs a handrail on both sides')
+      at.y=floor+1.9
+      assert.equal(hitDistance(at,[side,0,0],1.55),Infinity,id+' flight should be open above the handrails')
+    }
+    assert.equal(hitDistance(at,[0,1,0],1.8),Infinity,id+' flight should be open overhead')
+  }
+  const turn=new T.Vector3(outer,heights[to]/2+1.05,z+dir*(end+1.2))
+  assert.equal(hitDistance(turn,[Math.sign(inner-outer),0,0],Math.abs(inner-outer)),Infinity,
+    id+' landing should leave room to cross')
+  turn.x=(outer+inner)/2
+  assert(hitDistance(turn,[0,0,dir],1.6)<1.6,id+' landing should have a guardrail at the turn')
+}
+
 const canvas={requestPointerLock(){document.pointerLockElement=this;input.pointerlockchange()}}
 let shatters=0
 const audio=new Proxy({shatter(){shatters++}},{get:(events,name)=>events[name]??(()=>{})})

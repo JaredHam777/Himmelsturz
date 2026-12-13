@@ -53,7 +53,7 @@ export function buildRoof(root){
   weave.generateMipmaps=true
   weave.anisotropy=8
   weave.needsUpdate=true
-  const skin=new T.MeshStandardMaterial({color:0x64758e,map:weave,bumpMap:weave,bumpScale:.065,roughness:.87})
+  const skin=new T.MeshStandardMaterial({color:0x64758e,side:T.DoubleSide,map:weave,bumpMap:weave,bumpScale:.065,roughness:.87})
   const fabric=new T.Mesh(envelope,skin)
   fabric.receiveShadow=true
   fabric.name='Upper envelope'

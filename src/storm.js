@@ -2,14 +2,14 @@ import * as T from 'three'
 
 const cloudSpan=768
 const cloudShader = `
-  uniform float flightDistance, lightning;
+  uniform float flightDistance, crossDrift, lightning;
   uniform highp sampler3D cloudMap;
 
   vec4 cloudFog(vec3 ray,float range,int samples){
     float stepSize=range/float(samples);
     float depth=0.;
     float highCloud=0.;
-    vec3 origin=cameraPosition-vec3(0.,0.,flightDistance);
+    vec3 origin=cameraPosition-vec3(crossDrift,0.,flightDistance);
     for(int i=0;i<8;i++){
       if(i>=samples)break;
       vec3 p=origin+ray*(float(i)+.5)*stepSize;
@@ -63,7 +63,7 @@ const weatherShader = cloudShader+`
     // Smaller eddies share the fog's world-space velocity, even directly overhead.
     if(height>.62){
       vec2 skyPoint=cameraPosition.xz+ray.xz*(164.-cameraPosition.y)/max(ray.y,.08);
-      skyPoint.y-=flightDistance;
+      skyPoint-=vec2(crossDrift,flightDistance);
       vec2 uv=skyPoint/vec2(480.,${cloudSpan}.);
       float field=textureLod(cloudMap,vec3(uv.x,.65,uv.y),0.).r;
       field+=.26*(textureLod(cloudMap,vec3(uv.x*5.,.1,uv.y*5.),0.).r-.5);
@@ -167,7 +167,7 @@ export async function createStorm(scene){
   canvas.width=canvas.height=512
   const channel=new T.CanvasTexture(canvas)
   const distance={value:0}, flash={value:0}, strike={value:new T.Vector2()}
-  const volume={flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()}}
+  const volume={crossDrift:{value:0},flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()}}
   const uniforms={...volume,strikeCenter:strike,
     channelMap:{value:channel},mountainLight:{value:panorama}}
   function bind(shader){
@@ -227,9 +227,10 @@ export async function createStorm(scene){
   const strikeTimes=[3.3,5.25,2.16,4.67,3.88]
   const strikeHeadings=[.50,.73,.18,.36,.91]
   let boltCycle=-1, previousTime=0
-  function update(time,flashes=true,thunder){
+  function update(time,flashes=true,thunder,wind){
     // The ship flies along -Z, so cloud features move past it along +Z.
-    distance.value=(time*24)%cloudSpan
+    distance.value=(wind?.aft??time*24)%cloudSpan
+    volume.crossDrift.value=wind?.across??0
     const cycle=Math.floor(time/8)
     const variant=cycle%strikeTimes.length
     const strikeTime=cycle*8+strikeTimes[variant]

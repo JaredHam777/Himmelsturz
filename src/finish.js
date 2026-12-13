@@ -73,3 +73,11 @@ export function foundryFinish(){
     return mat
   }
 }
+
+export function catwalkMaterials(){
+  const finish=foundryFinish()
+  const metal=(color,metalness=.38)=>finish(new T.MeshStandardMaterial({color,metalness,roughness:.36}))
+  const steel=metal(0x303745), edge=metal(0x596278), gold=metal(0xe4a63e), black=metal(0x141928)
+  const bulb=new T.MeshBasicMaterial({color:0xffe9bb})
+  return {finish,metal,steel,edge,gold,black,bulb}
+}

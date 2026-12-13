@@ -1,19 +1,16 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
-import {foundryFinish} from './finish.js'
+import {catwalkMaterials} from './finish.js'
 const V = (...a)=>new T.Vector3(...a)
-export async function hall(scene){
+export async function hall(scene,materials=catwalkMaterials()){
   scene.background=new T.Color(0x1e304b)
   scene.fog=new T.FogExp2(0x243959,.021)
   scene.add(new T.HemisphereLight(0xa6caff,0x344971,1.04))
   const sun=new T.DirectionalLight(0x95bcff,2.2)
   sun.position.set(-6,8,-4)
   scene.add(sun)
-  const finish=foundryFinish()
-  const metal=(color,metalness=.38)=>finish(new T.MeshStandardMaterial({color,metalness,roughness:.36}))
-  const steel=metal(0x303745), edge=metal(0x596278), gold=metal(0xe4a63e), black=metal(0x141928)
-  const bulb=new T.MeshBasicMaterial({color:0xffe9bb})
+  const {finish,metal,steel,edge,gold,black,bulb}=materials
   const dome=new T.SphereGeometry(1,10,6)
   const cube=new T.BoxGeometry(), rod=new T.CylinderGeometry(1,1,1,10)
   const batches=new Map(), temp=new T.Object3D()
@@ -134,10 +131,12 @@ export async function hall(scene){
       beam(steel,[s*4,-10,z],[s*12,-10,z],.25,cube)
     }
     for(const s of [-1,1]){
+      if(z>=-8&&z<16){
+        beam(steel,[s*8,10,z],[s*4.9,15,z+4],.13,cube)
+        beam(steel,[s*4.9,15,z],[0,17,z+4],.145,cube)
+        beam(steel,[s*4.9,15,z],[s*8,10,z+4],.14,cube)
+      }
       if(s<0&&(z< -10||z>=20))continue
-      beam(steel,[s*8,10,z],[s*4.9,15,z+4],.13,cube)
-      beam(steel,[s*4.9,15,z],[0,17,z+4],.145,cube)
-      beam(steel,[s*4.9,15,z],[s*8,10,z+4],.14,cube)
       beam(steel,[s*8.5,-15,z],[s*8.5,-10,z+4],.23,cube)
       beam(steel,[s*8.5,-10,z],[s*8.5,-15,z+4],.23,cube)
       beam(steel,[s*8,-10,z],[s*8,-10,z+4],.22,cube)
@@ -177,7 +176,7 @@ export async function hall(scene){
       lamp(x,2.2,z+t*.62)
     }
   }
-  box(black,0,18,0,50,.4,120)
+  box(black,0,18,4,17,.4,30)
   box(black,0,-19,0,60,.4,120)
 
   function lamp(x,y,z){

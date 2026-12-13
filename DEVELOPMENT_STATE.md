@@ -1,10 +1,18 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.5 at 1151ff4. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.6 at 1a01f59. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.9.7 catwalks and weather
+
+The player asked for open catwalk stairs matching the hall. The four switchbacks now share the hall's foundry materials and use grated treads, lattice stringers, two round brass rails and caged lamps. The old walls failed the new mesh raycasts in tools/levels-test.js. Compare review/walk/Roof stairs.png and Lower stairs.png with Approach.png. The reverse view exposed floating roof seams, so the envelope now shows its inner face as well.
+
+Rain, dry spells and snow alternate in shuffled rounds. Each six-spell block grants each state 66–102 seconds split into two unequal spells. A spell lasts about 21–69 seconds including a three-second fade at each end. tools/weather-test.js checks 600 spells and verifies that wind velocity matches displacement. The 24 m/s nominal aft drift is shared by clouds, fog and precipitation. A synthesized stereo rush builds from below decks through the stairs to the roof. Listen to review/Mix.wav at 3.6–7 seconds. Roof, lookout and port lounge renders are under review/walk and review/snowfall. Weather uses a local particle field with simplified hull masking. There is no accumulation on surfaces.
+
+The stable Windows shortcut is current at 0.9.7. The candidate and stable app.asar share SHA-256 6EF927AF714A76BB448042C5BDBC5225B0797BA3A6FB3DE2AE6D9C8B45F05BA1. The regression and production build passed. See review/097-test.log, review/097-win.log and review/097-stable.log. Hidden offline checks cover the 17 packaged views. Interactive Windows fullscreen was not tested.
 
 ## 0.9.6 continuous stairs and exterior
 
@@ -14,7 +22,7 @@ Use art/three-decks.svg for the layout. Compare S and J against art/hull.svg and
 
 Local evidence is in review/flight, review/Blueprint.png and review/096-*.log. Listen for the pane breaking at 8.3 seconds in review/Mix.wav. Remaining visual checks for a player are the length of the roof climb under pressure, the forced camera turn on the rope and the visual transition between lighting zones. Hits are still evaluated on one navigation floor at a time at a stair threshold.
 
-The stable Windows shortcut is current at 0.9.6. The packaged app.asar matches the hidden candidate (SHA-256 5E590E1B5915487A9F0E9FCC375568D9263F3857D51190216A20F8433A65E997). The full regression passed, including 35 browser views, comparison controls, pointer lock, headshot, pause and reset. All three shop strategies completed under pressure without shortages. See review/096-win-final.log for offline checks. Interactive Windows fullscreen was not exercised in the unattended run.
+The prior Windows shortcut build was 0.9.6. The packaged app.asar matches the hidden candidate (SHA-256 5E590E1B5915487A9F0E9FCC375568D9263F3857D51190216A20F8433A65E997). The full regression passed, including 35 browser views, comparison controls, pointer lock, headshot, pause and reset. All three shop strategies completed under pressure without shortages. See review/096-win-final.log for offline checks. Interactive Windows fullscreen was not exercised in the unattended run.
 
 ## 0.9.5 three-deck revision
 

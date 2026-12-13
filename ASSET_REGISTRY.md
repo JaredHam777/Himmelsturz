@@ -5,6 +5,7 @@
 | src/airship.ogg and src/clips.json | 31 adapted CC0 clips. See AUDIO.md for source links, authors and processing. |
 | art/concept.png, art/decks.png, art/cabins.png | Project concept sheets for camera comparisons. |
 | art/hull.svg, art/engine-lower.svg, art/three-decks.svg | Original vector studies and deck plans. Regenerate the plans with node tools/deck-plan.js. |
+| src/stairGrate.js, src/stairRails.js, src/precipitation.js, src/weather.js | Original batched catwalk parts and procedural rain, snow and gusts. Wind uses synthesized noise in src/audio.js. |
 | src/envelope.js, src/exterior.js, src/stairs.js, src/rappel.js, src/storm.js | Original procedural geometry, shaders and cloud density field. The glass sound layers existing clips. |
 | art/*.blend, public/coil.glb | Blender staging and coil geometry. See README.md for regeneration commands. Preserve hand edits separately. |
 | src/crew.js, src/equipment.js, src/blood.js | Procedural character, glove and impact art. |

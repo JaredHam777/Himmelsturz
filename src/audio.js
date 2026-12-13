@@ -65,6 +65,36 @@ export function setVolume(value){
 export function createAudio(makeContext=()=>new AudioContext({latencyHint:'interactive'})){
   let ctx,bus,bed,weatherFilter,weather,playing=false,room='hall',nextVoice=0,timer,left=false
   const sources=new Set(),last={}
+  let windBuffer,windGain,windTone,windPan
+  function initWind(){
+    // Filter a seamless stereo noise loop into a gust-driven rush.
+    windBuffer=ctx.createBuffer(2,ctx.sampleRate*5,ctx.sampleRate)
+    let seed=93172
+    for(let channel=0;channel<2;channel++){
+      const data=windBuffer.getChannelData(channel)
+      for(let i=0;i<data.length;i++)data[i]=(seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1
+    }
+    windGain=ctx.createGain()
+    windPan=ctx.createStereoPanner()
+    windGain.connect(windPan).connect(bus)
+    windTone=ctx.createBiquadFilter()
+    windTone.type='lowpass'
+    windTone.Q.value=.55
+    windTone.connect(windGain)
+  }
+  function wind({x,force},id,rope=false,height=0){
+    if(!playing)return
+    let open=.065
+    if(rope)open=.66
+    else if(id==='roof')open=1
+    else if(id==='stairs')open=.2+.48*Math.min(1,Math.max(0,height/31))
+    else if(id==='bridge'||id==='lounge'||id==='port')open=.13
+    else if(id==='lower'||id==='engine')open=.025
+    const now=ctx.currentTime
+    windGain.gain.setTargetAtTime(open*(.17+.16*force),now,.22)
+    windTone.frequency.setTargetAtTime(165+open*(430+830*force),now,.16)
+    windPan.pan.setTargetAtTime(x*.057,now,.26)
+  }
   function choose(group,items){
     const available=items.filter(n=>n!==last[group])
     return last[group]=available[Math.floor(Math.random()*available.length)]
@@ -83,6 +113,7 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     limiter.release.value=.13
     bus=ctx.createGain()
     bus.connect(limiter).connect(out).connect(ctx.destination)
+    initWind()
     bed=ctx.createGain()
     bed.connect(bus)
     weatherFilter=ctx.createBiquadFilter()
@@ -145,6 +176,15 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     bed.gain.setValueAtTime(0,ctx.currentTime)
     weather.gain.cancelScheduledValues(ctx.currentTime)
     weather.gain.setValueAtTime(0,ctx.currentTime)
+    windGain.gain.cancelScheduledValues(ctx.currentTime)
+    windGain.gain.setValueAtTime(0,ctx.currentTime)
+    const rush=ctx.createBufferSource()
+    rush.buffer=windBuffer
+    rush.loop=true
+    rush.connect(windTone)
+    rush.start()
+    sources.add(rush)
+    rush.onended=()=>sources.delete(rush)
     play('motor',1,.96,0,0,true)
     deck(room)
   }
@@ -218,5 +258,5 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     playing=false
     timer=setTimeout(pause,3200)
   }
-  return {swing:()=>play("drop",.19,1.42),breach,deck,thunder,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,shatter,arrive,end,reload,defeat}
+  return {swing:()=>play("drop",.19,1.42),breach,deck,thunder,wind,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,shatter,arrive,end,reload,defeat}
 }

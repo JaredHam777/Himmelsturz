@@ -15,7 +15,7 @@ try{
   page.on('pageerror',e=>{errors.push(e);console.log(e)})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text())}})
   const views=(process.argv[3]||'1,9,8,10').split(',').map(Number)
-  await page.goto(server.resolvedUrls.local[0]+'?review&cam='+views[0])
+  await page.goto(server.resolvedUrls.local[0]+'?review&cam='+views[0]+(process.env.REVIEW_WEATHER?'&weather='+encodeURIComponent(process.env.REVIEW_WEATHER):''))
   for(const id of views){
     if(id!==views[0])await page.keyboard.press(cameraKeys[id-1])
     await page.waitForSelector('body[data-render="'+id+'"]',{state:'attached'})
