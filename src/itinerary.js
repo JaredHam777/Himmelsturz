@@ -1,11 +1,12 @@
 import {gates} from './world.js'
 export const names={
-  radio:'03  /  Radio Room',
-  lab:'06  /  Research Lab',
-  hall:'04  /  Resonance Hall',
+  lower:'01  /  Machinery',roof:'03  /  Roof walk',
+  radio:'02  /  Radio Room',
+  lab:'02  /  Research Lab',
+  hall:'02  /  Resonance Hall',
   engine:'02  /  Engine Room',
-  bridge:'09  /  Command Bridge',
-  lounge:'07  /  Observation Lounge'
+  bridge:'02  /  Command Bridge',
+  lounge:'02  /  Observation Lounge'
 }
 export const rewards={
   engine:'×2 damage, supplies, +250 pts',
@@ -16,17 +17,18 @@ export const rewards={
 }
 export const stops=[
   ['hall','Collect points to open doors','Port → Engine  /  Starboard → Lounge'],
-  ['engine','Start engines','Port walk'],
-  ['radio','Tune three signals','Forward walk'],
+  ['engine','Start engines','Port end of either gallery'],
+  ['radio','Tune three signals','Forward gallery'],
   ['lab','Take serum','Aft walk'],
   ['bridge','Set course','Through Radio'],
-  ['lounge','Hold one full wave','Starboard walk']
+  ['lounge','Hold one full wave','Starboard via hall or galleries']
 ]
 export function balance(points,cost){
   return points<cost?(cost-points)+' pts short':(points-cost)+' pts left'
 }
 export function guide(run,el){
   const chart=el('chart')
+  const marker=el('chartPosition')
   const rows=stops.map(([id,task,route])=>{
     const row=document.createElement('section')
     const heading=document.createElement('b')
@@ -52,6 +54,17 @@ export function guide(run,el){
     const visible=run.active
     el('location').hidden=!visible
     if(!visible){close();return}
+    if(!chart.hidden){
+      const id=run.deck==='roof'||run.deck==='lower'?run.deck:'main'
+      const plan=el('deckPlan')
+      if(plan.dataset.level!==id){
+        plan.dataset.level=id
+        plan.querySelector('img').src=import.meta.env.BASE_URL+(id==='main'?'deck':id)+'-plan.svg'
+      }
+      const scale=id==='main'?1:id==='roof'?1.5:2.1
+      marker.style.left=(run.position.x*scale+23)/46*100+'%'
+      marker.style.top=((run.position.z-(id==='main'?0:6))*scale+47)/92*100+'%'
+    }
     const done=[run.opened.size>0,run.enginesRunning,run.clearance,run.serum,run.courseLocked,run.beaconSent]
     const state=run.deck+done.join()+'|'+run.points+'|'+run.opened.size
     if(state===last)return

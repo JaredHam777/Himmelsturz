@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createCrew} from '../src/crew.js'
 import {game} from '../src/game.js'
+import {meleeContact} from '../src/melee.js'
 import {gates,navigation,zone} from '../src/world.js'
 import {guns} from '../src/arsenal.js'
 import {shops} from '../src/shops.js'
@@ -21,8 +22,8 @@ for(const door of gates){
 }
 // Exercise the cached routes across several room centers and around the core.
 for(const [x,z,tx,tz,deck] of [
-  [0,24,0,-61,'bridge'],[0,43,-29,0,'engine'],[-29,0,20.4,10,'lounge'],
-  [20.4,-10,0,43,'lab'],[0,43,0,-43,'radio']
+  [0,24,0,-35,'bridge'],[0,37,-13,6,'engine'],[-13,6,11,10,'lounge'],
+  [11,-5,0,37,'lab'],[0,37,0,-17,'radio']
 ]){
   const p={x,z},target={x:tx,z:tz},next=nav.routes(target)
   for(let i=0;i<1350&&dist(p,target)>.1;i++){
@@ -36,7 +37,7 @@ for(const [x,z,tx,tz,deck] of [
 }
 nav.open.clear()
 assert(!nav.clear({x:0,z:24},{x:0,z:-7}),'blocked by tower')
-assert(!nav.clear({x:0,z:33},{x:0,z:39}),'reset relocks lab')
+assert(!nav.clear({x:0,z:27},{x:0,z:33}),'reset relocks lab')
 
 // Inspect actual surfaces, including hands and head, independent of the rig's
 // contact solver. Exclude the projected shadow, which always sits on the deck.
@@ -253,9 +254,20 @@ await fresh()
 const near=crew()[0]
 near.position.set(0,0,22.8)
 key('KeyF')
-tick(9)
+while(run.equipment.meleeAge+.05<meleeContact)tick()
+assert.equal(score(),0,'melee must leave time to wind up before dealing damage')
+tick()
 assert(score()>0,'a close-range melee attack must defeat an opening enemy')
 assert.equal(run.equipment.ammo,8)
+tick(9)
+assert.equal(score(),100,'melee must hit only once per swing')
+
+await fresh()
+crew()[0].position.set(0,0,22.8)
+key('KeyF')
+events.mousemove({movementX:Math.PI/.002,movementY:0})
+tick(7)
+assert.equal(score(),0,'melee must check aim at contact')
 
 // An actor behind a closed gate cannot be hit, and the player cannot pass.
 await fresh()
@@ -274,7 +286,7 @@ assert(el('feedback').hidden,'closed gate should occlude hits')
 press('KeyS')
 tick(11)
 release('KeyS')
-assert(camera.position.z<=35.61&&camera.position.z>=35.3)
+assert(camera.position.z<=29.61&&camera.position.z>=29.3)
 
 // Earn points against the real opening wave and spend them at a wall display.
 await fresh()
@@ -300,7 +312,7 @@ assert.equal(run.equipment.gunId,0,'wheel bursts should not cycle twice')
 tick(6)
 wheel(-120)
 assert.equal(run.equipment.gunId,wall.gunId)
-go(0,34.7)
+go(0,28.7)
 key('KeyE')
 assert(run.opened.has('lab'))
 assert.equal(score(),before-guns[wall.gunId].price-lab.cost)
@@ -308,7 +320,7 @@ press('KeyS')
 tick(20)
 release('KeyS')
 assert.equal(run.deck,'lab')
-assert(camera.position.z>38,'walk through purchased doorway')
+assert(camera.position.z>32,'walk through purchased doorway')
 assert(calls.some(([id,deck])=>id==='deck'&&deck==='lab'))
 key('Escape')
 assert(run.opened.has('lab'))

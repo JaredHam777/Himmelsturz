@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {game} from '../src/game.js'
-import {gates, navigation} from '../src/world.js'
+import {portals, navigation} from '../src/world.js'
 
 const input = {}, ui = {}
 const el = id => ui[id] ??= {style: {}, hidden: true}
@@ -223,7 +223,8 @@ async function backtrack() {
 
 async function newlyOpened(id, approach, retreat, crossed) {
   await fresh('Simultaneous pursuit through ' + id)
-  const gate = gates.find(gate => gate.id === id)
+  const gate = portals.filter(gate => gate.id === id).sort((a,b) =>
+    range(a, approach.at(-1)) - range(b, approach.at(-1)))[0]
   until(() => points() >= gate.cost, 30, 'Could not afford the gate', () => {
     const target = actors().filter(actor => actor.visible && actor.position.y === 0 &&
       actor.getObjectByName('ember').visible && nav.clear(pos, actor.position))
@@ -257,10 +258,10 @@ for (hz of [20, 60, 120]) {
   await jumpTiming()
   await interrupt()
   const hatch = await backtrack()
-  const lab = await newlyOpened('lab', [{x: 0, z: 35}], {x: 0, z: 43}, p => p.z > 37)
+  const lab = await newlyOpened('lab', [{x: 0, z: 28.5}], {x: 0, z: 37}, p => p.z > 32)
   const engine = await newlyOpened('engine',
-    [{x: 0, z: 4.3}, {x: -3.45, z: 3.45}, {x: -4.3, z: 0}, {x: -12, z: 0}],
-    {x: -28, z: 0}, p => p.x < -14)
+    [{x: 0, z: 22}, {x: -13, z: 22}, {x: -13, z: 20.3}],
+    {x: -13, z: 13}, p => p.x < -11 && p.z < 19)
   console.log([
     hz + ' Hz',
     'exploration first damage ' + exploration.time.toFixed(2) + 's (strike warning ' + exploration.delay.toFixed(2) + 's)',

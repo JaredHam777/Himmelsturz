@@ -11,19 +11,51 @@ try{
   const result=await page.evaluate(async()=>{
     const {createAudio,loadAudio,setVolume}=await import('/src/audio.js')
     const bank=await loadAudio()
+    const {createStorm}=await import('/src/storm.js')
+    const storm=await createStorm({add(){}})
+    const calls=[]
+    for(const [time,flashes] of [[3.3,true],[3.36,true],[3.54,true],[13.25,false],[13.33,false]]){
+      const intensity=storm.update(time,flashes,id=>calls.push(id))
+      if(!flashes&&intensity)throw Error('Reduced flashing emitted a flash')
+      if(time===3.3&&!intensity)throw Error('Missing first lightning strike')
+    }
+    if(calls.join()!=='0,1')throw Error('Expected one thunder roll per lightning event, got '+calls)
     const clips=(await import('/src/clips.json')).default
     for(const [name,[offset,length]] of Object.entries(clips)){
       const data=bank.getChannelData(0).subarray(Math.ceil(offset*44100),Math.floor((offset+length)*44100))
       if(!data.some(v=>Math.abs(v)>.1))throw Error(name+' is silent')
     }
     const rate=24000
+    async function renderWeather(room,withThunder){
+      const context=new OfflineAudioContext(2,rate*6,rate)
+      const audio=createAudio(()=>context)
+      audio.deck(room)
+      audio.start()
+      if(withThunder)audio.thunder(0)
+      return (await context.startRendering()).getChannelData(0)
+    }
+    function weatherLevel(mix,ambient,start,end){
+      let power=0
+      for(let i=rate*start;i<rate*end;i++)power+=(mix[i]-ambient[i])**2
+      return Math.sqrt(power/(rate*(end-start)))
+    }
+    const [bridge,bridgeAmbient,engine,engineAmbient]=await Promise.all([
+      renderWeather('bridge',true),renderWeather('bridge',false),
+      renderWeather('engine',true),renderWeather('engine',false)
+    ])
+    const thunder={
+      before:weatherLevel(bridge,bridgeAmbient,.15,.7),
+      bridge:weatherLevel(bridge,bridgeAmbient,.9,2),
+      engine:weatherLevel(engine,engineAmbient,.9,2),
+      roll:weatherLevel(bridge,bridgeAmbient,2.5,3.5)
+    }
     const ctx=new OfflineAudioContext(2,rate*10,rate)
     const mix=createAudio(()=>ctx)
     setVolume(.65)
     mix.start()
     mix.wave()
     const cues=[
-      [.6,()=>mix.step(false,false)],[1,()=>mix.step(false,false)],
+      [.6,()=>{mix.step(false,false);mix.thunder(0)}],[1,()=>mix.step(false,false)],
       [1.4,()=>mix.crew(-3,2)],[2.7,()=>{mix.pulse();mix.hit()}],
       [3.04,()=>{mix.pulse();mix.hit();mix.defeat()}],
       [4.5,mix.reload],[6,()=>mix.pulse(true)],[6.27,()=>mix.pulse(true)],[6.54,()=>mix.pulse(true)],
@@ -45,11 +77,12 @@ try{
       if(i>L.length-rate*.05)tail=Math.max(tail,Math.abs(L[i]),Math.abs(R[i]))
       samples[i]=Math.round((L[i]+R[i])*16383)
     }
-    return {peak,tail,count:Object.keys(clips).length,pcm:Array.from(samples)}
+    return {peak,tail,thunder,count:Object.keys(clips).length,pcm:Array.from(samples)}
   })
-  const {peak,tail,count,pcm}=result
-  console.log({peak,tail,count})
+  const {peak,tail,thunder,count,pcm}=result
+  console.log({peak,tail,count,thunder})
   assert(peak>.1&&peak<1&&tail<.001)
+  assert(thunder.before<.00001&&thunder.bridge>.01&&thunder.bridge>1.5*thunder.engine&&thunder.roll>.001)
   const wav=Buffer.alloc(44+pcm.length*2)
   wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8)
   wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)

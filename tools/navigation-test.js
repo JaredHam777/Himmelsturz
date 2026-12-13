@@ -1,6 +1,6 @@
 // Run with node tools/navigation-test.js [seed]. Uses the game's navigation
 // footprint and crew steering without a browser, render loop or new dependency.
-import {gates, navigation, zone} from '../src/world.js'
+import {gates, portals, navigation, zone} from '../src/world.js'
 
 const seed = process.argv[2] === undefined ? 0x5a17 : Number(process.argv[2])
 if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -17,19 +17,19 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const describe = ({x, z}) => '(' + x.toFixed(3) + ', ' + z.toFixed(3) + ')'
 const centers = {
   hall: point(0, 24),
-  engine: point(-37, 1.9),
-  lounge: point(20.4, -8.7),
-  lab: point(2.2, 45),
-  radio: point(-2.2, -44),
-  bridge: point(2.8, -63)
+  engine: point(-13, 5),
+  lounge: point(11, -5),
+  lab: point(2.2, 39),
+  radio: point(-2.2, -18),
+  bridge: point(2.8, -37)
 }
 const rooms = {
-  hall: [-1.08, 1.08, 6, 33],
-  engine: [-40.8, -17, -2.4, 2.4],
-  lounge: [16.76, 23, -13.3, 13.3],
-  lab: [-2.9, 2.9, 38.6, 47.4],
-  radio: [-2.9, 2.9, -47.4, -38.6],
-  bridge: [-3.8, 3.8, -67.8, -53.85]
+  hall: [-1.08, 1.08, 6, 29],
+  engine: [-15.5, -10.5, -6.3, 18.3],
+  lounge: [7, 13.7, -7.3, 19.3],
+  lab: [-2.9, 2.9, 32.6, 41.4],
+  radio: [-2.9, 2.9, -21.4, -12.6],
+  bridge: [-3.8, 3.8, -41.8, -27.85]
 }
 function sample(room) {
   const [left, right, bottom, top] = rooms[room]
@@ -96,7 +96,7 @@ for (let mask = 0; mask < doorStates; mask++) {
     if (state & (1 << index)) doors.open.add(id)
     else doors.open.delete(id)
   }
-  for (const gate of gates) {
+  for (const gate of portals) {
     test('Door-state apertures', state.toString(2).padStart(gates.length, '0') + ' ' + gate.id, () => {
       const normalX = Math.round(Math.sin(gate.angle))
       const normalZ = Math.round(Math.cos(gate.angle))
@@ -126,7 +126,7 @@ for (let mask = 0; mask < doorStates; mask++) {
     doors.open.has(id) && (id !== 'bridge' || doors.open.has('radio'))
   ).map(gate => gate.id)
   const target = roomsInReach.at(-1) ?? 'hall'
-  const from = roomsInReach.length > 1 ? centers[roomsInReach[0]] : point(0, -31)
+  const from = roomsInReach.length > 1 ? centers[roomsInReach[0]] : point(0, -10)
   test('Cached pursuit after door changes', state.toString(2).padStart(gates.length, '0') + ' to ' + target, () => {
     checkPursuit(doors, from, centers[target], 60, 3.6)
   })
@@ -183,7 +183,7 @@ for (const {id, angle, x, z} of gates) {
   for (const hz of rates) {
     test('Pursuit across purchase and reset', id + ' at ' + hz + ' Hz', () => {
       allOpen(doorChase)
-      const from = point(x + 3 * normalX, z + 3 * normalZ)
+      const from = point(x + 1.7 * normalX, z + 1.7 * normalZ)
       const target = point(x - 5 * normalX, z - 5 * normalZ)
       checkPursuit(doorChase, from, target, hz, 2.4)
       doorChase.open.delete(id)
@@ -194,7 +194,7 @@ for (const {id, angle, x, z} of gates) {
         const side = (crew.x - x) * normalX + (crew.z - z) * normalZ
         require(side >= .4 - 1e-9, 'crossed the locked ' + id + ' gate at ' + describe(crew))
       }
-      require(distance(crew, from) > 2, 'closed door did not exercise the approach')
+      require(distance(crew, from) > 1, 'closed door did not exercise the approach')
       doorChase.open.add(id)
       checkPursuit(doorChase, crew, target, hz, 2.4)
       doorChase.open.clear()
@@ -206,12 +206,11 @@ for (const {id, angle, x, z} of gates) {
 // A centerline route arranged independently of routes() moves a player through
 // every room. A crew of six persists and uses the game's spacing behavior.
 const circuit = [
-  [-2.4, 44], [0, 44], [0, 4.25], [-3.42, 3.42], [-4.25, 0], [-31, 0],
-  [-4.25, 0], [-3.42, -3.42], [0, -4.25], [0, -43], [-2.35, -43],
-  [0, -43], [0, -61], [2.4, -61], [0, -61], [0, -4.25], [3.42, -3.42],
-  [4.25, 0], [20.4, 0], [20.4, 11]
+  [-2.4, 38], [0, 38], [0, 22], [-13, 22], [-13, -10], [0, -10],
+  [0, -17], [-2.35, -17], [0, -17], [0, -35], [2.4, -35], [0, -35],
+  [0, -10], [11, -10], [11, 0], [4.25, 0], [11, 0], [11, 22], [0, 22]
 ].map(([x, z]) => point(x, z))
-const expectedCircuit = ['lab', 'hall', 'engine', 'hall', 'radio', 'bridge', 'radio', 'hall', 'lounge']
+const expectedCircuit = ['lab', 'hall', 'engine', 'hall', 'radio', 'bridge', 'radio', 'hall', 'lounge', 'hall', 'lounge', 'hall']
 for (const hz of rates) {
   test('Moving player circuits', hz + ' Hz', () => {
     const player = {...circuit[0]}
@@ -245,6 +244,14 @@ for (const hz of rates) {
   })
 }
 
+for(const level of ['roof','lower']){
+  const paths=navigation(level)
+  const targets=level==='roof'?[[0,-18],[0,30],[-6,22],[6,6]]:[[0,-2],[0,14],[6,-10],[-6,22]]
+  for(const [x,z] of targets)for(const [u,v] of targets){
+    if(x===u&&z===v)continue
+    test('Upper and lower pursuit',level+' '+[x,z,u,v],()=>checkPursuit(paths,point(x,z),point(u,v),60,3.6))
+  }
+}
 console.log('Navigation seed ' + seed + ' (' + doorStates + ' door states)')
 for (const [suite, {passed, total}] of suites) console.log(suite + ' ' + passed + '/' + total)
 console.log('Longest successful stationary pursuit ' + longestChase.toFixed(2) + ' s')

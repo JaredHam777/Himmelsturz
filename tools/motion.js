@@ -22,7 +22,7 @@ try{
     const width=300,height=169,gap=10,margin=22,rowHeight=height+53,header=72
     const canvas=document.querySelector('canvas')
     canvas.width=5*width+4*gap+2*margin
-    canvas.height=header+8*rowHeight+8
+    canvas.height=header+9*rowHeight+8
     const ctx=canvas.getContext('2d',{willReadFrequently:true})
     ctx.fillStyle='#111921'
     ctx.fillRect(0,0,canvas.width,canvas.height)
@@ -244,6 +244,15 @@ try{
       }
     }
     if(highest<.5||checks['Landing recovery']===undefined)throw Error('Jump and landing sequence did not complete')
+    const melee=row(8,'First person  /  Melee')
+    const drawMelee=createEquipment()
+    let previous
+    for(const [column,age] of [0,.17,.22,.27,.56].entries()){
+      const frame=viewmodel(drawMelee,{gunId:0,time:1,meleeAge:age})
+      melee(column,['Ready','Wind-up','Swing','Contact','Rest'][column],age,frame)
+      if(previous)change('Melee pose '+column,frame,previous,250)
+      previous=frame
+    }
     renderer.dispose()
     return {sheet:canvas.toDataURL().split(',')[1],checks}
   })

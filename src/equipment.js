@@ -3,6 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 import {guns} from './arsenal.js'
+import {meleeWindup,meleeContact,meleeRecovery} from './melee.js'
 
 export function createEquipment(){
   const scene=new T.Scene()
@@ -424,9 +425,9 @@ export function createEquipment(){
       oneHand?mix(-4.6,.46,reach):-1.25*dip+1.32*reach,
       oneHand?mix(-.3,-1.28,reach):rest+(.74+depth*.46)*reach)
     support.rotation.set(-.22*dip,drift*reach,-roll*.65*reach)
-    const armBack=smooth(meleeAge,0,.095)*(1-smooth(meleeAge,.095,.188))
-    const swipe=smooth(meleeAge,.073,.202)*(1-smooth(meleeAge,.213,.516))
-    const aim=clamp(ads,0,1)*(1-dip)*(1-swipe)
+    const armBack=smooth(meleeAge,0,meleeWindup)*(1-smooth(meleeAge,meleeWindup,meleeContact))
+    const swipe=smooth(meleeAge,meleeWindup,meleeContact)*(1-smooth(meleeAge,meleeContact,meleeRecovery))
+    const aim=clamp(ads,0,1)*(1-dip)*(1-armBack-swipe)
     const hip=1-aim
     const scale=Math.min(1.25,width/5.8)*mix(.59+.41*distance,1.35,aim)
     arm.scale.setScalar(scale)
@@ -443,16 +444,16 @@ export function createEquipment(){
       .28*smooth(landingAge,.06,.135)*(1-smooth(landingAge,.135,.32))
     arm.rotation.set(
       mix(incline,.02,aim)+kick*mix(.151,.044,aim)*distance+dip*tilt+.21*rebound+
-        hip*(bob*(.009+.016*run)-.072*run-.046*lift+.142*tuck-.12*brace-.155*landing)+armBack*.19-.14*swipe,
-      mix(heading,0,aim)+hip*(sway*(.017+.036*run)+.069*run-.055*tuck+.043*brace)+dip*drift*.211+swipe*.341-armBack*.17,
+        hip*(bob*(.009+.016*run)-.072*run-.046*lift+.142*tuck-.12*brace-.155*landing)+armBack*.32-.14*swipe,
+      mix(heading,0,aim)+hip*(sway*(.017+.036*run)+.069*run-.055*tuck+.043*brace)+dip*drift*.211+swipe*.341-armBack*.26,
       hip*(-.036+(.026+.074*run)*sway+.039*kick-.179*run+.099*lift+.19*tuck-.095*brace-.064*landing)+
-        dip*roll-.38*rebound-.98*swipe+.16*armBack,'YXZ')
+        dip*roll-.38*rebound-.98*swipe+.23*armBack,'YXZ')
     arm.position.set(
-      hip*(x+(.106+.175*run)*sway+.142*kick-.49*tuck+.22*brace)+dip*drift-swipe*x*.923+armBack*.299,
+      hip*(x+(.106+.175*run)*sway+.142*kick-.49*tuck+.22*brace)+dip*drift-swipe*x*.923+armBack*.48,
       mix(y,-(.877+.02*L)*scale,aim)+hip*(.038*Math.sin(time*2.39)+(.077+.143*run)*bob-.204*run-
         .163*lift+.26*tuck-.24*brace-.42*landing)+
         kick*.084-(depth-.46)*dip+rebound+swipe*1.527+armBack*.219,
-      .25+hip*(.121*bob+.19*lift+.38*tuck-.39*brace+.20*landing)+dip*.683-swipe*1.79+armBack*.646)
+      .25+hip*(.121*bob+.19*lift+.38*tuck-.39*brace+.20*landing)+dip*.683-swipe*1.79+armBack*.94)
     const burst=Math.max(0,1-pulseAge/.112)
     flare.visible=burst>0
     if(burst>0){

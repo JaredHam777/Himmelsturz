@@ -5,7 +5,7 @@ const path=require('node:path')
 const origin='himmel://game'
 const files=path.join(__dirname,'..','dist')
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.css':'text/css; charset=utf-8','.ogg':'audio/ogg','.png':'image/png','.glb':'model/gltf-binary'}
+  '.css':'text/css; charset=utf-8','.ogg':'audio/ogg','.png':'image/png','.svg':'image/svg+xml','.glb':'model/gltf-binary'}
 protocol.registerSchemesAsPrivileged([{scheme:'himmel',privileges:{
   standard:true,secure:true,supportFetchAPI:true,corsEnabled:true
 }}])

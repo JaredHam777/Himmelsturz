@@ -7,12 +7,16 @@ import {cameras,deckAt,cameraKeys,artwork} from './cameras.js'
 import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
 import {createEquipment} from './equipment.js'
-import {setVolume,loadAudio} from './audio.js'
-import {buildDoors,layout,world} from './world.js'
+import {createAudio,setVolume,loadAudio} from './audio.js'
+import {buildRoof} from './roof.js'
+import {buildLower} from './lower.js'
+import {buildLifts} from './lifts.js'
+import {buildDoors,layout,world,heights} from './world.js'
 import {cabins} from './cabins.js'
 import {buildShops} from './shops.js'
 import {game} from './game.js'
 import {threatDisplay} from './threats.js'
+import {createStorm} from './storm.js'
 
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance",preserveDrawingBuffer:location.search.includes("review")})
@@ -98,33 +102,42 @@ deck.add(...scene.children.slice())
 scene.add(deck,salon)
 const rooms={hall:deck,lounge:salon,engine:new T.Group(),bridge:new T.Group(),radio:new T.Group(),lab:new T.Group()}
 scene.add(rooms.engine,rooms.bridge,rooms.radio,rooms.lab)
-const [storm,motors,helm,cabinStorm]=await Promise.all([buildLounge(salon),buildEngine(rooms.engine),buildBridge(rooms.bridge),cabins(rooms)])
-const doors=buildDoors(scene)
+const weather=await createStorm(scene)
+const [updateLounge,motors,helm]=await Promise.all([buildLounge(salon,weather),buildEngine(rooms.engine),buildBridge(rooms.bridge),cabins(rooms)])
+rooms.roof=new T.Group()
+rooms.lower=new T.Group()
+scene.add(rooms.roof,rooms.lower)
+buildRoof(rooms.roof)
+buildLower(rooms.lower)
+buildLifts(rooms)
+const doors=buildDoors(deck)
 const updateShops=buildShops(rooms)
-const lamps=[],skies=[],sunlight=[]
+const lamps=[],sunlight=[]
 for(const [id,room] of Object.entries(rooms)){
   const [x,z,rotation]=layout[id]
-  room.position.set(x,0,z)
+  room.position.set(x,heights[id]??0,z)
   room.rotation.y=rotation
   room.updateMatrixWorld(true)
   room.traverse(o=>{
-    if(o.isPointLight)lamps.push({o,p:o.getWorldPosition(new T.Vector3()),cost:0})
+    if(o.isPointLight)lamps.push({o,id,p:o.getWorldPosition(new T.Vector3()),cost:0})
     else if(o.isLight)sunlight.push({o,id})
-    if(o.name==='AlpineSky')skies.push({o,id})
   })
 }
 const baseFog=scene.fog
 scene.fog=new T.FogExp2(baseFog.color,baseFog.density)
-const fogTargets={hall:baseFog,radio:new T.FogExp2(0x33251c,.019),lab:new T.FogExp2(0x233944,.016),
+const fogTargets={roof:new T.FogExp2(0x506580,.009),lower:new T.FogExp2(0x3d312a,.022),hall:baseFog,radio:new T.FogExp2(0x33251c,.019),lab:new T.FogExp2(0x233944,.016),
   lounge:new T.FogExp2(0x362837,.012),engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
 function lighting(id,dt){
   // Keep a fixed-size pool of local lights as the camera crosses room boundaries.
-  for(const l of lamps)l.cost=l.p.distanceToSquared(camera.position)
+  const outside=id==='roof'||id==='lower'
+  for(const [name,room] of Object.entries(rooms)){
+    room.visible=outside?name===id:name!=='roof'&&name!=='lower'
+  }
+  for(const l of lamps)l.cost=rooms[l.id].visible?l.p.distanceToSquared(camera.position):Infinity
   lamps.sort((a,b)=>a.cost-b.cost)
   lamps.forEach(({o},i)=>o.visible=i<16)
   const source=id==='lab'||id==='radio'?'hall':id
   for(const light of sunlight)light.o.visible=light.id===source
-  for(const sky of skies)sky.o.visible=sky.id==='bridge'?camera.position.z< -31:camera.position.x>6
   const blend=run.inRun?1-Math.exp(-dt*3):1
   scene.fog.color.lerp(fogTargets[id].color,blend)
   scene.fog.density=T.MathUtils.lerp(scene.fog.density,fogTargets[id].density,blend)
@@ -159,7 +172,8 @@ const showThreats=threatDisplay(el('threats'))
 const drawGun=createEquipment()
 canvas.addEventListener('contextmenu',event=>event.preventDefault())
 let surveyIndex=0
-const run=game(scene,camera,canvas,el,{getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
+const audio=createAudio()
+const run=game(scene,camera,canvas,el,{audio,getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
 const updateChart=guide(run,el)
 function panels(mode){
   const survey=mode==='survey', settings=mode==='settings'
@@ -252,13 +266,13 @@ function frame(t){
     run.update(dt)
     updateChart()
     const id=run.inRun?run.deck:deckAt(surveyIndex)
-    const time=review?(surveyIndex===20?3.3:1):t*.001
+    const time=review?(surveyIndex===20||surveyIndex===24?3.3:1):t*.001
     const flashes=el('lightning').checked
     animate(flashes?time:1)
-    storm(time,false,flashes)
-    cabinStorm(time,flashes)
+    const flash=weather.update(time,flashes,run.active?audio.thunder:undefined)
+    updateLounge(flash)
     motors(time,run.inRun?run.enginesRunning:surveyIndex>=12)
-    helm(time,run.inRun?run.courseLocked:surveyIndex>=12,flashes)
+    helm(time,run.inRun?run.courseLocked:surveyIndex>=12,flash)
     lighting(id,dt)
     doors(run.opened,dt,!run.inRun&&surveyIndex!==6)
     updateShops(time,!run.inRun&&surveyIndex===18?8:run.offer)

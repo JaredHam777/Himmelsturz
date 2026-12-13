@@ -61,12 +61,13 @@ function layer(limit,airborne){
 export function makeBlood(scene){
   const air=layer(180,true),floor=layer(96,false)
   const dummy=new T.Object3D()
-  function hit(point,direction,critical=false){
+  function hit(point,direction,critical=false,base=0){
     if(!air.mesh.parent)scene.add(air.mesh,floor.mesh)
     const count=critical?23:14
     for(let i=0;i<count;i++){
       const mist=i<3
       const drop=air.next()
+      drop.base=base
       drop.p.copy(point).addScaledVector(direction,-.23)
       drop.v.randomDirection().multiplyScalar((mist ? .75:1.1+Math.random()*2.35)*(critical?1.22:1))
       drop.v.addScaledVector(direction,.3+Math.random()*1.75)
@@ -82,7 +83,7 @@ export function makeBlood(scene){
   }
   function land(drop){
     const stain=floor.next()
-    stain.p.copy(drop.p).setY(.018+Math.random()*.003)
+    stain.p.copy(drop.p).setY(drop.base+.018+Math.random()*.003)
     stain.radius=.21+drop.radius*1.66
     stain.duration=stain.life=13+Math.random()*6
     stain.roll=Math.atan2(drop.v.x,-drop.v.z)
@@ -101,7 +102,7 @@ export function makeBlood(scene){
         if(airborne){
           item.p.addScaledVector(item.v,dt)
           item.v.y-=dt*(item.mist?2:9.81)
-          if(item.p.y<=.02){
+          if(item.p.y<=item.base+.02){
             if(item.stain)land(item)
             item.life=0
             continue

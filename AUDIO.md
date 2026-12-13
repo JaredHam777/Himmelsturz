@@ -12,9 +12,11 @@ Himmelsturz 0.7.0 bundles 31 clips under [CC0 1.0](https://creativecommons.org/p
 
 The clips were trimmed, downmixed to mono, resampled to 44.1 kHz, high-pass filtered at 34 Hz, normalized and packed into src/airship.ogg with 100 ms spacing. The cue sheet gives offsets and lengths in seconds. In-game mixing adds variation, spatial placement, distance falloff and dynamics control.
 
+The game synthesizes five distant thunder rolls from seeded, filtered noise. Each strike variant sets the travel delay, stereo position and timing of the echoes. Deck transitions gradually muffle the roll as the player moves into the ship. The game generates these sounds locally using original code without external recordings.
+
 ## Adding effects
 
 1. Verify the license on the creator's page and inside any archive, including upstream recordings. Record the source and adaptations here. Prefer CC0 for files redistributed in the public repository.
 2. Listen to individual takes and compare alternatives. Check for clipped transients, background voices, noise and looping seams. Trim dead air and fade cuts. Match levels by ear in context.
-3. Run `node tools/audio-test.js` after installing Playwright Chromium. It checks every clip for signal, renders a stereo sequence through the game mixer, checks peaks and mute, and writes a mono listening copy to review/Mix.wav. Listen to several runs because voices and impacts vary.
+3. Run `node tools/audio-test.js` after installing Playwright Chromium. It checks every clip for signal, renders a stereo sequence through the game mixer, checks peaks and mute, and writes a mono listening copy to review/Mix.wav. It also compares the delayed thunder and its tail on the bridge and in the engine room. Listen to several runs because voices and impacts vary.
 4. Verify the first encounter in Electron. Check that hits are distinct from misses, defeats match their marker, recharge is audible, the master volume works and pause silences playback. Use the headset or speakers used for playtesting when evaluating stereo direction.

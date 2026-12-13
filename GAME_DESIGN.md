@@ -11,3 +11,7 @@ The ring around the central tower offers a choice of routes. Keep the catwalks l
 A task needs a visible result, a readable next step and a reason to do it during combat. Tuning asks for timing. The lounge asks for a commitment to hold territory. Reward completion clearly and separate the end of the chapter from endless play.
 
 See README.md for current mechanics and MILESTONES.md for exit criteria. Finish the ship audit before proposing shore work.
+
+## Vertical routes
+
+The six main rooms share two transverse galleries. Either end of Engine or Lounge unlocks that entire compartment. The lift pads offer free alternatives to the central ring. The lower rooms have four open doorways apiece. The roof has two parallel walks and two lookouts. A lift transfers immediately, while a pursuer must reach the pad and complete the hatch warning on the destination floor. The onboard objectives remain on the main deck.

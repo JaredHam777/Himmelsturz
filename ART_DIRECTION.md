@@ -11,3 +11,5 @@ Use the airship's existing material vocabulary. Riveted dark metal, aged brass, 
 Create a concept before each new scene. Compare the same camera, aspect and lighting, then check the reverse view and approach in motion. Save local before and after frames under review. Inspect at native size for jagged edges, repeated textures and seams. Check storm motion between strikes and with flashing disabled.
 
 Keep the gloved silhouette low on the right during movement. Watch the whole hand through transitions, especially recovery after landing. Check that crew weight shifts before a fall, feet stay near the floor and visible effects match the hit. Document a remaining visual gap even when automated checks pass.
+
+The three-level plan in art/three-decks.svg defines the new routes. Review X and Z for the roof skyline, masts, lookouts and rail gaps. Review D and F for the entrance to the pump room, brass frames and the tank silhouettes flanking the cross passage.

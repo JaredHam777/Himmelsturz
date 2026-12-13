@@ -1,4 +1,3 @@
-import {stormSky} from './storm.js'
 import * as T from 'three'
 import {foundryFinish} from './finish.js'
 
@@ -74,20 +73,6 @@ export async function buildBridge(root){
   sun.shadow.autoUpdate=false
   sun.shadow.needsUpdate=true
   root.add(sun,sun.target)
-  // The storm wraps around the forward bay and side windows.
-  const alps=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
-  alps.colorSpace=T.SRGBColorSpace
-  const sky=new T.PlaneGeometry(1,1,112,32)
-  const p=sky.attributes.position
-  for(let i=0;i<p.count;i++){
-    const a=p.getX(i)*3.48+.046
-    p.setXYZ(i,100*Math.sin(a),14+134*p.getY(i),-100*Math.cos(a))
-  }
-  const clouds=new T.MeshBasicMaterial({map:alps,side:T.DoubleSide,toneMapped:false,fog:false,color:0x9cc8dc})
-  const storm=stormSky(clouds)
-  const panorama=new T.Mesh(sky,clouds)
-  panorama.name='AlpineSky'
-  root.add(panorama)
   // Binnacle and compass rose inlaid in waxed oak.
   const grain=artwork(512,1024,c=>{
     c.fillStyle='#744632';c.fillRect(0,0,512,1024)
@@ -365,11 +350,11 @@ export async function buildBridge(root){
     mesh.receiveShadow=true
     root.add(mesh)
   }
-  return (time,courseLocked,flashes)=>{
+  return (time,courseLocked,flash)=>{
     indicator.color.setHex(courseLocked?0x74ffb8:0xffc56a)
     status.color.setHex(courseLocked?0x47ff9e:0xff9631)
     beacon.material.color.copy(status.color)
     status.intensity=courseLocked?2.3:1.17+.22*Math.cos(time*3)
-    sun.intensity=1.58+storm.update(time,flashes)*2.2
+    sun.intensity=1.58+flash*2.2
   }
 }

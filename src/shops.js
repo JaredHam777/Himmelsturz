@@ -6,7 +6,7 @@ export const shops=[
   {deck:'hall',x:-1.62,z:19,gunId:1},
   {deck:'engine',x:-2.9,z:3.75,gunId:3},
   {deck:'bridge',x:4.35,z:-.76,gunId:5},
-  {deck:'lounge',x:4.1,z:5.4,gunId:7},
+  {deck:'lounge',x:4.1,z:3.2,gunId:7},
   {deck:'hall',x:1.83,z:9,gunId:-1},
   {deck:'hall',x:1.62,z:27,gunId:0}
 ]

@@ -5,7 +5,8 @@ import {entryDuration,makeEntry} from './entry.js'
 import {makeBlood} from './blood.js'
 import {createCrew} from './crew.js'
 import {createAudio} from './audio.js'
-import {gates,world,zone,navigation} from './world.js'
+import {meleeContact,meleeRecovery} from './melee.js'
+import {heights,lifts,portals,world,zone,navigation} from './world.js'
 
 const clamp=T.MathUtils.clamp
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -13,17 +14,20 @@ export const strikeDuration=.42
 const strikeRange=.86, strikeReach=1.08
 const stock=shops.map(s=>({...s,...world(s.deck,s.x,s.gunId<0?1.55:1.8,s.z)}))
 const controls={
-  engine:world('engine',0,1.32,-12.2),radio:world('radio',-3.4,1.45,-2),
+  engine:world('engine',2.35,1.32,-12.2),radio:world('radio',-3.4,1.45,-2),
   lab:world('lab',3.4,1.5,-2),bridge:world('bridge',0,1.5,-7.45)
 }
-const spawns=[[0,7],[0,-7],[9,0],[-9,0],[.74,14],[-.74,-14],[-.68,23],[.68,-23],[0,34],[0,-34],
-  [-19,1],[-39,-2],[19,-12],[21,12],[2,46],[-2,40],[2,-46],[-2,-40],[3,-66],[-3,-55]]
+const spawns=[[0,7],[0,-7],[9,22],[-9,22],[.74,14],[-10,-10],[-.68,23],[9,-10],[0,28],[0,-10],
+  [-14,16],[-12,-4],[10,-5],[12,17],[2,40],[-2,34],[2,-20],[-2,-14],[3,-40],[-3,-29]]
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
 export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=()=>1,onWave=()=>{}}={}){
   const keys=new Set(),pool=[],enemies=[],fallen=[]
   const objective=el('objective'),nav=navigation(),blood=makeBlood(scene)
-  const {open,move}=nav
+  const {open}=nav
+  const decks={hall:nav,roof:navigation('roof'),lower:navigation('lower')}
+  let level='hall'
+  const landing=(at,to)=>lifts.filter(l=>l.to===to).sort((a,b)=>distance(at,a)-distance(at,b))[0]
   let deck='hall', enginesRunning=false,courseLocked=false,clearance=false,serum=false
   let tuned=0,sweepStart=0,radioMissUntil=0
   function signal(){
@@ -35,6 +39,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     return {locked,meter}
   }
   let moving=false,lastPulse=-Infinity,lastMelee=-Infinity,sprinting=false
+  let meleePending=false
   let jumpHeight=0,verticalSpeed=0,deathTime=0,deathHeight=0,lastScroll=-1
   let message, messageUntil, nextGrowl
   let firing=false, beaconSent=false, beaconWave=0, beaconInterrupted=false
@@ -97,8 +102,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     message=msg
     messageUntil=clock+duration
   }
+  const nearbyLift=()=>lifts.find(l=>(level==='hall'||level===l.to)&&distance(pos,l)<1.14)
   function action(){
-    const gate=gates.find(d=>!open.has(d.id)&&distance(pos,d)<2.65)
+    const lift=nearbyLift()
+    if(lift){
+      const to=level==='hall'?lift.to:'hall'
+      return {lift,to,point:{...lift,y:heights[level]+.45},text:'[E] Lift to '+({lower:'machinery',roof:'roof',hall:'main deck'})[to]}
+    }
+    if(level!=='hall')return null
+    const gate=portals.find(d=>!open.has(d.id)&&distance(pos,d)<2.65)
     if(gate)return {gate,cost:gate.cost,point:{...gate,y:1.68},text:'[E] Open '+gate.name+'  ·  '+gate.cost+' pts'}
     const shop=stock.find(s=>s.deck===deck&&distance(pos,s)<2.4)
     if(shop)return {shop,cost:kit.price(shop),point:shop,text:kit.prompt(shop)}
@@ -111,6 +123,16 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   function interact(){
     const item=action()
     if(!item)return
+    if(item.lift){
+      level=deck=item.to
+      jumpHeight=verticalSpeed=0
+      pos.y=heights[level]+1.66
+      audio.lift(true)
+      audio.deck(level)
+      announce(({hall:'MAIN DECK',roof:'ROOF WALK',lower:'MACHINERY DECK'})[level],level==='hall'?'Follow the objective arrow':'Use either matching lift to return',1.6)
+      messageUntil=0
+      return
+    }
     if(item.shop){purchase(item.shop,false);return}
     if(item.gate){
       const {id,cost,name}=item.gate
@@ -151,12 +173,19 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     messageUntil=0
   }
   function objectiveText(){
+    if(level!=='hall'){
+      const near=landing(pos,level)
+      const [x,z]=relative(decks[level].routes(near)(pos))
+      const label=level==='roof'?'Roof walk':Math.abs(pos.x)<4&&Math.abs(Math.abs(pos.z-6)-8)<4?(pos.z<6?'Pump room':'Ballast control'):'Machinery deck'
+      return label+'  /  '+(distance(pos,near)<1.14?'[E] Return to main deck':'Main lift  '+arrows[(8+Math.round(Math.atan2(x,z)*4/Math.PI))%8]+'  '+Math.ceil(distance(pos,near))+' m')
+    }
     if(deck==='radio'&&!clearance&&distance(pos,controls.radio)<=2.3){
       const {locked,meter}=signal()
       const timing=locked?'PRESS E NOW':clock<radioMissUntil?'Missed  ·  Try the next band':'Press E when ◆ reaches the band'
       return 'RADIO  '+tuned+'/3 locked   '+meter+'   '+timing
     }
     if(clock<messageUntil)return message
+    if(nearbyLift())return action().text+'  /  Free passage'
     const draw=kit.drawStatus
     if(draw&&action()?.shop?.gunId!==-1){
       const box=stock.find(s=>s.gunId===-1)
@@ -170,13 +199,13 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       return 'BEACON  ·  Wave '+beaconWave+'  /  '+(remaining+enemies.length)+' left  ·  Leaving resets the hold'
     }
     const id=!enginesRunning?'engine':!clearance?'radio':!courseLocked?'bridge':'lounge'
-    const gate=gates.find(g=>g.id===id)
+    const gate=portals.filter(g=>g.id===id).sort((a,b)=>distance(pos,a)-distance(pos,b))[0]
     const target=open.has(id)?controls[id]||world('lounge',0,1,0):gate
     const task=({engine:'Start engines',radio:'Decode clearance',bridge:'Set course',lounge:beaconInterrupted?'Hold reset  ·  Return to lounge':'Lounge hold  ·  1 full wave'})[id]
     const goal=open.has(id)?task:gate.name+'  ·  '+gate.cost+' pts'
     let via=target
     if(!nav.clear(pos,target)){
-      const approach=open.has(id)?{x:clamp(target.x,-40.7,22),z:clamp(target.z,-67.65,46)}:{x:gate.x-Math.sign(gate.x)*.8,z:gate.z-Math.sign(gate.z)*.8}
+      const approach=open.has(id)?{x:target.x,z:clamp(target.z,-41.7,41)}:{x:gate.x+Math.sin(gate.angle)*.8,z:gate.z+Math.cos(gate.angle)*.8}
       if(id==='radio'&&open.has(id))approach.x=-2.95
       via=nav.routes(approach)(pos)
     }
@@ -201,7 +230,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     if(state==='playing')audio.pause()
     state='survey'
     if(deck!=='hall')audio.deck('hall')
-    deck='hall'
+    level=deck='hall'
     moving=enginesRunning=courseLocked=beaconSent=beaconInterrupted=false
     beaconWave=0
     clock=0
@@ -214,6 +243,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     serum=clearance=sprinting=false
     jumpHeight=verticalSpeed=deathTime=0
     lastScroll=lastMelee=-Infinity
+    meleePending=false
     keys.clear()
     for(const body of pool){entry.remove(body);scene.remove(body)}
     enemies.length=fallen.length=0
@@ -226,14 +256,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const index=pool.findIndex(body=>!body.parent)
     const body=index<0?createCrew(pool.length):pool[index]
     if(index<0)pool.push(body)
-    body.position.set(x,0,z)
+    body.visible=true
+    body.position.set(x,heights[level],z)
     body.rotation.set(0,Math.atan2(pos.x-x,pos.z-z),0)
     scene.add(body)
     if(emerging){
       entry.begin(body)
       audio.breach?.(...relative(body.position))
     }
-    enemies.push({body,emerging,hatchAge:0,phase:serial++*1.7,
+    enemies.push({level,body,emerging,hatchAge:0,phase:serial++*1.7,
       hp:2+Math.floor((wave-1)/4),stun:0,strikeStart:null,lastStrike:-Infinity})
   }
   function nextWave(){
@@ -253,11 +284,12 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     // Rotate between nearby entrances. Keep the approach readable before
     // introducing threats from behind, and never spawn on another actor.
     const choices=[]
-    for(const [x,z] of spawns){
-      if(!nav.walk(x,z))continue
+    const sites=level==='hall'?spawns:[[-6,-6],[6,-6],[-6,16],[6,16],[0,6],[0,-10],[0,22]]
+    for(const [x,z] of sites){
+      if(!decks[level].walk(x,z))continue
       const range=Math.hypot(pos.x-x,pos.z-z)
       if(range<7.5)continue
-      const occupied=enemies.some(({body})=>Math.hypot(body.position.x-x,body.position.z-z)<1.3)
+      const occupied=enemies.some(({body,level:floor})=>floor===level&&Math.hypot(body.position.x-x,body.position.z-z)<1.3)
       if(occupied)continue
       const rear=relative({x,z})[1]<0
       choices.push({x,z,cost:range+(rear?22:0)})
@@ -313,7 +345,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     deathTime+=dt
     const u=clamp(deathTime/1.16,0,1)
     const t=1-(1-u*u)**2
-    pos.y=T.MathUtils.lerp(deathHeight,.23,t)+Math.sin(Math.PI*u)*.07
+    pos.y=T.MathUtils.lerp(deathHeight,heights[level]+.23,t)+Math.sin(Math.PI*u)*.07
     camera.rotation.set(T.MathUtils.lerp(pitch,.13,t)-.35*Math.sin(Math.PI*u),yaw+.13*t,1.28*t,'YXZ')
     flash.style.color='#570608'
     flash.style.opacity=String(.54+.43*Math.min(1,deathTime/2))
@@ -390,13 +422,17 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   function melee(){
     if(clock-lastMelee<.62)return
     lastMelee=clock
-    cooldown=Math.max(cooldown,.47)
+    meleePending=true
+    cooldown=Math.max(cooldown,meleeRecovery)
+  }
+  function landMelee(){
+    meleePending=false
     audio.swing?.()
     camera.getWorldDirection(direction)
     let best=null,range=1.96
     for(const enemy of enemies){
       const p=enemy.body.position,d=distance(p,pos)
-      if(enemy.emerging||d>range||relative(p)[1]<d*.53||!nav.clear(pos,p))continue
+      if(enemy.level!==level||enemy.emerging||d>range||relative(p)[1]<d*.53||!decks[level].clear(pos,p))continue
       best=enemy;range=d
     }
     if(best)damage(best,false,2,false)
@@ -420,11 +456,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     let closest=null,critical=false,limit=Infinity
     for(const enemy of enemies){
       const p=enemy.body.position
-      if(enemy.emerging||distance(p,pos)>limit||!nav.clear(pos,p))continue
+      if(enemy.level!==level||enemy.emerging||distance(p,pos)>limit||!decks[level].clear(pos,p))continue
       const skull=enemy.body.getObjectByName('skull')
       const head=skull.localToWorld(new T.Vector3(0,.14,0))
       const crit=ray.distanceSqToPoint(head)<.155**2
-      const low=p.clone().setY(.36),high=p.clone().setY(1.23)
+      const low=p.clone().setY(p.y+.36),high=p.clone().setY(p.y+1.23)
       if(!crit&&ray.distanceSqToSegment(low,high)>.38**2)continue
       closest=enemy
       limit=distance(p,pos)
@@ -438,8 +474,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     closest.strikeStart=null
     closest.hp-=amount
     const point=closest.body.position.clone()
-    point.y=critical?1.63:ranged?clamp(pos.y+direction.y*pos.distanceTo(point),.32,1.43):1.2
-    blood.hit(point,direction,critical)
+    point.y+=critical?1.63:ranged?clamp(pos.y-point.y+direction.y*pos.distanceTo(point),.32,1.43):1.2
+    blood.hit(point,direction,critical,heights[level])
     const dead=closest.hp<=0
     const earned=dead?(critical?150:100):0
     if(dead){
@@ -477,9 +513,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const sprint=!aiming&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
     const stride=dt*(sprint?7:4.5)/Math.max(1,Math.hypot(right,forward))
     const oldX=pos.x, oldZ=pos.z
-    move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
+    decks[level].move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
       (-Math.sin(yaw)*right-Math.cos(yaw)*forward)*stride)
-    const next=zone(pos.x,pos.z)
+    const next=level==='hall'?zone(pos.x,pos.z):level
     if(next!==deck){
       if(deck==='lounge'&&wave===beaconWave&&!beaconSent)beaconInterrupted=true
       deck=next
@@ -500,7 +536,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       verticalSpeed=nextSpeed
       if(!jumpHeight){verticalSpeed=0;audio.step(false,true)}
     }
-    pos.y=1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
+    pos.y=heights[level]+1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
+    if(meleePending&&clock-lastMelee>=meleeContact)landMelee()
     if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14)spawnNext()
     for(let i=fallen.length-1;i>=0;i--){
       const {body,death}=fallen[i]
@@ -508,7 +545,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       body.userData.collapse(Math.min(1,progress),fallen[i].direction,fallen[i].critical)
       if(progress>=1){scene.remove(body);fallen.splice(i,1)}
     }
-    const route=nav.routes(pos)
+    const route=decks[level].routes(pos)
+    const transfers=new Map()
     let nearest=16, growler
     for(const enemy of enemies){
       const {body,phase}=enemy,p=body.position
@@ -517,23 +555,42 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
         enemy.emerging=!entry.update(body,dt)
         continue
       }
-      const range=distance(p,pos)
+      const here=decks[enemy.level]
+      const following=enemy.level!==level
+      let guide=route
+      if(following){
+        const lift=landing(p,enemy.level==='hall'?level:enemy.level)
+        enemy.strikeStart=null
+        if(distance(p,lift)<.45){
+          enemy.level=enemy.level==='hall'?level:'hall'
+          p.set(lift.x,heights[enemy.level],lift.z)
+          enemy.emerging=true
+          enemy.hatchAge=0
+          entry.begin(body)
+          if(enemy.level===level)audio.breach?.(...relative(p))
+          continue
+        }
+        const key=enemy.level+lift.z
+        if(!transfers.has(key))transfers.set(key,here.routes(lift))
+        guide=transfers.get(key)
+      }
+      const range=following?Infinity:distance(p,pos)
       if(range<nearest){nearest=range;growler=p}
       enemy.stun=Math.max(0,enemy.stun-dt)
       const reach=enemy.strikeStart===null?strikeRange:strikeReach
-      const clear=range<=reach&&nav.clear(p,pos)
+      const clear=range<=reach&&here.clear(p,pos)
       const recovery=1-T.MathUtils.smoothstep(clock-enemy.lastStrike,0,.15)
       if(!clear||enemy.stun)enemy.strikeStart=null
       else if(enemy.strikeStart===null&&!recovery&&invulnerable<=strikeDuration)enemy.strikeStart=clock
       const winding=enemy.strikeStart!==null
       const windup=winding?Math.min(1,(clock-enemy.strikeStart)/strikeDuration):0
-      const target=winding?pos:route(p)
+      const target=winding?pos:guide(p)
       const angle=Math.atan2(target.x-p.x,target.z-p.z)
       body.rotation.y=angle
       const speed=enemy.stun||winding||recovery?0:Math.min(3.6,1.48+wave*.16+.16*Math.cos(phase))
       body.userData.animate(clock+phase,speed,windup,recovery)
       if(speed&&(range>strikeRange||!clear)){
-        move(p,Math.sin(angle)*dt*speed,Math.cos(angle)*dt*speed)
+        here.move(p,Math.sin(angle)*dt*speed,Math.cos(angle)*dt*speed)
       }else if(windup>=1){
         enemy.strikeStart=null
         enemy.lastStrike=clock
@@ -550,11 +607,16 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       }
       for(const other of enemies){
         const q=other.body.position,d=distance(p,q)
-        if(other===enemy||other.emerging||d>=.62)continue
+        if(other.level!==enemy.level||other===enemy||other.emerging||d>=.62)continue
         const push=Math.min(dt*1.3,(.62-d)*.5)
-        move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
+        here.move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
       }
     }
+    entry.showFloor(heights[level])
+    for(const enemy of enemies){
+      if(!enemy.emerging||enemy.level!==level)enemy.body.visible=enemy.level===level
+    }
+    for(const {body} of fallen)body.visible=body.position.y===heights[level]
     if(growler&&clock>=nextGrowl){
       audio.crew(...relative(growler))
       nextGrowl=clock+3.6+.9*Math.sin(clock)
@@ -590,11 +652,13 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     get offer(){return kit.offer},
     get active(){return state==='playing'},
     get lounge(){return deck==='lounge'},
+    get position(){return pos},
     get deck(){return deck},
     get threats(){
       if(state!=='playing')return []
       const threats=[]
-      for(const {body,emerging,hatchAge,strikeStart} of enemies){
+      for(const {body,level:floor,emerging,hatchAge,strikeStart} of enemies){
+        if(floor!==level)continue
         const {x,z}=body.position
         if(emerging)threats.push({x,z,kind:'hatch',progress:clamp(hatchAge/entryDuration,0,1)})
         else if(strikeStart!==null)threats.push({x,z,kind:'strike',progress:clamp((clock-strikeStart)/strikeDuration,0,1)})

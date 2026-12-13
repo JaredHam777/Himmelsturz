@@ -86,4 +86,10 @@ body:has(#chart:not([hidden])) #location{display:none}
 #quote.short{color:#ffc48a}
 #chart [data-access=ready] span{color:#84e8ce}
 #chart [data-access=locked] span{color:#ffc48a}
-#chart{max-width:min(96vw,39em)}
+
+#deckPlan{position:relative;float:left;width:min(30vh,26vw);margin-right:1.3em}
+#deckPlan img{display:block;width:100%}
+#chartPosition{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #108497,0 0 10px cyan;transform:translate(-50%,-50%)}
+#chart{max-width:min(96vw,62em)}
+#chart section{overflow:hidden}
+@media(max-width:660px){#deckPlan{width:21vw;margin-right:.5em}#chart{right:1vw;padding:.5em}}

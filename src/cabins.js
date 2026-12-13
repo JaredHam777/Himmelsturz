@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {foundryFinish} from './finish.js'
-import {stormSky} from './storm.js'
 
 const pi=Math.PI
 const V=(...a)=>new T.Vector3(...a)
@@ -19,10 +18,6 @@ function print(draw){
 }
 
 export async function cabins(rooms){
-  const alps=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
-  alps.colorSpace=T.SRGBColorSpace
-  const sky=new T.MeshBasicMaterial({map:alps,side:T.DoubleSide,toneMapped:false,fog:false})
-  const storm=stormSky(sky)
   const finish=foundryFinish()
   const metal=(color,m=.35,r=.34)=>finish(new T.MeshStandardMaterial({color,metalness:m,roughness:r}))
   const glow=color=>new T.MeshBasicMaterial({color,toneMapped:false})
@@ -115,7 +110,6 @@ export async function cabins(rooms){
     }
     for(const s of [-1,1]){
       for(const x of [1.22,1.32])box(trim,s*x,.004,0,.042,.007,10)
-      box(sky,s*4.965,2.25,0,10,3.81,1,plane,Q(0,-s*pi/2,0))
       for(const y of [1.32,2.56,3.41])box(black,s*4.88,y,0,.096,.09,10)
       box(shell,s*4.88,.7,0,.14,1.4,10)
       for(let i=-4;i<=4;i++)box(steel,s*4.87,2.44,i,.13,2.21,.088)
@@ -147,7 +141,6 @@ export async function cabins(rooms){
       box(trim,0,3.26,z,3.06,.11,.19)
     }
     if(lab){
-      box(sky,0,2.51,-4.96,10,4.2,1,plane)
       box(steel,0,.48,-4.87,10,.96,.21)
       for(const y of [.94,3.22])box(silver,0,y,-4.82,10,.095,.14)
       for(let j=-4;j<=4;j++)box(steel,j*1.08,2.55,-4.85,.08,3.33,.15)
@@ -323,5 +316,4 @@ export async function cabins(rooms){
       room.add(mesh)
     }
   }
-  return storm.update
 }

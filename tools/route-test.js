@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {game} from '../src/game.js'
 import {guns} from '../src/arsenal.js'
-import {gates,navigation,zone} from '../src/world.js'
+import {portals,navigation,zone} from '../src/world.js'
 
 const input={},ui={}
 const el=id=>ui[id]??={style:{},hidden:true}
@@ -76,7 +76,8 @@ function use(){
   step(null,false)
 }
 function unlock(id){
-  const gate=gates.find(g=>g.id===id)
+  const gate=portals.filter(g=>g.id===id).sort((a,b)=>
+    Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0]
   const {x,z,cost}=gate
   assert(!play.opened.has(id),trace())
   assert(Math.hypot(x-pos.x,z-pos.z)<2.65,trace())
@@ -109,17 +110,16 @@ for(const fps of [20,60,120]){
   assert(!play.equipment.boosted&&!play.beaconSent&&!play.courseLocked&&!play.enginesRunning)
   step()
   until(()=>status().includes('NEXT WAVE'),50,'Opening wave stalled')
-  walk(0,4.25);walk(-3.42,3.42);walk(-4.25,0);walk(-12,0)
+  walk(0,22);walk(-13,22);walk(-13,20.3)
   // A closed gate must physically stop a sprint before it is purchased.
-  for(let i=0;i<Math.ceil(.32/dt);i++)step([-18,0])
-  assert(pos.x>=-12.6&&pos.x< -12.2,trace())
+  for(let i=0;i<Math.ceil(.32/dt);i++)step([-13,17])
+  assert(pos.z>=19.4&&pos.z<19.8,trace())
   unlock('engine')
-  walk(-40,0);restore()
+  walk(-13,-5);walk(-11.3,-5);restore()
   assert(play.enginesRunning&&play.equipment.boosted,trace())
   assert.equal(play.equipment.reserve,48)
-  walk(-17,0);walk(-4.25,0);walk(-3.42,-3.42);walk(0,-4.25)
-  walk(0,-35);unlock('radio')
-  walk(0,-43);walk(-2.5,-45)
+  walk(-13,-5);walk(-13,-10);walk(0,-10);unlock('radio')
+  walk(0,-17);walk(-2.5,-19)
   const meter=()=>objective().match(/[◆█·]{15}/)?.[0]
   until(()=>meter()?.indexOf('◆')===4,4,'No radio sweep just before the band')
   assert.match(objective(),/^RADIO  0\/3 locked.*Press E when ◆ reaches the band/)
@@ -140,38 +140,38 @@ for(const fps of [20,60,120]){
     assert.equal(play.clearance,i===3)
   }
   assert(play.clearance&&!play.courseLocked,trace())
-  walk(0,-46);walk(0,-50);unlock('bridge')
-  walk(0,-67);restore()
+  walk(0,-20);walk(0,-23.5);unlock('bridge')
+  walk(0,-41.5);restore()
   assert(play.courseLocked,trace())
   assert.match(el('notice').textContent,/Enter the lounge before a wave starts and stay until it ends/)
-  walk(0,-54);walk(0,-46);walk(0,-39)
-  walk(0,-4.25);walk(3.42,-3.42);walk(4.25,0);walk(12,0)
+  walk(0,-23.5);walk(0,-10);walk(11,-10)
   unlock('lounge')
   until(()=>objective().includes('Lounge hold  ·  1 full wave'),2,'Missing lounge directions')
-  walk(20,0)
+  until(()=>play.lounge,3,'Could not enter lounge',[11,0])
   assert(play.lounge&&!play.beaconSent,trace())
   const firstHold=wave()+1
   assert.match(objective(),new RegExp('Hold here for all of wave '+firstHold+'  /  Waiting to start'))
+  walk(11,0)
   until(()=>wave()===firstHold,50,'First lounge hold never started')
   const startingCrew=crewLeft()
   assert.equal(objective(),'BEACON  ·  Wave '+firstHold+'  /  '+startingCrew+' left  ·  Leaving resets the hold')
   until(()=>crewLeft()<startingCrew,35,'Lounge defense made no progress')
   assert.match(objective(),new RegExp(wave()+'  /  '+crewLeft()+' left'))
-  walk(15.15,0)
+  walk(5.7,0)
   assert(!play.lounge&&!play.beaconSent,trace())
   assert.match(objective(),/Hold reset  ·  Return to lounge/)
-  walk(20,0)
+  walk(11,0)
   assert.equal(wave(),firstHold,trace())
   const retryHold=firstHold+1
   assert.match(objective(),new RegExp('Hold here for all of wave '+retryHold))
   until(()=>status().includes('NEXT WAVE'),50,'Interrupted wave did not finish')
   assert(!play.beaconSent,'An interrupted hold cannot send the beacon')
-  walk(17.6,-5.4)
+  walk(7.6,2.8)
   assert.equal(play.interaction?.shop?.deck,'lounge',trace())
   if(!play.equipment.ammo&&!play.equipment.reserve)press('KeyG')
   press('KeyG')
   assert.equal(play.equipment.reserve,48,'Refill before the retry wave')
-  walk(20,0)
+  walk(11,0)
   until(()=>play.beaconSent,100,'Beacon stalled')
   assert.equal(wave(),retryHold,'Require one full wave in lounge after returning')
   assert.match(status(),/NEXT WAVE IN 10.*BEACON SENT/)
@@ -202,8 +202,8 @@ for(const fps of [20,60,120]){
   use()
   assert.equal(play.equipment.gunId,1)
   assert.equal(points(),wallPoints-(prize===1?0:guns[1].price))
-  walk(0,35);unlock('lab')
-  walk(0,43);walk(-2.5,45)
+  walk(0,28.5);unlock('lab')
+  walk(0,37);walk(-2.5,39)
   use()
   assert(play.serum,trace())
   assert.match(status(),/150 HP/)

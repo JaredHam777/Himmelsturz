@@ -1,15 +1,59 @@
 import clips from './clips.json' with {type:'json'}
 
 // One bundled request, shared by every scene. Keep playback behind a user gesture.
-let bank, volume=.65
+let bank, thunderClips, volume=.65
 const outputs=new Set()
+
+const thunderProfiles=[
+  {delay:.74,pan:-.22,echoes:[.21,.48,1.08]},
+  {delay:1.12,pan:.10,echoes:[.31,.65,1.21]},
+  {delay:1.43,pan:-.29,echoes:[.36,.78,1.44]},
+  {delay:.62,pan:.29,echoes:[.17,.55,.97]},
+  {delay:.96,pan:-.14,echoes:[.26,.61,1.27]}
+]
+const thunderRooms={
+  lower:[.17,280],roof:[.56,1850],hall:[.26,470],bridge:[.43,1100],lounge:[.42,1050],
+  engine:[.19,310],lab:[.24,435],radio:[.33,680]
+}
+
+// Seeded noise bands with successive arrivals from different parts of the channel.
+function makeThunder(context,{echoes},variant){
+  const rate=24000,duration=5.2
+  const buffer=context.createBuffer(1,Math.ceil(duration*rate),rate)
+  const samples=buffer.getChannelData(0)
+  const lowpass=frequency=>1-Math.exp(-2*Math.PI*frequency/rate)
+  const bassCut=lowpass(31),bodyCut=lowpass(112+variant*11),crackCut=lowpass(910)
+  let seed=814036+variant*40729,bass=0,body=0,crack=0
+  const arrivals=[0,...echoes]
+  for(let i=0;i<samples.length;i++){
+    const time=i/rate
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const noise=seed/2147483648-1
+    bass+=bassCut*(noise-bass)
+    body+=bodyCut*(noise-body)
+    crack+=crackCut*(noise-crack)
+    let roll=0
+    for(let j=0;j<arrivals.length;j++){
+      const age=time-arrivals[j]
+      if(age<0)break
+      roll+=(1-Math.exp(-age/(.038+j*.027)))*Math.exp(-age/(.47+j*.16))/(1+j*.67)
+    }
+    const attack=(1-Math.exp(-time/.013))*Math.exp(-time/.097)
+    const fade=Math.min(1,(duration-time)/.5)
+    samples[i]=fade*(roll*(bass*2.8+(body-bass)*1.35)+attack*(crack-body)*.8)
+  }
+  return buffer
+}
+
 export async function loadAudio(){
   const response=await fetch(new URL('./airship.ogg',import.meta.url),{signal:AbortSignal.timeout(12000)})
   if(!response.ok)throw Error('Sound bank '+response.status)
-  bank=await new OfflineAudioContext(1,1,44100).decodeAudioData(await response.arrayBuffer())
+  const context=new OfflineAudioContext(1,1,44100)
+  bank=await context.decodeAudioData(await response.arrayBuffer())
   for(const [name,[offset,duration]] of Object.entries(clips)){
     if(offset+duration>bank.duration)throw Error('Incomplete sample '+name)
   }
+  thunderClips=thunderProfiles.map((profile,variant)=>makeThunder(context,profile,variant))
   return bank
 }
 export function setVolume(value){
@@ -19,7 +63,7 @@ export function setVolume(value){
 }
 
 export function createAudio(makeContext=()=>new AudioContext({latencyHint:'interactive'})){
-  let ctx,bus,bed,playing=false,room='hall',nextVoice=0,timer,left=false
+  let ctx,bus,bed,weatherFilter,weather,playing=false,room='hall',nextVoice=0,timer,left=false
   const sources=new Set(),last={}
   function choose(group,items){
     const available=items.filter(n=>n!==last[group])
@@ -41,6 +85,11 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     bus.connect(limiter).connect(out).connect(ctx.destination)
     bed=ctx.createGain()
     bed.connect(bus)
+    weatherFilter=ctx.createBiquadFilter()
+    weatherFilter.type='lowpass'
+    weatherFilter.Q.value=.35
+    weather=ctx.createGain()
+    weatherFilter.connect(weather).connect(bus)
   }
   function play(name,level,rate=1,delay=0,pan=0,loop=false){
     if(!playing)return
@@ -63,7 +112,23 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
   }
   function deck(id){
     room=id
-    if(playing)bed.gain.setTargetAtTime(({hall:.055,bridge:.04,lounge:.031,engine:.13,lab:.04,radio:.036})[id],ctx.currentTime,.3)
+    if(!playing)return
+    const now=ctx.currentTime
+    bed.gain.setTargetAtTime(({roof:.028,lower:.1,hall:.055,bridge:.04,lounge:.031,engine:.13,lab:.04,radio:.036})[id],now,.3)
+    const [level,cutoff]=thunderRooms[id]
+    weather.gain.setTargetAtTime(level,now,.2)
+    weatherFilter.frequency.setTargetAtTime(cutoff,now,.2)
+  }
+  function thunder(variant){
+    const profile=thunderProfiles[variant]
+    if(!playing||!profile||!thunderClips)return
+    const source=ctx.createBufferSource(),position=ctx.createStereoPanner()
+    source.buffer=thunderClips[variant]
+    position.pan.value=profile.pan
+    source.connect(position).connect(weatherFilter)
+    sources.add(source)
+    source.onended=()=>sources.delete(source)
+    source.start(ctx.currentTime+profile.delay)
   }
   function start(){
     if(playing||!bank)return
@@ -78,6 +143,8 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     bus.gain.setValueAtTime(1,ctx.currentTime)
     bed.gain.cancelScheduledValues(ctx.currentTime)
     bed.gain.setValueAtTime(0,ctx.currentTime)
+    weather.gain.cancelScheduledValues(ctx.currentTime)
+    weather.gain.setValueAtTime(0,ctx.currentTime)
     play('motor',1,.96,0,0,true)
     deck(room)
   }
@@ -140,8 +207,9 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     play('slam',.54,.56)
     play('voice2',.35,.83,.14)
     bed.gain.setTargetAtTime(0,ctx.currentTime,.22)
+    weather.gain.setTargetAtTime(0,ctx.currentTime,.12)
     playing=false
     timer=setTimeout(pause,3200)
   }
-  return {swing:()=>play("drop",.19,1.42),breach,deck,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
+  return {swing:()=>play("drop",.19,1.42),breach,deck,thunder,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
 }

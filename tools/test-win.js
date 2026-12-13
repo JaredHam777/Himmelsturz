@@ -20,17 +20,26 @@ try{
   assert.equal(await page.locator('body').getAttribute('data-sound'),'ready')
   assert.equal(new URL(page.url()).protocol,'himmel:')
   assert(await app.evaluate(({app})=>app.isPackaged))
+  for(const plan of ['deck','lower','roof']){
+    const size=await page.evaluate(async name=>{
+      const image=new Image()
+      image.src='./'+name+'-plan.svg'
+      await image.decode()
+      return [image.naturalWidth,image.naturalHeight]
+    },plan)
+    assert.deepEqual(size,[460,920],plan+' plan must load offline')
+  }
   console.log('Packaged menu ready',await page.locator('canvas').evaluate(c=>[c.width,c.height]))
   if(candidate){
     assert(!await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isVisible()))
-    for(const [key,id] of [['1',1],['j',11],['y',23],['k',12],['9',9],['o',24]]){
+    for(const [key,id] of [['1',1],['j',11],['y',23],['k',12],['9',9],['o',24],['x',25],['z',26],['d',27],['f',28]]){
       await page.keyboard.press(key)
       await page.waitForSelector('body[data-render="'+id+'"]',{state:'attached'})
       const bytes=await page.screenshot({path:'review/Candidate-'+id+'.png'})
       assert(bytes.length>30000,'Empty candidate view '+id)
     }
     assert.deepEqual(errors,[])
-    console.log('Hidden packaged candidate rendered all six rooms offline. Interactive controls require test:win without --candidate.')
+    console.log('Hidden packaged candidate rendered all three levels offline. Interactive controls require test:win without --candidate.')
   }else{
     await page.screenshot({path:'review/Windows.png'})
     async function toggle(expected){

@@ -1,10 +1,9 @@
-import {stormSky} from './storm.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {foundryFinish} from './finish.js'
 
 const V=(...p)=>new T.Vector3(...p)
-export async function buildLounge(root){
+export async function buildLounge(root,weather){
   const finish=foundryFinish()
   const surface=(color,metalness=.15,roughness=.39)=>finish(new T.MeshStandardMaterial({color,metalness,roughness}))
   const brass=surface(0xcf9043,.62,.25), bronze=surface(0x824628,.54)
@@ -47,28 +46,6 @@ export async function buildLounge(root){
   sky.shadow.autoUpdate=false
   sky.shadow.needsUpdate=true
   root.add(sky,sky.target)
-  const alps=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
-  alps.colorSpace=T.SRGBColorSpace
-  const horizon=new T.PlaneGeometry(1,1,96,40)
-  const attr=horizon.attributes.position
-  const gradient=[]
-  for(let i=0;i<attr.count;i++){
-    const a=attr.getX(i)*3.36
-    const y=attr.getY(i)
-    // Map the sky by elevation so cloud details keep their angular scale.
-    attr.setXYZ(i,-67*Math.cos(a),3+67*Math.tan(y>0?y*(1.87+2.02*y):y*1.45),-67*Math.sin(a))
-    horizon.attributes.uv.setX(i,1-horizon.attributes.uv.getX(i))
-    const dusk=1-.87*T.MathUtils.smoothstep(y,.076,.37)
-    gradient.push(dusk*.82,dusk*.88,dusk*.94)
-  }
-  horizon.setAttribute('color',new T.Float32BufferAttribute(gradient,3))
-  horizon.computeVertexNormals()
-  const clouds=new T.MeshBasicMaterial({map:alps,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false})
-  const storm=stormSky(clouds)
-  const panorama=new T.Mesh(horizon,clouds)
-  panorama.name='AlpineSky'
-  root.add(panorama)
-
   // Curved observation glazing and countersunk rivets.
   const arch=t=>[-5.72+2.46*t*t,.77+3.74*t]
   for(let i=0;i<=12;i++){
@@ -133,11 +110,11 @@ export async function buildLounge(root){
   const finishWood=parquet.onBeforeCompile
   parquet.onBeforeCompile=shader=>{
     finishWood(shader)
-    storm.bind(shader)
+    weather.bind(shader)
     // Reflection coordinates belong to the lounge even when its deck rotates.
     shader.uniforms.loungeFromWorld={value:worldToLocal}
-    shader.uniforms.mountainLight={value:alps}
-    shader.fragmentShader='uniform mat4 loungeFromWorld; uniform sampler2D mountainLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.loungeToWorld={value:root.matrixWorld}
+    shader.fragmentShader='uniform mat4 loungeFromWorld, loungeToWorld;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 localPos=(loungeFromWorld*vec4(hallPos,1.)).xyz;
       vec3 eye=(loungeFromWorld*vec4(cameraPosition,1.)).xyz;
       vec2 board=localPos.xz*vec2(3.4,.38);
@@ -152,27 +129,27 @@ export async function buildLounge(root){
       float opening=smoothstep(.85,1.35,pane.y)*(1.-smoothstep(3.8,4.85,pane.y))*
         (1.-smoothstep(13.,14.4,abs(pane.z)))*smoothstep(.05,.32,-ray.x);
       float rib=smoothstep(.016,.1,abs(fract(pane.z/2.4+.5)-.5));
-      vec2 skyUV=vec2(.5+ray.z*.31,.52+.35*ray.y)+(grit-.5)*.06;
-      vec3 sheen=weather(mountainLight,skyUV,3.);
+      vec3 sheen=weather(mat3(loungeToWorld)*ray,3.);
       outgoingLight+=sheen*opening*(.025+.12*rib)*(.65+strand);
       #include <opaque_fragment>`)
   }
   box(parquet,-.6,-.11,0,10.5,.2,28.8)
   box(wood,.62,4.59,0,8.08,.18,28.8)
-  // The central opening joins the catwalk at x=4.4.
+  // The hall meets this rotated wall six metres forward of midships.
   box(wood,4.58,3.85,0,.23,1.3,28.8)
-  box(ebony,4.39,3.325,0,.49,.25,3.34)
-  for(const y of [3.25,3.345])box(brass,4.129,y,0,.034,.033,3.34)
+  box(ebony,4.39,3.325,6,.49,.25,3.34)
+  for(const y of [3.25,3.345])box(brass,4.129,y,6,.034,.033,3.34)
   for(const s of [-1,1]){
-    box(wood,4.58,1.6,s*7.9,.23,3.2,13)
-    box(ebony,4.39,1.6,s*1.535,.49,3.2,.27)
-    for(const z of [1.45,1.545])box(brass,4.129,1.6,z*s,.034,3.2,.033)
+    const span=13-6*s
+    box(wood,4.58,1.6,6+s*(1.4+span/2),.23,3.2,span)
+    box(ebony,4.39,1.6,6+s*1.535,.49,3.2,.27)
+    for(const z of [1.45,1.545])box(brass,4.129,1.6,6+z*s,.034,3.2,.033)
   }
   for(let i=-6;i<=6;i++){
     const z=i*2.4
     box(ebony,.55,4.46,z,7.9,.12,.22)
     for(const s of [-1,1])box(brass,.55,4.386,z+s*.092,7.9,.028,.02)
-    if(!i)continue
+    if(Math.abs(z-6)<1.6)continue
     box(frame,4.36,2.25,z,.25,4.5,.26)
     for(const s of [-1,1])box(brass,4.224,2.25,z+s*.088,.026,4.5,.025)
   }
@@ -260,8 +237,10 @@ export async function buildLounge(root){
   }
   for(const s of [-1,1]){
     const z=14.26*s
-    box(wood,-.68,2.25,z,10.3,4.5,.22)
-    for(const x of [-3.85,.54,3.05]){
+    box(wood,-.68,3.85,z,10.3,1.3,.22)
+    box(wood,-3.615,1.6,z,4.43,3.2,.22)
+    box(wood,2.935,1.6,z,3.07,3.2,.22)
+    for(const x of [-3.85,3.05]){
       box(ebony,x,2.15,z-s*.143,2.34,4.03,.11)
       for(let i=-6;i<=6;i++){
         const v=i*.153
@@ -277,15 +256,15 @@ export async function buildLounge(root){
   }
   // Wall sconce pairs and burnished chair rail.
   for(let j=-5;j<=5;j++){
-    if(!j)continue
     const z=j*2.4
+    if(Math.abs(z-6)<1.6)continue
     for(const s of [-1,1])box(bronze,4.22,2.22,z+s*.105,.09,1.29,.048)
     box(ivory,4.16,2.38,z,.09,.77,.09,cyl)
     for(const y of [1.986,2.77])box(brass,4.16,y,z,.134,.109,.134,cyl)
   }
   for(const h of [.14,.21,1.09,3.73,3.79]){
     if(h>3.2)box(brass,4.206,h,0,.037,.036,28.4)
-    else for(const s of [-1,1])box(brass,4.206,h,s*7.92,.037,.036,12.56)
+    else for(const s of [-1,1])box(brass,4.206,h,3+s*7.92,.037,.036,12.56-6*s)
   }
   for(const {geo,mat,items} of batches.values()){
     const o=new T.InstancedMesh(geo,mat,items.length)
@@ -294,10 +273,9 @@ export async function buildLounge(root){
     o.receiveShadow=true
     root.add(o)
   }
-  return (time,_state,flashes)=>{
+  return flash=>{
     root.updateWorldMatrix(true,false)
     worldToLocal.copy(root.matrixWorld).invert()
-    const strike=storm.update(time,flashes)
-    sky.intensity=1.54+strike*2.5
+    sky.intensity=1.54+flash*2.5
   }
 }

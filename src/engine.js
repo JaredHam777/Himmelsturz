@@ -81,8 +81,9 @@ export async function buildEngine(root) {
   // A continuous lower deck beneath three open grates and yellow safety paint.
   box(dark,0,-.2,0,14,.22,26)
   box(iron,0,8.4,0,14,.2,26)
-  box(iron,0,4.2,-12.95,14,8.5,.22)
-  // A single open bulkhead. The inside faces of the jambs sit at x ±1.4.
+  box(iron,0,5.85,-12.95,14,5.3,.22)
+  for(const s of [-1,1])box(iron,4.2*s,1.6,-12.95,5.6,3.2,.22)
+  // Aft bulkhead. The inside faces of the jambs sit at x ±1.4.
   box(iron,0,5.85,12.89,14,5.3,.22)
   box(steel,0,3.34,12.746,3.44,.28,.46)
   box(brass,0,3.26,12.493,3.44,.041,.047)
@@ -91,7 +92,13 @@ export async function buildEngine(root) {
     box(steel,s*1.56,1.6,12.746,.32,3.2,.46)
     box(brass,s*1.46,1.6,12.493,.041,3.2,.047)
     for(let i=0;i<12;i++)along(brass,s*1.625,.163+i*.258,12.506,.036,.057)
-    box(iron,6.8*s,4.2,0,.25,8.5,26)
+    if(s>0)box(iron,6.8,4.2,0,.25,8.5,26)
+    else{
+      box(iron,-6.8,.65,0,.25,1.3,26)
+      box(iron,-6.8,6.4,0,.25,4.2,26)
+      for(let i=-12;i<=12;i+=2)box(steel,-6.8,2.8,i,.28,3,.14)
+      for(const h of [1.3,4.3])box(brass,-6.8,h,0,.29,.08,26)
+    }
     box(steel,4.27*s,-.055,0,4.85,.1,26)
     for(let i=-35;i<=35;i++)box(yellow,2.12*s,.002,i*.36,.24,.008,.174,rot(0,-.56*s,0))
     for(const x of [.61,1.84,1.94,2.33]){
@@ -257,29 +264,29 @@ export async function buildEngine(root) {
   }
   // Extraction fan behind the steel safety screen.
   const fan=new T.Group()
-  fan.position.set(0,2.97,-12.61)
+  fan.position.set(0,5.9,-12.61)
   root.add(fan)
-  along(amber,0,2.97,-12.79,2.27,.055)
+  along(amber,0,5.9,-12.79,2.27,.055)
   for(let i=0;i<7;i++){
     const a=i*2*pi/7
     box(iron,Math.sin(a)*1.19,Math.cos(a)*1.19,0,.65,1.94,.102,rot(.04,.31,-a),fan)
   }
-  for(const r of [2.29,2.52])put(ring,steel,0,2.97,-12.578,r,r,r)
-  along(steel,0,2.97,-12.456,.44,.34)
-  along(brass,0,2.97,-12.25,.232,.115)
+  for(const r of [2.29,2.52])put(ring,steel,0,5.9,-12.578,r,r,r)
+  along(steel,0,5.9,-12.456,.44,.34)
+  along(brass,0,5.9,-12.25,.232,.115)
   for(let i=-24;i<=24;i++){
     const v=i*.091,l=2*Math.sqrt(5.15-v*v)
-    box(iron,v,2.97,-12.421,.015,l,.019)
-    box(iron,0,2.97+v,-12.418,l,.015,.019)
+    box(iron,v,5.9,-12.421,.015,l,.019)
+    box(iron,0,5.9+v,-12.418,l,.015,.019)
   }
   for(let i=0;i<24;i++){
     const a=pi*i/12
-    along(brass,2.48*Math.sin(a),2.97+2.48*Math.cos(a),-12.381,.055,.145)
-    if(i%4===0)box(iron,0,2.97,-12.406,4.46,.067,.051,rot(0,0,a))
+    along(brass,2.48*Math.sin(a),5.9+2.48*Math.cos(a),-12.381,.055,.145)
+    if(i%4===0)box(iron,0,5.9,-12.406,4.46,.067,.051,rot(0,0,a))
   }
   for(const z of [-8,0,8])point(0,1.69,z,4.6,4.1,0xffaf58)
   const furnace=point(0,2.7,-11.81,35,7,0xff7524)
-  glow(0,2.92,-12.25,7.6,0xff821d,.21)
+  glow(0,5.9,-12.25,7.6,0xff821d,.21)
   for(const s of [-1,1]){
     put(bulb,status,s*2.96,4.1,-12.38,.115,.145,.115)
     glow(s*2.96,4.1,-12.23,1.04,0xff4020)
@@ -297,19 +304,19 @@ export async function buildEngine(root) {
     glow(1.65*s,3.49,12.22,.801)
   }
   const ready=luminous(0xff8c25)
-  pad(teal,0,.727,-12.398,1.58,1.45,.52)
-  pad(brass,0,1.44,-12.398,1.62,.081,.58)
-  label('ANTRIEB',0,1.215,-12.119,1.24,.215)
-  box(ready,0,1.057,-12.109,1.174,.047,.049)
+  pad(teal,2.35,.727,-12.398,1.58,1.45,.52)
+  pad(brass,2.35,1.44,-12.398,1.62,.081,.58)
+  label('ANTRIEB',2.35,1.215,-12.119,1.24,.215)
+  box(ready,2.35,1.057,-12.109,1.174,.047,.049)
   const lever=new T.Group()
-  lever.position.set(0,.65,-12.093)
+  lever.position.set(2.35,.65,-12.093)
   root.add(lever)
   for(const s of [-1,1]){
-    across(steel,s*.352,.661,-12.117,.146,.19)
+    across(steel,2.35+s*.352,.661,-12.117,.146,.19)
     box(brass,s*.34,0,.187,.079,.068,.39,null,lever)
   }
   put(rod,red,0,0,.38,.071,.876,.071,rot(0,0,pi/2),lever)
-  const indicator=point(0,1.04,-11.61,1.4,1.9,0xff8424)
+  const indicator=point(2.35,1.04,-11.61,1.4,1.9,0xff8424)
   for(const {g,m,items,parent} of batches.values()){
     const mesh=new T.InstancedMesh(g,m,items.length)
     items.forEach((a,i)=>mesh.setMatrixAt(i,a))

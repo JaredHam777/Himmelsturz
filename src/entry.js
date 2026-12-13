@@ -6,16 +6,16 @@ export const entryDuration=1.35
 
 // Clip only the emerging copy. The normal crew share their materials across the
 // pool, so applying this to an original would cut off every actor's feet.
-function clippedCrew(){
+function clippedCrew(base){
   const variants=new WeakMap()
   return original=>{
     if(!variants.has(original)){
       const copy=original.clone()
-      copy.customProgramCacheKey=()=> 'hatch-world-height-v1'
+      copy.customProgramCacheKey=()=> 'hatch-world-height-'+base
       copy.onBeforeCompile=shader=>{
         shader.vertexShader='varying float deckHeight;\n'+shader.vertexShader.replace(
           '#include <project_vertex>',
-          '#include <project_vertex>\ndeckHeight=(modelMatrix*vec4(transformed,1.0)).y;'
+          '#include <project_vertex>\ndeckHeight=(modelMatrix*vec4(transformed,1.0)).y-('+base.toFixed(1)+');'
         )
         shader.fragmentShader='varying float deckHeight;\n'+shader.fragmentShader.replace(
           '#include <clipping_planes_fragment>',
@@ -48,7 +48,7 @@ function vaporMap(){
 
 export function makeEntry(scene){
   const active=new Map(),free=[]
-  const clipped=clippedCrew()
+  const clips=new Map()
   const disc=new T.CircleGeometry(.564,48).rotateX(-Math.PI/2)
   const shaft=new T.MeshBasicMaterial({color:0x130909})
   const collar=new T.RingGeometry(.452,.57,48).rotateX(-Math.PI/2)
@@ -103,7 +103,7 @@ export function makeEntry(scene){
     }
     item.originals.length=0
     body.visible=true
-    body.position.y=0
+    body.position.y=item.base
     active.delete(body)
     free.push(item)
   }
@@ -113,7 +113,10 @@ export function makeEntry(scene){
     const {hole}=item
     item.age=0
     hole.position.copy(body.position)
-    hole.position.y=deck
+    item.base=body.position.y
+    if(!clips.has(item.base))clips.set(item.base,clippedCrew(item.base))
+    const clipped=clips.get(item.base)
+    hole.position.y=item.base+deck
     body.traverse(mesh=>{
       if(!mesh.isMesh)return
       item.originals.push([mesh,mesh.material,mesh.castShadow])
@@ -133,7 +136,7 @@ export function makeEntry(scene){
     const open=smooth(t,.105,.452)*(1-smooth(t,1.178,1.329))
     const rise=smooth(t,.32,1.19)
     body.visible=t>.32
-    body.position.y=-1.88*(1-rise)
+    body.position.y=item.base-1.88*(1-rise)
     body.userData.animate?.(t,0)
     hole.scale.setScalar(Math.min(smooth(t,0,.13),1-smooth(t,1.188,entryDuration)))
     lamp.color.setRGB(1,.075+.34*(.5+.5*Math.sin(t*23)),.014)
@@ -171,5 +174,8 @@ export function makeEntry(scene){
     }
     return false
   }
-  return {remove,update,begin}
+  function showFloor(height){
+    for(const item of active.values())item.hole.visible=item.base===height
+  }
+  return {remove,update,begin,showFloor}
 }
