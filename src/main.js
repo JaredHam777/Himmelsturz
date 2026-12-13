@@ -4,16 +4,52 @@ import {cameras} from './cameras.js'
 import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
 import {createEquipment} from './equipment.js'
+import {setVolume} from './audio.js'
 import {game} from './game.js'
 
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:location.search.includes("review")})
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance",preserveDrawingBuffer:location.search.includes("review")})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.13
 const canvas=renderer.domElement
 document.body.append(canvas)
 const el=id=>document.getElementById(id)
 let dirty=true
+const params=new URLSearchParams(location.search)
+const review=params.has('review')
+const fields=['sense','volume','resolution','lightning']
+function save(key,value){
+  try{localStorage.setItem('hz.'+key,value)}catch{}
+}
+function read(key){
+  try{return localStorage.getItem('hz.'+key)}catch{return null}
+}
+for(const name of fields){
+  const input=el(name), old=read(name)
+  if(!review&&old!==null){
+    if(name==='lightning')input.checked=old==='true'
+    else input.value=old
+  }
+  input.oninput=()=>{
+    if(!review)save(name,name==='lightning'?input.checked:input.value)
+    applySettings()
+    if(name==='resolution')resize()
+  }
+}
+function applySettings(){
+  setVolume(Number(el('volume').value)/100)
+  for(const name of ['sense','volume'])el(name+'Value').value=el(name).value+'%'
+  dirty=true
+}
+applySettings()
+function bestWave(wave){
+  const record=Number(read('best'))||0
+  if(wave>record&&!review)save('best',String(wave))
+  if(Math.max(wave,record)>0)el('best').textContent='Best wave  /  '+Math.max(wave,record)
+}
+bestWave(0)
 const compare=el('compare'), toggle=el('compareButton'), slider=el('split')
 slider.oninput=()=>compare.style.setProperty('--split',slider.value+'%')
 function compareArt(show){
@@ -31,18 +67,20 @@ function compareArt(show){
 toggle.onclick=()=>compareArt(compare.hidden)
 el('play').addEventListener('click',()=>{if(!compare.hidden)compareArt(false)})
 function resize(){
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+
   const width=compare.hidden?innerWidth:Math.min(innerWidth,innerHeight*1.5)
   const height=compare.hidden?innerHeight:width/1.5
+  const scale=Number(el('resolution').value)||1
+  const ratio=Math.min(devicePixelRatio*scale,Math.sqrt(8294400/(width*height)),renderer.capabilities.maxTextureSize/Math.max(width,height))
+  renderer.setPixelRatio(ratio)
   renderer.setSize(width,height)
+  el('pixels').textContent=canvas.width+' × '+canvas.height+(ratio<devicePixelRatio*scale?'  ·  Pixel limit':'')+(renderer.getContext().getContextAttributes()?.antialias?'  ·  MSAA':'')
   camera.aspect=width/height
   dirty=true
   camera.updateProjectionMatrix()
 }
 resize()
 addEventListener('resize',resize)
-const params=new URLSearchParams(location.search)
-const review=params.has('review')
 const animate=await hall(scene)
 const deck=new T.Group(),salon=new T.Group()
 deck.add(...scene.children.slice())
@@ -51,7 +89,22 @@ const hallFog=scene.fog, loungeFog=new T.FogExp2(0x362837,.012)
 const storm=await buildLounge(salon)
 const drawMeter=createEquipment()
 let surveyIndex=0
-const run=game(scene,camera,canvas,el)
+const run=game(scene,camera,canvas,el,{getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
+function panels(mode){
+  const survey=mode==='survey', settings=mode==='settings'
+  el('panel').hidden=!survey
+  el('settings').hidden=!settings
+  el('overlay').classList.toggle('survey',survey)
+  el('survey').setAttribute('aria-expanded',survey)
+  el('survey').textContent=survey?'Back':'Cameras'
+  el('options').setAttribute('aria-expanded',settings)
+  if(!survey&&!compare.hidden)compareArt(false)
+}
+el('survey').onclick=()=>panels(el('panel').hidden?'survey':'')
+el('options').onclick=()=>panels(el('settings').hidden?'settings':'')
+el('done').onclick=()=>panels('')
+el('play').addEventListener('click',()=>panels(''))
+toggle.addEventListener('click',()=>panels(compare.hidden?'':'survey'))
 const buttons=cameras.map(([name],i)=>{
   const button=document.createElement('button')
   button.textContent=((i+1)%10)+'  '+name
@@ -79,7 +132,7 @@ function view(i){
   run.reset()
   surveyIndex=i
   toggle.hidden=i>1 && i!==8
-  if(toggle.hidden&&!compare.hidden)compareArt(false)
+  if(toggle.hidden&&!compare.hidden)panels("")
   el("reference").style.backgroundPosition=i===0?"right top":i===8?"right bottom":"left bottom"
   const [name,p,target,fov]=cameras[i]
   inspectCrew(name==='Crew')
@@ -94,13 +147,18 @@ function view(i){
   dirty=true
 }
 view(cameras[Number(params.get('cam'))-1]?Number(params.get('cam'))-1:0)
-if(params.has('compare')&&!toggle.hidden)compareArt(true)
+if(params.has('compare')&&!toggle.hidden){panels('survey');compareArt(true)}
 el('overlay').hidden=review
 addEventListener('keydown',e=>{
   if(run.active)return
-  if(e.code==='KeyC'&&!toggle.hidden&&!e.repeat)compareArt(compare.hidden)
+  if(e.code==='Escape'){panels('');el('overlay').hidden=false}
+  if(e.code==='KeyC'&&!toggle.hidden&&!e.repeat){
+    if(compare.hidden)panels('survey')
+    compareArt(compare.hidden)
+    if(compare.hidden)panels("")
+  }
   if(e.key==='h')el('overlay').hidden=!el('overlay').hidden
-  if(/^[0-9]$/.test(e.key))view((Number(e.key)+9)%10)
+  if(/^[0-9]$/.test(e.key)&&el('settings').hidden)view((Number(e.key)+9)%10)
 })
 el('play').disabled=false
 let last=performance.now()
@@ -115,11 +173,11 @@ function frame(t){
     deck.visible=!salon.visible
     scene.fog=salon.visible?loungeFog:hallFog
     const tick=salon.visible?storm:animate
-    tick(review?1:t*.001)
+    tick(review||!el('lightning').checked?1:t*.001)
     renderer.render(scene,camera)
     if(run.active)drawMeter(renderer,run.equipment)
     else if(!run.inRun&&surveyIndex===9)drawMeter(renderer,{boosted:true,moving:false,pulseAge:Infinity,time:1})
-    document.body.dataset.render=params.get('cam')
+    if(dirty)document.body.dataset.render=params.get('cam')
     dirty=false
   }
   last=t

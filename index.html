@@ -1,10 +1,8 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Himmelsturz • Resonance Hall</title>
+<link rel="stylesheet" href="./src/menu.css">
 <style>
-body{height:100vh;margin:0;background:#06101f;color:#f2e9d9;font:13px 'Segoe UI',sans-serif;overflow:hidden}
-canvas{display:block;position:absolute;inset:0;margin:auto;z-index:0}
-#overlay,#status,#objective,#aim,#flash{z-index:2}
 #compare{position:absolute;inset:0;margin:auto;z-index:1;aspect-ratio:3/2;width:min(100vw,150vh);height:min(100vh,66.666667vw);--split:50%}
 #reference{position:absolute;inset:0;background-size:200% 200%;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
 #compare:after{content:"";position:absolute;top:0;bottom:0;left:var(--split);border-left:1px solid #ffe1a7;pointer-events:none}
@@ -13,27 +11,28 @@ canvas{display:block;position:absolute;inset:0;margin:auto;z-index:0}
 #split::-moz-range-thumb{width:1px;height:1px;border:0}
 #compare label{position:absolute;top:47%;left:var(--split);transform:translateX(-50%);background:#f7ce94;color:#201711;padding:8px 10px;pointer-events:none;font-weight:700;white-space:nowrap;border-radius:1em}
 #compareButton{margin-left:1em}
-#overlay{position:absolute;inset:0;background:linear-gradient(#03070e99,transparent 24%,transparent 70%,#02060eee);pointer-events:none}
-header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
-header{top:5%}footer{bottom:5%}
-small,b{font:600 11px monospace;letter-spacing:.18em;text-transform:uppercase;color:#efbd7b}
-h1{font:26px Georgia;letter-spacing:.19em;margin:5px 0}
-button{pointer-events:auto;cursor:pointer;background:#0b1623b0;color:inherit;border:1px solid #fff4;padding:11px 14px;font:inherit;margin:2px}
-button:hover,[aria-current=true],#play{color:#111b24;background:#efc58d}
-#play{font-weight:700;letter-spacing:.08em;padding:14px 23px}
-#status,#objective{position:absolute;left:4%;max-width:88%;padding:.7em 1.1em;color:#ffebce;font:bold clamp(11px,1.1vw,17px) monospace;letter-spacing:.06em;text-shadow:0 2px 4px black;border-left:3px solid #ecb36c;background:linear-gradient(90deg,#050914dc,#0614259c)}
-#status{bottom:5%}
-#objective{top:5%;color:#f7c079;font-size:clamp(11px,1vw,15px)}
-#aim{transform:translate(-50%,-50%)}
-@media(max-width:800px){button{font-size:11px;padding:6px}footer{gap:4px}header{top:2%}footer{bottom:2%}h1{font-size:18px}}
-#aim{position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:0 0 5px black}
-#flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px currentColor;opacity:0}
 #lift:not([hidden]){position:absolute;inset:0;z-index:3;display:grid;place-items:center;text-align:center;font:clamp(16px,2vw,32px) Georgia;letter-spacing:.12em;color:#ffe2a6;background:repeating-linear-gradient(90deg,#130e11,#241d1b 8%,#130e11 9%);animation:ride 2.4s both}
 @keyframes ride{0%,100%{opacity:0;clip-path:inset(0 0 99%)}23%,77%{opacity:1;clip-path:inset(0)}}
 </style>
 <div id="compare" hidden><div id="reference"></div><input type="range" id="split" min="0" max="100" value="50" aria-label="Concept artwork percentage"><label for="split">‹ &nbsp; ›</label></div>
-<div id="overlay"><header><div><small>LZ 199 &nbsp; / &nbsp; 1947</small><h1>HIMMELSTURZ</h1></div><div><b id="title">Loading chamber…</b><button id="compareButton" hidden>Compare art · C</button></div></header>
-<footer><div><small>Survey cameras &nbsp; / &nbsp; 1–9, 0 &nbsp; · &nbsp; H hides controls</small><nav></nav></div>
-<div>WASD move &nbsp; · &nbsp; Mouse look &nbsp; · &nbsp; Click pulse &nbsp; · &nbsp; E relay / lift &nbsp; · &nbsp; Esc pause &nbsp; <button id="play" disabled>Enter hall</button></div></footer></div>
+<div id="overlay">
+<header>
+ <div><svg aria-hidden="true" viewBox="0 0 108 44" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 19Q17 -3 74 9L98 2L96 15L106 19L96 23L98 36L74 29Q17 41 3 19Z M4 19H104 M7 18Q30 3 96 17 M7 20Q30 35 96 21 M28 32L34 39H59L65 32 M39 9V29M64 10V28"/></svg><b id="title">Preparing the airship…</b></div>
+ <div><button id="compareButton" hidden>Compare art · C</button><button id="survey" aria-expanded="false">Cameras</button><button id="options" aria-expanded="false">Settings</button></div>
+</header>
+<section id="briefing"><small>LZ 199 &nbsp; / &nbsp; Alps &nbsp; / &nbsp; 1947</small>
+<h1>HIMMELSTURZ</h1>
+<p>Defeat the undead crew to power both lift relays. Hold the lounge for one full wave to send a distress signal.</p>
+<button id="play" disabled>Enter hall</button><div id="best"></div></section>
+<footer><div id="controls"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Mouse</kbd> Look</span><span><kbd>Hold click</kbd> Pulse</span><span><kbd>E</kbd> Relay / lift</span><span><kbd>Esc</kbd> Pause</span></div></footer>
+<section id="panel" hidden><nav></nav><small>1–9, 0 &nbsp; · &nbsp; H hides controls</small></section>
+<section id="settings" hidden><small>Display and controls</small>
+<label>Resolution<select id="resolution"><option value="0.75">75%</option><option value="1" selected>Native</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
+<output id="pixels"></output>
+<label>Mouse sensitivity <input id="sense" type="range" min="25" max="200" value="100"><output id="senseValue"></output></label>
+<label>Volume <input id="volume" type="range" min="0" max="100" value="65"><output id="volumeValue"></output></label>
+<label>Lightning flashes <input id="lightning" type="checkbox" checked></label>
+<button id="done">Done</button></section>
+</div>
 <div id="lift" hidden></div><div id="objective" hidden></div><div id="status" hidden></div><div id="aim" hidden></div><div id="flash"></div>
 <script type="module" src="./src/main.js"></script></html>

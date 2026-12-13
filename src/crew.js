@@ -300,12 +300,82 @@ function sculpt(v){
   return root
 }
 
+// All projected contact patches share one draw call. They darken the deck
+// without writing depth or obscuring the animated feet and passing particles.
+function occlusionMap(){
+  const n=64, pixels=new Uint8Array(n*n*4)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=(2*i+1)/n-1,z=(2*j+1)/n-1
+    const t=Math.max(0,1-x*x-z*z)
+    pixels.set([255,255,255,Math.round(255*t*t*(2-t))],4*(j*n+i))
+  }
+  const tex=new T.DataTexture(pixels,n,n)
+  tex.minFilter=tex.magFilter=T.LinearFilter
+  tex.needsUpdate=true
+  return tex
+}
+const shade=new T.MeshBasicMaterial({
+  color:0x020309,transparent:true,depthWrite:false,vertexColors:true,map:occlusionMap(),
+  polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+})
+function contactPatches(actor,joints){
+  const geo=new T.BufferGeometry()
+  const points=new T.BufferAttribute(new Float32Array(7*4*3),3).setUsage(T.DynamicDrawUsage)
+  const colors=new T.BufferAttribute(new Float32Array(7*4*4).fill(1),4).setUsage(T.DynamicDrawUsage)
+  const uv=[],indices=[]
+  for(let i=0;i<28;i+=4){
+    uv.push(0,0,0,1,1,1,1,0)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  geo.setIndex(indices)
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('position',points)
+  geo.setAttribute('color',colors)
+  geo.boundingSphere=new T.Sphere(new T.Vector3(),1.35)
+  const shadow=new T.Mesh(geo,shade)
+  shadow.name='deck contact'
+  shadow.renderOrder=-1
+  actor.add(shadow)
+  let next=0
+  function patch(x,z,rx,rz,opacity){
+    const y=.003
+    points.setXYZ(next,x-rx,y,z-rz)
+    points.setXYZ(next+1,x-rx,y,z+rz)
+    points.setXYZ(next+2,x+rx,y,z+rz)
+    points.setXYZ(next+3,x+rx,y,z-rz)
+    for(let i=0;i<4;i++)colors.setW(next++,opacity)
+  }
+  // Project joint-local points without forcing matrices for the whole scene.
+  const p=new T.Vector3()
+  function project(joint,y,z){
+    p.set(0,y,z)
+    for(let bone=joint;bone!==actor;bone=bone.parent)p.applyQuaternion(bone.quaternion).add(bone.position)
+  }
+  return ()=>{
+    next=0
+    const fall=T.MathUtils.smoothstep(.89-joints.coat.position.y,0,.72)
+    project(joints.coat,.3,0)
+    patch(p.x,p.z,.47,.53+.14*fall,.36+.37*fall)
+    for(const s of [-1,1]){
+      project(joints['foot'+s],-.095,.052)
+      const lift=T.MathUtils.clamp(p.y/.16,0,1)
+      patch(p.x,p.z,.157+.09*lift,.244+.044*lift,.84-.68*lift)
+      project(joints['shin'+s],-.04,0)
+      patch(p.x,p.z,.26,.41,.15+.46*fall)
+      project(joints['arm'+s],-.255,0)
+      patch(p.x,p.z,.33,.22,.44*fall)
+    }
+    points.needsUpdate=colors.needsUpdate=true
+  }
+}
+
 export function createCrew(index=0){
   const variant=index%uniforms.length
   models[variant]??=sculpt(variant)
   const actor=models[variant].clone(), joints={}
   actor.traverse(o=>{joints[o.name]=o})
   actor.scale.y=[1.04,1.055,1.07][variant]
+  const updateShadows=contactPatches(actor,joints)
   const offset=index*2.39
   let lastTime=0, hitTime=-Infinity, fallPose=null
   actor.userData.flinch=()=>{hitTime=lastTime}
@@ -318,13 +388,15 @@ export function createCrew(index=0){
     const jerk=.24*Math.pow(Math.max(0,Math.cos(time*4.1+offset)),17)
 
     const stride=Math.min(1,Math.abs(speed)), t=time*(4.87+.14*Math.sin(offset))+offset+.14*Math.sin(time*4.87+offset)
-    const bob=.014*stride*(1-Math.cos(t*2))
+    // Shorten the hip height as the planted foot rolls behind the torso.
+    // At full extension a static hip would lift the entire stance off the deck.
+    const bob=stride*(.012+.029*Math.sin(t)**2)
     joints.coat.position.y=.888-bob
     joints.coat.rotation.set(.245+.068*Math.sin(t*2)-.5*recoil,stride*.132*Math.cos(t),.08*Math.sin(t)+.14*recoil)
     joints.skull.rotation.set(-.17+.096*Math.sin(t*1.5)-.38*recoil,.16*Math.sin(t*.67)+jerk,.12*Math.cos(offset)+.087*Math.cos(t)-jerk)
     for(const s of [-1,1]){
       const step=s*Math.sin(t), lift=stride*.117*Math.max(0,s*Math.cos(t))
-      const z=stride*.205*step, drop=.793-bob-lift-.033*step*step*stride
+      const z=stride*.205*step, drop=.793-bob-lift
       const bend=Math.acos(Math.min(1,Math.hypot(drop,z)/.793))
       const hip=-Math.atan2(z,drop)-bend
       joints['leg'+s].position.y=.888-bob
@@ -334,6 +406,7 @@ export function createCrew(index=0){
       joints['arm'+s].rotation.set(-1.08+.29*step+.47*s*Math.cos(offset)-.35*recoil,.13*s,.19*s)
       joints['hand'+s].rotation.set(-.54+.21*Math.sin(t+s),-.47*s,-.12*s)
     }
+    updateShadows()
   }
   // Fold the knees before the torso hits the deck. Preserve the active stride
   // on the first frame and interpolate from that pose regardless of frame rate.
@@ -353,14 +426,15 @@ export function createCrew(index=0){
     }
     joints.ember.visible=p<.35
     pose('coat',.165,-1.57,.05,.04,T.MathUtils.smoothstep(p,.08,.94))
-    pose('skull',.552,.14,.64,.12)
+    pose('skull',.552,[-.49,-.675,-.73][variant],.64,.12)
     for(const s of [-1,1]){
-      pose('leg'+s,.165,-1.68,0,.18*s)
-      pose('shin'+s,-.397,.34,0,0)
+      pose('leg'+s,.165,-1.514,0,.18*s)
+      pose('shin'+s,-.397,.008,0,0)
       pose('foot'+s,-.396,.22,0,0)
-      pose('arm'+s,.426,.03,0,1.16*s)
-      pose('hand'+s,-.288,-.25,0,.26*s)
+      pose('arm'+s,.426,.63,0,s===1?1.16:-.936)
+      pose('hand'+s,-.288,-.18,0,.26*s)
     }
+    updateShadows()
   }
   actor.userData.animate(0,0)
   return actor

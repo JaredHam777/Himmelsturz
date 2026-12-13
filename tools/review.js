@@ -54,6 +54,12 @@ try {
   if(!process.argv.includes('--pair')&&!process.argv.includes('--lounge')){
     await page.setViewportSize({width:480,height:320})
     await page.keyboard.press('h')
+    await page.click('#options')
+    await page.selectOption('#resolution','1.5')
+    await page.waitForFunction(()=>document.querySelector('canvas').width===720)
+    await page.selectOption('#resolution','1')
+    await page.waitForFunction(()=>document.querySelector('canvas').width===480)
+    await page.click('#done')
     await page.click('#play')
     await page.waitForFunction(()=>document.pointerLockElement && document.querySelector('#status').textContent.includes('WAVE 1'))
     await page.mouse.down()

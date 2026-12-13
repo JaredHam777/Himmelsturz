@@ -59,17 +59,18 @@ const relays=[-1,1].map(side=>{
   return {side,point,costs:routesTo(point),label:side<0?'PORT':'STARBOARD'}
 })
 const loungePanels=relays.map(({side,label})=>({side,label,point:V(4.15,10*side)}))
-const hallSpawns=[[0,7],[0,-7],[9,0],[-9,0],[0,34],[0,-34]]
+const hallSpawns=[[-.72,7],[.72,-7],[9,0],[-9,0],[.74,14],[-.74,-14],[-.68,23],[.68,-23],[0,34],[0,-34]]
 const loungeSpawns=[[-1.8,-13],[2,13],[-1.8,13],[2,-13]]
 const liftDuration=2.4
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
-export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=setRelay}={}){
+export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=setRelay,getSensitivity=()=>1,onWave=()=>{}}={}){
   const keys=new Set(), pool=[], enemies=[], fallen=[]
   const objective=el('objective'), powered=new Set()
   const lift=el('lift'), pursuit=[]
   let lounge=false, ride=null, moving=false, lastPulse=-Infinity
   let message, messageUntil, nextGrowl
+  let firing=false, beaconSent=false, beaconWave=0
   const play=el('play'), title=el('title'), overlay=el('overlay')
   const aim=el('aim'), status=el('status'), flash=el('flash')
   const pos=camera.position
@@ -84,9 +85,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     const dx=p.x-pos.x, dz=p.z-pos.z
     return [dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw)]
   }
-  function hint(msg){
+  function hint(msg,duration=2.2){
     message=msg
-    messageUntil=clock+2.2
+    messageUntil=clock+duration
   }
   function move(p,dx,dz){
     if(!lounge)return moveOnDeck(p,dx,dz)
@@ -115,6 +116,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     lift.style.animationDelay=-ride.elapsed+'s'
     if(ride.elapsed>=liftDuration/2 && lounge!==ride.toLounge){
       lounge=ride.toLounge
+      // Only a complete wave on this deck powers the distress transmitter.
+      beaconWave=lounge?wave+1:0
       // Requeue active pursuers ahead of unused spawns, retaining their damage.
       for(const enemy of enemies)pursuit.push(enemy.hp)
       remaining+=enemies.length
@@ -159,7 +162,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       const d=distance(pos,panel.point)
       if((online||!powered.has(panel.side)) && d<nearest){next=panel;nearest=d}
     }
-    const label=online?'PULSE ×2  ·  '+next.label+' LIFT':'LIFT RELAY '+powered.size+'/2  ·  '+next.label
+    let label='LIFT RELAY '+powered.size+'/2  ·  '+next.label
+    if(online)label='PULSE ×2  ·  '+next.label+' LIFT'
+    if(lounge&&!beaconSent)label='BEACON  ·  Hold lounge through wave '+beaconWave
     if(nearest<=2){
       objective.textContent=label+'  ·  [E] '+(online?destination():'Restore for 200 pts')
       return
@@ -171,6 +176,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   }
   function hidePulse(){
     pulse.visible=false
+    firing=false
     flash.style.opacity='0'
     aim.hidden=status.hidden=objective.hidden=true
   }
@@ -179,7 +185,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     state='survey'
     if(ride)lift.hidden=true
     ride=null
-    moving=lounge=false
+    moving=lounge=beaconSent=false
+    beaconWave=0
     clock=0
     lastPulse=-Infinity
     pursuit.length=0
@@ -206,15 +213,35 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   }
   function nextWave(){
     wave++
+    onWave(wave)
     audio.wave()
     remaining=3+wave*2
     spawnTime=0
     breakTime=0
     if(wave===1){
-      spawn(0,14)
+      spawn(0,15.5)
       remaining--
-      spawnTime=1.4
+      spawnTime=1.28
     }
+  }
+  function spawnNext(){
+    // Rotate between nearby entrances. Keep the approach readable before
+    // introducing threats from behind, and never spawn on another actor.
+    const choices=[]
+    for(const [x,z] of lounge?loungeSpawns:hallSpawns){
+      const range=Math.hypot(pos.x-x,pos.z-z)
+      if(range<7.5)continue
+      const occupied=enemies.some(({body})=>Math.hypot(body.position.x-x,body.position.z-z)<1.3)
+      if(occupied)continue
+      const rear=wave===1&&relative({x,z})[1]<0
+      choices.push({x,z,cost:range+(rear?22:0)})
+    }
+    if(!choices.length)return
+    choices.sort((a,b)=>a.cost-b.cost)
+    const {x,z}=choices[serial%Math.min(choices.length,wave===1?2:3)]
+    spawn(x,z)
+    remaining--
+    spawnTime=Math.max(.48,1.18-wave*.07)
   }
   function begin(){
     if(state!=='paused'){
@@ -251,7 +278,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     audio.end()
     hidePulse()
     overlay.hidden=false
-    title.textContent='Signal lost  /  Wave '+wave+'  /  '+score+' pts'
+    title.textContent=(beaconSent?'Beacon sent':'Signal lost')+'  /  Wave '+wave+'  /  '+score+' pts'
     play.textContent='Try again'
     document.exitPointerLock()
   }
@@ -285,12 +312,18 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('mousemove',e=>{
     if(state!=='playing'||ride)return
-    yaw-=e.movementX*.002
-    pitch=clamp(pitch-e.movementY*.002,-1.43,1.43)
+    const sensitivity=.002*getSensitivity()
+    yaw-=e.movementX*sensitivity
+    pitch=clamp(pitch-e.movementY*sensitivity,-1.43,1.43)
     camera.rotation.set(pitch,yaw,0,'YXZ')
   })
   addEventListener('mousedown',e=>{
-    if(state!=='playing'||ride||e.button!==0||cooldown>0)return
+    if(state!=='playing'||ride||e.button!==0)return
+    firing=true
+    if(cooldown<=0)emitPulse()
+  })
+  addEventListener('mouseup',e=>{if(e.button===0)firing=false})
+  function emitPulse(){
     lastPulse=clock
     cooldown=.27
     audio.pulse()
@@ -328,7 +361,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       }else enemy.body.userData.flinch()
     }
     if(hit){audio.hit();aim.style.background='#ffb449'}
-  })
+  }
 
   function update(dt){
     if(state!=='playing')return
@@ -338,7 +371,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     cooldown-=dt
     glow=Math.max(0,glow-dt*1.5)
     flash.style.opacity=String(glow)
-    if(cooldown<=0){pulse.visible=false; aim.style.background='white'}
+    if(cooldown<=0){
+      pulse.visible=false
+      aim.style.background='white'
+      if(firing)emitPulse()
+    }
     if(pulse.visible){
       const age=.27-cooldown
       pulse.position.copy(pos).addScaledVector(direction,.45+age*26)
@@ -347,19 +384,18 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     }
     const right=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
     const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))
-    const stride=dt*4.5/Math.max(1,Math.hypot(right,forward))
-    moving=!!(right||forward)
-    if(moving)steps+=dt*11
+    const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')
+    const stride=dt*(sprint?7:4.5)/Math.max(1,Math.hypot(right,forward))
+    const oldX=pos.x, oldZ=pos.z
     move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
       (-Math.sin(yaw)*right-Math.cos(yaw)*forward)*stride)
-    pos.y=1.66+.024*Math.sin(steps)
-    if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14){
-      const entrances=(lounge?loungeSpawns:hallSpawns).filter(([x,z])=>Math.hypot(pos.x-x,pos.z-z)>6)
-      const [x,z]=entrances[serial%entrances.length]
-      spawn(x,z)
-      remaining--
-      spawnTime=Math.max(.48,1.55-wave*.09)
-    }
+    const travelled=Math.hypot(pos.x-oldX,pos.z-oldZ)
+    moving=travelled>0
+    const oldSteps=steps
+    steps+=travelled*(sprint?2.12:2.5)
+    if(Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(lounge,sprint)
+    pos.y=1.66+(sprint ? .035 : .024)*Math.sin(steps)
+    if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14)spawnNext()
     for(let i=fallen.length-1;i>=0;i--){
       const {body,death}=fallen[i]
       const progress=(clock-death)/.7
@@ -376,7 +412,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       const angle=Math.atan2(target.x-p.x,target.z-p.z)
       body.rotation.y=angle
       enemy.stun-=dt
-      const speed=enemy.stun>0?0:Math.min(3.6,1.15+wave*.18+.16*Math.cos(phase))
+      const speed=enemy.stun>0?0:Math.min(3.6,1.48+wave*.16+.16*Math.cos(phase))
       body.userData.animate(clock+phase,speed)
       if(distance(p,pos)>.86){
         move(p,Math.sin(angle)*dt*speed,Math.cos(angle)*dt*speed)
@@ -399,13 +435,21 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       audio.crew(...relative(growler))
       nextGrowl=clock+3.6+.9*Math.sin(clock)
     }
-    updateObjective()
     if(!remaining&&!enemies.length){
-      if(!breakTime){breakTime=4;health=Math.min(100,health+30)}
+      if(!breakTime){
+        breakTime=4
+        health=Math.min(100,health+30)
+        if(lounge&&!beaconSent&&wave===beaconWave){
+          beaconSent=true
+          audio.beacon()
+          hint('Distress beacon sent  ·  Survive as long as you can',5)
+        }
+      }
       if((breakTime-=dt)<=0)nextWave()
     }
+    updateObjective()
     status.textContent='WAVE '+wave+'   /   '+health+' HP   /   '+score+' PTS'+
-      (breakTime>0?'   ·   NEXT WAVE IN '+Math.ceil(breakTime):'   ·   '+(remaining+enemies.length)+' LEFT')
+      (breakTime>0?'   ·   NEXT WAVE IN '+Math.ceil(breakTime):'   ·   '+(remaining+enemies.length)+' LEFT')+(beaconSent?'   ·   BEACON SENT':'')
   }
   return {
     get active(){return state==='playing'},

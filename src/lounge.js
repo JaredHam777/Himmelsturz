@@ -34,7 +34,17 @@ export async function buildLounge(root){
   }
   root.add(new T.HemisphereLight(0xffe2c7,0x8e5e54,.68))
   const sky=new T.DirectionalLight(0x93bdff,1.54)
-  sky.position.set(-7,4,-3)
+  sky.position.set(-18,10,-6)
+  sky.castShadow=true
+  sky.shadow.mapSize.set(2048,2048)
+  Object.assign(sky.shadow.camera,{left:-17,right:17,bottom:-9,top:9,near:1,far:47})
+  sky.shadow.camera.updateProjectionMatrix()
+  sky.shadow.normalBias=.022
+  sky.shadow.bias=-.00016
+  sky.shadow.radius=2.4
+  sky.shadow.intensity=.72
+  sky.shadow.autoUpdate=false
+  sky.shadow.needsUpdate=true
   root.add(sky)
   const alps=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
   alps.colorSpace=T.SRGBColorSpace
@@ -113,7 +123,30 @@ export async function buildLounge(root){
   root.add(new T.Mesh(broken,pane))
   box(wood,-5.68,.37,0,.26,.82,28.8)
   box(brass,-5.53,.785,0,.48,.07,28.8)
-  box(ebony,-.6,-.11,0,10.5,.2,28.8)
+  const parquet=surface(0x51352b,.18,.29)
+  const finishWood=parquet.onBeforeCompile
+  parquet.onBeforeCompile=shader=>{
+    finishWood(shader)
+    shader.uniforms.mountainLight={value:alps}
+    shader.fragmentShader='uniform sampler2D mountainLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 board=hallPos.xz*vec2(3.4,.38);
+      board.y+=fract(floor(board.x)*.3819);
+      vec2 seam=abs(fract(board)-.5);
+      vec2 bevel=smoothstep(vec2(.486,.498)-fwidth(board),vec2(.5),seam);
+      float strand=texture2D(patina,hallPos.xz*vec2(.51,.036)).r;
+      outgoingLight*=mix(.68,1.27,strand)*(1.-.55*max(bevel.x,bevel.y));
+      // The curved window casts a broad, distorted reflection into the varnish.
+      vec3 ray=reflect(normalize(hallPos-cameraPosition),vec3(0.,1.,0.));
+      vec3 pane=hallPos+ray*((hallPos.x+5.2)/max(.05,-ray.x));
+      float opening=smoothstep(.85,1.35,pane.y)*(1.-smoothstep(3.8,4.85,pane.y))*
+        (1.-smoothstep(13.,14.4,abs(pane.z)))*smoothstep(.05,.32,-ray.x);
+      float rib=smoothstep(.016,.1,abs(fract(pane.z/2.4+.5)-.5));
+      vec2 skyUV=vec2(.5+ray.z*.31,.52+.35*ray.y)+(grit-.5)*.06;
+      vec3 sheen=texture2D(mountainLight,skyUV,3.).rgb;
+      outgoingLight+=sheen*opening*(.025+.12*rib)*(.65+strand);
+      #include <opaque_fragment>`)
+  }
+  box(parquet,-.6,-.11,0,10.5,.2,28.8)
   box(wood,.62,4.59,0,8.08,.18,28.8)
   box(wood,4.58,2.25,0,.23,4.5,28.8)
   for(let i=-6;i<=6;i++){
@@ -256,6 +289,8 @@ export async function buildLounge(root){
   for(const {geo,mat,items} of batches.values()){
     const o=new T.InstancedMesh(geo,mat,items.length)
     items.forEach((matrix,i)=>o.setMatrixAt(i,matrix))
+    o.castShadow=!mat.transparent && mat!==ivory && mat!==parquet && mat!==rug
+    o.receiveShadow=true
     root.add(o)
   }
   return time=>{

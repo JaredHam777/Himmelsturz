@@ -135,8 +135,8 @@ export async function hall(scene){
       beam(black,[s*12,13,z],[s*9,-9,z+4],.045)
     }
     for(let i=-5;i<=5;i++){
-      const x=s*(21-9.4*Math.cos(i*.23)),y=7+9.4*Math.sin(i*.23)
-      beam(edge,[x,y,-60],[x,y,60],.05)
+      const x=s*(21-9.52*Math.cos(i*.23)),y=7+9.52*Math.sin(i*.23)
+      beam(steel,[x,y,-60],[x,y,60],.043)
     }
     for(let z=-32;z<=32;z+=8){
       if(Math.abs(z)>8)beam(black,[s*8,10,z],[s*1.6,-.4,z+4],.035)
@@ -334,6 +334,14 @@ export async function hall(scene){
   }
   const motes=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(dust,3)),new T.PointsMaterial({color:0xb1cdec,size:.026,transparent:true,opacity:.4,depthWrite:false}))
   scene.add(motes)
+  // Forks share one dynamic line buffer. The broad bend persists across
+  // frames, while small-scale discharges flutter independently.
+  const forks=new T.BufferGeometry()
+  const twigs=new T.BufferAttribute(new Float32Array(9*3*7*6),3)
+  forks.setAttribute('position',twigs)
+  const discharge=new T.LineSegments(forks,new T.LineBasicMaterial({color:0xba81ff,transparent:true,opacity:.68,blending:T.AdditiveBlending,depthWrite:false}))
+  discharge.frustumCulled=false
+  scene.add(discharge)
   const arcs=Array.from({length:9},(_,i)=>{
     const line=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:28},()=>V())),new T.LineBasicMaterial({color:0xe5beff}))
     line.frustumCulled=false
@@ -348,12 +356,25 @@ export async function hall(scene){
     last=frame
     violet.intensity=410+100*Math.sin(time*12)
     arcs.forEach((attr,i)=>{
-      const a=i*2.4+frame*.05
+      const a=i*2.4+Math.floor(frame/7)*.21
+      const random=(n)=>T.MathUtils.euclideanModulo(Math.sin(n*74.71+frame*9.87+i*5.43)*9342.19,1)-.5
       for(let j=0;j<28;j++){
-        const f=j/27,r=2+f*(i%2?5:3),noise=k=>Math.sin(j*73+frame*5+i*k)*.17
+        const f=j/27,r=2+f*(i%2?5:3),noise=k=>random(j*13+k)*.28+Math.cos(f*14+i+k)*.15
         attr.setXYZ(j,r*Math.cos(a)+noise(4),10.4+Math.sin(f*3)*1.6+f*(i%3-1)*5+noise(8),r*Math.sin(a)+noise(2))
+      }
+      for(let b=0;b<3;b++){
+        const p=V().fromBufferAttribute(attr,6+b*7)
+        for(let k=0;k<7;k++){
+          const vertex=((i*3+b)*7+k)*2
+          twigs.setXYZ(vertex,p.x,p.y,p.z)
+          p.x+=.14*Math.cos(a+.83)+random(k+b*91)*.17
+          p.z+=.14*Math.sin(a+.83)+random(k+b*91+1)*.17
+          p.y+=(b===1?.11:-.11)+random(k+b*91+2)*.21
+          twigs.setXYZ(vertex+1,p.x,p.y,p.z)
+        }
       }
       attr.needsUpdate=true
     })
+    twigs.needsUpdate=true
   }
 }

@@ -1,3 +1,22 @@
+let masterVolume = 1
+const outputs = new Set()
+
+export function setVolume(value) {
+  if (!Number.isFinite(value)) return
+  masterVolume = Math.max(0, Math.min(1, value))
+  for (const output of outputs) {
+    const now = output.context.currentTime
+    const gain = output.gain
+    gain.cancelScheduledValues(now)
+    if (output.context.state === 'suspended') {
+      gain.setValueAtTime(masterVolume, now)
+      continue
+    }
+    gain.setValueAtTime(gain.value, now)
+    gain.linearRampToValueAtTime(masterVolume, now + .012)
+  }
+}
+
 // All synthesis is local. The context is created only on a play gesture.
 export function createAudio() {
   let ctx, mix, bed, noise, timer, playing = false
@@ -68,7 +87,13 @@ export function createAudio() {
     mix.gain.value = 0
     bed = ctx.createGain()
     bed.connect(mix)
-    mix.connect(limiter).connect(ctx.destination)
+    const output = ctx.createGain()
+    output.gain.value = masterVolume
+    outputs.add(output)
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'closed') outputs.delete(output)
+    })
+    mix.connect(limiter).connect(output).connect(ctx.destination)
 
     // Offset propeller harmonics, wind through two vents and a wavering coil.
     layer('sine', 49, .048, -.24, 4.3, .013)
@@ -232,6 +257,44 @@ export function createAudio() {
     nextCrew = ctx.currentTime + duration + .24
   }
 
+  let foot = .16
+  function step(lounge, sprint) {
+    if (!playing) return
+    foot = -foot
+    const weight = random(.87, 1.08) * (sprint ? 1.9 : 1.45)
+    const pitch = random(.94, 1.06)
+    const toe = sprint ? .043 : .074
+    // Heel, rolling sole, then either a carpet scuff or the grating rattling.
+    note('sine', 131 * pitch, 55, .094 * weight, .18, foot)
+    note('noise', lounge ? 520 : 880, 145, .19 * weight, .155, foot)
+    if (lounge) {
+      note('noise', 1650 * pitch, 540, .082 * weight, .21, foot, toe, .03)
+    } else {
+      note('noise', 2370 * pitch, 680, .119 * weight, .105, foot, toe)
+      note('triangle', 296 * pitch, 284 * pitch, .037 * weight, .26, foot, toe)
+      note('sine', 815 * pitch, 790 * pitch, .019 * weight, .19, -foot, toe + .019)
+    }
+  }
+
+  function beacon() {
+    if (!playing) return
+    // Radio squelch opens, a drifting carrier transmits SOS, then cuts out.
+    note('noise', 2850, 1070, .22, .39, -.15)
+    note('noise', 1640, 840, .092, 2.1, .12, .2, .46)
+    let delay = .13
+    for (const duration of [.06, .18, .06]) {
+      for (let i = 0; i < 3; i++) {
+        const hz = 737 - delay * 11
+        note('triangle', hz, hz - 6, .107, duration + .055, -.08, delay, .014)
+        note('sine', hz * 1.99, hz * 2, .021, duration + .12, .21, delay + .016)
+        delay += duration + .06
+      }
+      delay += .12
+    }
+    note('noise', 1120, 3200, .135, .12, 0, delay - .13)
+    note('triangle', 167, 74, .051, .14, 0, delay - .08)
+  }
+
   function lift(up) {
     // Brake release, cable whine, then a pair of passing joints.
     note('noise', 2400, 460, .34, .32, -.35)
@@ -264,5 +327,5 @@ export function createAudio() {
     timer = setTimeout(pause, 2550)
   }
 
-  return {start, pause, pulse, hit, hurt, wave, relay, crew, lift, arrive, end}
+  return {start, pause, pulse, hit, hurt, wave, relay, crew, step, beacon, lift, arrive, end}
 }

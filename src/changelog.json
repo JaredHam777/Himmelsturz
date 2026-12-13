@@ -1,5 +1,15 @@
 [
   {
+    "id": "beacon-04",
+    "date": "2026-12-12",
+    "title": "Send the distress signal",
+    "notes": [
+      "Survive a full wave in the observation lounge to send the beacon, then keep going for a new personal best.",
+      "Hold Shift to sprint and hold the left mouse button to repeat pulses. Listen for footsteps on metal and carpet.",
+      "Adjust resolution, mouse sensitivity, volume and lightning in Settings. Look for soft shadows and mountain reflections in the lounge."
+    ]
+  },
+  {
     "id": "lounge-03",
     "date": "2026-12-12",
     "title": "Above the Alps",

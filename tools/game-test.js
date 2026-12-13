@@ -14,10 +14,11 @@ globalThis.document={
 const canvas={requestPointerLock(){document.pointerLockElement=canvas;events.pointerlockchange()}}
 const scene=new T.Scene(), camera=new T.PerspectiveCamera()
 const audio=new Proxy({},{get:(_,method)=>(...args)=>calls.push([method,...args])})
-const run=game(scene,camera,canvas,el,{audio,switchRelay:(side,on)=>panels.set(side,on)})
+let sensitivity=1
+const run=game(scene,camera,canvas,el,{audio,getSensitivity:()=>sensitivity,switchRelay:(side,on)=>panels.set(side,on)})
 const tick=(count=1)=>{for(let i=0;i<count;i++)run.update(.05)}
 const key=code=>{events.keydown({code});events.keyup({code});tick()}
-const fire=()=>{events.mousedown({button:0});tick(6)}
+const fire=()=>{events.mousedown({button:0});events.mouseup({button:0});tick(6)}
 const hud=()=>el('status').textContent
 const objective=()=>el('objective').textContent
 const start=async()=>{await el('play').onclick();tick();assert(run.active)}
@@ -41,8 +42,10 @@ assert.equal(crew().length,1,'crew should remain during collapse')
 tick(10)
 assert.equal(crew().length,0,'collapse should complete')
 events.keydown({code:'KeyD'})
-tick(10)
+tick(3)
 assert(run.equipment.moving)
+tick(7)
+assert(!run.equipment.moving,'pushing against the rail should not play steps')
 events.keyup({code:'KeyD'})
 assert(camera.position.x>1 && camera.position.x<1.18,'bridge rail collision')
 go(-9,0)
@@ -62,8 +65,15 @@ assert(calls.some(([id,x,z])=>id==='crew'&&Math.hypot(x,z)<16))
 await start()
 assert.match(hud(),/ 0 PTS/)
 
-// Stand at the end of the approach. All crew must route around the core
-// and enter this walkway before they can get within range.
+// Hold the approach until the first wave has come within eight metres.
+const spawnSeen=new Set()
+const trackSpawn=event=>{
+  if(!event.child.isGroup)return
+  const p=event.child.position
+  assert(Math.hypot(p.x-camera.position.x,p.z-camera.position.z)>=7.5)
+  spawnSeen.add(event.child)
+}
+scene.addEventListener('childadded',trackSpawn)
 for(let i=0;i<1400 && !hud().includes('NEXT WAVE');i++){
   const target=crew().find(o=>o.position.z>16)
   if(target){
@@ -72,6 +82,9 @@ for(let i=0;i<1400 && !hud().includes('NEXT WAVE');i++){
   }else tick()
 }
 assert.match(hud(),/500 PTS.*NEXT WAVE/)
+scene.removeEventListener('childadded',trackSpawn)
+assert(spawnSeen.size>0)
+assert(run.equipment.time<18,'the opening wave should reach the approach promptly')
 go(-7.9,0)
 key('KeyE')
 assert.equal(panels.size,0)
@@ -125,6 +138,7 @@ assert.equal(hud(),beforeRide)
 assert.equal(camera.position.x,2.6)
 assert.equal(camera.position.z,10)
 assert.match(objective(),/Resonance Hall/)
+assert.match(objective(),/Hold lounge through wave 3/)
 const view=camera.getWorldDirection(new T.Vector3())
 assert(view.x<0 && view.z<0)
 tick(21)
@@ -166,6 +180,30 @@ assert(run.lounge && !lift.hidden)
 tick(27)
 assert(run.lounge && lift.hidden && camera.position.z===-10)
 assert.equal(hud(),beforeReturn)
+// Finish the wave in progress, then survive a full wave in the lounge.
+go(0,0)
+function clearWave(){
+  for(let i=0;i<700 && run.active && !hud().includes('NEXT WAVE');i++){
+    const target=crew().find(o=>Math.abs(o.position.z)>4)
+    if(target){
+      camera.lookAt(target.position.clone().setY(1.3))
+      fire()
+    }else tick()
+  }
+  assert.match(hud(),/NEXT WAVE/)
+}
+clearWave()
+assert(!hud().includes('BEACON SENT'),'partial lounge waves do not qualify')
+tick(81)
+assert.match(hud(),/WAVE 3/)
+clearWave()
+assert.match(objective(),/Distress beacon sent/)
+assert.match(hud(),/BEACON SENT/)
+tick(81)
+assert.match(hud(),/WAVE 4.*BEACON SENT/)
+clearWave()
+assert.equal(calls.filter(([id])=>id==='beacon').length,1)
+go(2.6,-10)
 key('KeyE')
 tick(27)
 assert(!run.lounge && !lift.hidden)
@@ -179,4 +217,31 @@ assert(el('objective').hidden)
 await start()
 fire()
 assert.match(hud(),/ 0 PTS/,'boost should not persist after reset')
-console.log('Gameplay passed: movement, waves, damage, relays, upgrade, two-way lift, pause, death and reset.')
+assert(!hud().includes('BEACON SENT'))
+sensitivity=1.75
+events.mousemove({movementX:100,movementY:20})
+assert(Math.abs(camera.rotation.y+.35)<1e-6)
+assert(Math.abs(camera.rotation.x+.07)<1e-6)
+events.mousemove({movementX:-100,movementY:-20})
+events.keydown({code:'KeyW'})
+tick(6)
+const walkDistance=24-camera.position.z
+events.keydown({code:'ShiftLeft'})
+tick(6)
+assert(24-camera.position.z>walkDistance*2.5)
+assert(calls.some(([id,onDeck,sprint])=>id==='step'&&!onDeck&&sprint))
+events.keyup({code:'KeyW'})
+events.keyup({code:'ShiftLeft'})
+const pulseCount=()=>calls.filter(([id])=>id==='pulse').length
+const count=pulseCount()
+events.mousedown({button:0})
+tick(13)
+events.mouseup({button:0})
+tick(8)
+assert.equal(pulseCount(),count+3,'holding repeats and release stops the pulse')
+events.mousedown({button:0})
+key('Escape')
+await start()
+tick(12)
+assert.equal(pulseCount(),count+4,'pause cancels a held pulse')
+console.log('Gameplay passed: sprint, sensitivity, pulses, waves, damage, relays, lifts, beacon, pause, death and reset.')

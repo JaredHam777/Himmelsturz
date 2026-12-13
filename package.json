@@ -1,1 +1,19 @@
-{"name":"himmelsturz","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build --base=./","test":"node tools/game-test.js && node tools/review.js"},"dependencies":{"three":"0.187.0"},"devDependencies":{"vite":"8.4.2","playwright":"1.58.2"}}
+{
+  "name": "himmelsturz",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "test": "node tools/game-test.js && node tools/review.js",
+    "start": "vite --host 127.0.0.1 --port 5287 --strictPort",
+    "desktop": "node tools/desktop.js desktop 9,8,10,1 --play"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.2",
+    "playwright": "1.58.2"
+  }
+}
