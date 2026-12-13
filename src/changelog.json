@@ -1,5 +1,14 @@
 [
   {
+    "id": "pressure-warning-093",
+    "date": "2026-12-13",
+    "title": "A chance to dodge",
+    "notes": [
+      "An amber arc points toward nearby opening hatches, even when they are behind you.",
+      "Watch for a red double chevron when a crew member draws back to strike. Step out of reach, interrupt the attack or time a jump to avoid the hit."
+    ]
+  },
+  {
     "id": "deck-contact-092",
     "date": "2026-12-13",
     "title": "Landing on deck",

@@ -12,6 +12,7 @@ import {buildDoors,layout,world} from './world.js'
 import {cabins} from './cabins.js'
 import {buildShops} from './shops.js'
 import {game} from './game.js'
+import {threatDisplay} from './threats.js'
 
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance",preserveDrawingBuffer:location.search.includes("review")})
@@ -144,6 +145,7 @@ function projectInteraction(){
   label.textContent=item.text.replace(/^\[(?:E|G)\]\s*/,'').replace('[E/G]','or G')
   pointer.hidden=false
 }
+const showThreats=threatDisplay(el('threats'))
 const drawGun=createEquipment()
 canvas.addEventListener('contextmenu',event=>event.preventDefault())
 let surveyIndex=0
@@ -259,6 +261,7 @@ function frame(t){
     if(dirty)document.body.dataset.render=params.get('cam')
     dirty=false
   }
+  showThreats(run,camera)
   last=t
   requestAnimationFrame(frame)
 }

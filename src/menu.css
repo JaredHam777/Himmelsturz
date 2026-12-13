@@ -72,3 +72,13 @@ body:has(#chart:not([hidden])) #location{display:none}
 #interaction:after{content:'';position:absolute;left:50%;bottom:-9px;border:8px solid transparent;border-bottom:0;border-top-color:#d4ae70}
 #interaction kbd{font:bold 1.12em Consolas;color:#151d24;background:#ffd794;padding:.25em .48em;border-radius:3px}
 @media(max-height:750px){#chart{top:6%;padding:.7em;font-size:11px;max-height:93vh}#chart section{padding:.2em .7em;margin-top:.27em}}
+
+#threats{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#threats>div{position:absolute;left:50%;top:50%;color:#ffb44f}
+#threats svg{color:inherit;position:absolute;left:0;top:0;width:clamp(42px,7vmin,80px);transform:translate(-50%,calc(-50% - clamp(82px,19vmin,182px)));filter:drop-shadow(0 1px 2px #000)}
+#threats .rail{stroke:#211411;stroke-width:7}
+#threats .timer{stroke:currentColor;stroke-width:4}
+#threats .tip{fill:currentColor;stroke:#1e100a;stroke-width:1.5}
+#threats .second{display:none}
+#threats [data-kind=strike]{color:#ff6442}
+#threats [data-kind=strike] .second{display:block;stroke:#ffebe0;stroke-width:4}

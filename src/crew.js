@@ -403,7 +403,7 @@ export function createCrew(index=0){
   const offset=index*2.39
   let lastTime=0, hitTime=-Infinity, fallPose=null
   actor.userData.flinch=()=>{hitTime=lastTime}
-  actor.userData.animate=(time,speed=1)=>{
+  actor.userData.animate=(time,speed=1,windup=0,recovery=0)=>{
     if(fallPose || time<lastTime || time-lastTime>.5)hitTime=-Infinity
     if(fallPose){
       rig.position.set(0,0,0)
@@ -418,10 +418,18 @@ export function createCrew(index=0){
     const stride=Math.min(1,Math.abs(speed)), t=time*(4.87+.14*Math.sin(offset))+offset+.14*Math.sin(time*4.87+offset)
     // Shorten the hip height as the planted foot rolls behind the torso.
     // At full extension a static hip would lift the entire stance off the deck.
-    const bob=stride*(.012+.029*Math.sin(t)**2)
+    // Sink into the loading pose, then unwind the lead shoulder into the reach.
+    const reach=Math.max(recovery,T.MathUtils.smoothstep(windup,.46,1))
+    const load=T.MathUtils.smoothstep(windup,0,.46)*(1-reach)
+    const attackPose=(idle,loaded,extended)=>idle+(loaded-idle)*load+(extended-idle)*reach
+    const bob=stride*(.012+.029*Math.sin(t)**2)+.057*load+.038*reach
     joints.coat.position.y=.888-bob
-    joints.coat.rotation.set(.245+.068*Math.sin(t*2)-.5*recoil,stride*.132*Math.cos(t),.08*Math.sin(t)+.14*recoil)
-    joints.skull.rotation.set(-.17+.096*Math.sin(t*1.5)-.38*recoil,.16*Math.sin(t*.67)+jerk,.12*Math.cos(offset)+.087*Math.cos(t)-jerk)
+    joints.coat.rotation.set(attackPose(.245+.068*Math.sin(t*2),.13,.49)-.5*recoil,
+      attackPose(stride*.132*Math.cos(t),.34,-.22),
+      attackPose(.08*Math.sin(t),-.13,.07)+.14*recoil)
+    joints.skull.rotation.set(attackPose(-.17+.096*Math.sin(t*1.5),-.07,-.43)-.38*recoil,
+      attackPose(.16*Math.sin(t*.67)+jerk,-.31,.2),
+      attackPose(.12*Math.cos(offset)+.087*Math.cos(t)-jerk,.11,-.06))
     for(const s of [-1,1]){
       const step=s*Math.sin(t), lift=stride*.117*Math.max(0,s*Math.cos(t))
       const z=stride*.205*step, drop=.793-bob-lift
@@ -431,8 +439,13 @@ export function createCrew(index=0){
       joints['leg'+s].rotation.set(hip,0,0)
       joints['shin'+s].rotation.x=2*bend
       joints['foot'+s].rotation.set(-hip-2*bend,0,0)
-      joints['arm'+s].rotation.set(-1.08+.29*step+.47*s*Math.cos(offset)-.35*recoil,.13*s,.19*s)
-      joints['hand'+s].rotation.set(-.54+.21*Math.sin(t+s),-.47*s,-.12*s)
+      const lead=s===1
+      joints['arm'+s].rotation.set(attackPose(-1.08+.29*step+.47*s*Math.cos(offset),
+        lead ? .32:-.74,lead ? -1.96:-1.52)-.35*recoil,
+        attackPose(.13*s,lead ? .17:-.14,lead ? -.22:.03),
+        attackPose(.19*s,lead ? .29:-.29,lead ? .04:-.26))
+      joints['hand'+s].rotation.set(attackPose(-.54+.21*Math.sin(t+s),lead ? -1.26:-.82,lead ? -.08:-.34),
+        attackPose(-.47*s,-.4*s,-.17*s),attackPose(-.12*s,-.13*s,.07*s))
     }
     updateShadows()
   }

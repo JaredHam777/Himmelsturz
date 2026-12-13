@@ -27,6 +27,7 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: node tools/loadout-test.js
       - run: node tools/game-test.js
+      - run: node tools/threat-test.js
       - run: node tools/route-test.js
       - run: node tools/navigation-test.js
       - run: npm run build

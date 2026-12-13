@@ -1,7 +1,8 @@
 import * as T from 'three'
 
 const tau=Math.PI*2, smooth=T.MathUtils.smoothstep
-const duration=1.35, deck=.039
+const deck=.039
+export const entryDuration=1.35
 
 // Clip only the emerging copy. The normal crew share their materials across the
 // pool, so applying this to an original would cut off every actor's feet.
@@ -128,13 +129,13 @@ export function makeEntry(scene){
     if(!item)return true
     const {hole,shutters,trails,steam,lamp,fog}=item
     const t=item.age+=dt
-    if(t>=duration){remove(body);return true}
+    if(t>=entryDuration){remove(body);return true}
     const open=smooth(t,.105,.452)*(1-smooth(t,1.178,1.329))
     const rise=smooth(t,.32,1.19)
     body.visible=t>.32
     body.position.y=-1.88*(1-rise)
     body.userData.animate?.(t,0)
-    hole.scale.setScalar(Math.min(smooth(t,0,.13),1-smooth(t,1.188,duration)))
+    hole.scale.setScalar(Math.min(smooth(t,0,.13),1-smooth(t,1.188,entryDuration)))
     lamp.color.setRGB(1,.075+.34*(.5+.5*Math.sin(t*23)),.014)
     // Retracting louvers expose the dark shaft.
     dummy.rotation.set(0,0,0)

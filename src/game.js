@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {loadout} from './loadout.js'
 import {shops} from './shops.js'
-import {makeEntry} from './entry.js'
+import {entryDuration,makeEntry} from './entry.js'
 import {makeBlood} from './blood.js'
 import {createCrew} from './crew.js'
 import {createAudio} from './audio.js'
@@ -9,6 +9,8 @@ import {gates,world,zone,navigation} from './world.js'
 
 const clamp=T.MathUtils.clamp
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export const strikeDuration=.42
+const strikeRange=.86, strikeReach=1.08
 const stock=shops.map(s=>({...s,...world(s.deck,s.x,s.gunId<0?1.55:1.8,s.z)}))
 const controls={
   engine:world('engine',0,1.32,-12.2),radio:world('radio',-3.4,1.45,-2),
@@ -223,7 +225,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       entry.begin(body)
       audio.breach?.(...relative(body.position))
     }
-    enemies.push({body,emerging,phase:serial++*1.7,hp:2+Math.floor((wave-1)/4),stun:0})
+    enemies.push({body,emerging,hatchAge:0,phase:serial++*1.7,
+      hp:2+Math.floor((wave-1)/4),stun:0,strikeStart:null,lastStrike:-Infinity})
   }
   function nextWave(){
     wave++
@@ -424,6 +427,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   }
   function damage(closest,critical,amount,ranged){
     closest.stun=.22
+    closest.strikeStart=null
     closest.hp-=amount
     const point=closest.body.position.clone()
     point.y=critical?1.63:ranged?clamp(pos.y+direction.y*pos.distanceTo(point),.32,1.43):1.2
@@ -500,24 +504,41 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     let nearest=16, growler
     for(const enemy of enemies){
       const {body,phase}=enemy,p=body.position
-      if(enemy.emerging){enemy.emerging=!entry.update(body,dt);continue}
+      if(enemy.emerging){
+        enemy.hatchAge+=dt
+        enemy.emerging=!entry.update(body,dt)
+        continue
+      }
       const range=distance(p,pos)
       if(range<nearest){nearest=range;growler=p}
-      const target=route(p)
+      enemy.stun=Math.max(0,enemy.stun-dt)
+      const reach=enemy.strikeStart===null?strikeRange:strikeReach
+      const clear=range<=reach&&nav.clear(p,pos)
+      const recovery=1-T.MathUtils.smoothstep(clock-enemy.lastStrike,0,.15)
+      if(!clear||enemy.stun)enemy.strikeStart=null
+      else if(enemy.strikeStart===null&&!recovery&&invulnerable<=strikeDuration)enemy.strikeStart=clock
+      const winding=enemy.strikeStart!==null
+      const windup=winding?Math.min(1,(clock-enemy.strikeStart)/strikeDuration):0
+      const target=winding?pos:route(p)
       const angle=Math.atan2(target.x-p.x,target.z-p.z)
       body.rotation.y=angle
-      enemy.stun-=dt
-      const speed=enemy.stun>0?0:Math.min(3.6,1.48+wave*.16+.16*Math.cos(phase))
-      body.userData.animate(clock+phase,speed)
-      if(distance(p,pos)>.86){
+      const speed=enemy.stun||winding||recovery?0:Math.min(3.6,1.48+wave*.16+.16*Math.cos(phase))
+      body.userData.animate(clock+phase,speed,windup,recovery)
+      if(speed&&(range>strikeRange||!clear)){
         move(p,Math.sin(angle)*dt*speed,Math.cos(angle)*dt*speed)
-      } else if(invulnerable<=0 && speed){
-        health-=20
-        audio.hurt()
-        glow=.86
-        flash.style.color='#ff2012'
-        invulnerable=1.05
-        if(health<=0){lose();return}
+      }else if(windup>=1){
+        enemy.strikeStart=null
+        enemy.lastStrike=clock
+        // Test elevation at contact. A jump avoids a timed strike without
+        // repeatedly cancelling the approach while the player is airborne.
+        if(invulnerable<=0&&jumpHeight<=.65){
+          health-=20
+          audio.hurt()
+          glow=.86
+          flash.style.color='#ff2012'
+          invulnerable=1.05
+          if(health<=0){lose();return}
+        }
       }
       for(const other of enemies){
         const q=other.body.position,d=distance(p,q)
@@ -561,6 +582,16 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     get active(){return state==='playing'},
     get lounge(){return deck==='lounge'},
     get deck(){return deck},
+    get threats(){
+      if(state!=='playing')return []
+      const threats=[]
+      for(const {body,emerging,hatchAge,strikeStart} of enemies){
+        const {x,z}=body.position
+        if(emerging)threats.push({x,z,kind:'hatch',progress:clamp(hatchAge/entryDuration,0,1)})
+        else if(strikeStart!==null)threats.push({x,z,kind:'strike',progress:clamp((clock-strikeStart)/strikeDuration,0,1)})
+      }
+      return threats
+    },
     get enginesRunning(){return enginesRunning},
     get courseLocked(){return courseLocked},
     get beaconSent(){return beaconSent},

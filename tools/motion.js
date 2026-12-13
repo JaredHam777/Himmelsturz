@@ -15,14 +15,14 @@ try{
   await page.route('**/motion.html',route=>route.fulfill({contentType:'text/html',body:'<canvas></canvas>'}))
   await page.goto(server.resolvedUrls.local[0]+'motion.html')
   const {sheet,checks}=await page.evaluate(async()=>{
-    const [T,{createCrew},{createEquipment},{game}]=await Promise.all([
+    const [T,{createCrew},{createEquipment},{game,strikeDuration}]=await Promise.all([
       import('/node_modules/three/build/three.module.js'),import('/src/crew.js'),
       import('/src/equipment.js'),import('/src/game.js')
     ])
     const width=300,height=169,gap=10,margin=22,rowHeight=height+53,header=72
     const canvas=document.querySelector('canvas')
     canvas.width=5*width+4*gap+2*margin
-    canvas.height=header+7*rowHeight+8
+    canvas.height=header+8*rowHeight+8
     const ctx=canvas.getContext('2d',{willReadFrequently:true})
     ctx.fillStyle='#111921'
     ctx.fillRect(0,0,canvas.width,canvas.height)
@@ -108,6 +108,17 @@ try{
     const fall=crewRows(1,'Crew collapse',6,[0,.233,.467,.7,1.167],['Hit','Buckle','Drop','Contact','Settle'],
       time=>crew.userData.collapse(time/fallDuration,{x:0,z:-1}))
     for(let i=1;i<fall.length;i++)change(`Crew collapse ${i}`,fall[i-1],fall[i],130)
+    const attackRow=row(7,'Crew attack  /  Side view')
+    const attackNotes=['Ready','Draw back','Loaded','Drive forward','Full reach']
+    const attack=[0,.25,.5,.75,1].map((windup,column)=>{
+      const time=windup*strikeDuration
+      crew.userData.animate(time,0,windup)
+      renderer.render(stage,sideCamera)
+      const frame=pixels()
+      attackRow(column,attackNotes[column],time,frame)
+      return frame
+    })
+    for(let i=1;i<attack.length;i++)change(`Crew attack ${i}`,attack[i-1],attack[i],85)
 
     // The game owns movement and jump timing. Emulate pointer lock so the
     // fixed 60 Hz simulation runs independently of browser focus and RAF.

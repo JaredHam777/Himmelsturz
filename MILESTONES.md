@@ -19,6 +19,14 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 3. Run `node tools/desktop.js airship 11,12,13,14,15,16,23,24`. Compare the PNGs with [the deck concept](art/decks.png) and [the radio and lab concept](art/cabins.png). Inspect the exit views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
 
+## 0.9.3 threat readability · 2026-12-13
+
+The original controller applied damage on first contact. The crew now draw back, reach over 420 ms and recover over 150 ms. The ship design calls for a warning the player can act on. Amber hatches and red double chevrons communicate direction through shape and position as well as color. When warnings overlap, an imminent strike takes priority.
+
+The 20, 60 and 120 Hz real-input simulations measured 0.42–0.45 seconds from the first strike cue to damage. On a deliberate reversal into a hatch, the model became visible in 0.30–0.32 seconds, finished emerging in 1.30–1.35 seconds and dealt its first damage in 1.78–1.80 seconds. The timings refer to simulation time. Two tracked pursuers crossed each newly opened lab and engine door. Retreat, stun, pause and a timed jump passed. Early tests exposed indefinite immunity from jumping in place. The revised controller evaluates height at contact.
+
+Inspect review/Warning-hatch.png, review/Warning-rear.png and review/Warning-strike.png. The capture harness steps the controller at 60 Hz to hold short-lived warning states for inspection. The headless route tests run separately. Assess marker visibility in a crowded room during human play.
+
 ## 0.9.2 movement and contact · 2026-12-13
 
 At 20 Hz the old jump fell short by 14 cm at 350 ms. The controller now integrates average vertical speed. The regression covers 20, 60 and 120 Hz and one landing sound per jump. The same 350 ms and 483 ms studio crops differed by 4,383 pixels before and 6,109 after. Inspection shows the arms drawn in higher at the apex and braced lower on descent. The count measures separation between poses. Realism needs human review.

@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.9.2** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.9.3** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -14,7 +14,7 @@
 
 ## Controls
 
-Select **Enter hall** to start. Watch for orange hatches and sparks on the floor before crew members emerge. Follow the objective arrow and look toward a nearby door, fixture or chalk outline to see its prompt.
+Select **Enter hall** to start. An amber arc points toward a nearby opening hatch. When a crew member draws back to strike, a red double chevron marks the direction. Step out of reach, interrupt the attack or time a jump to clear it. The marker turns with you, so one below the crosshair means danger behind you. Follow the objective arrow and look toward a nearby door, fixture or chalk outline to see its prompt.
 
 | Input | Action |
 | --- | --- |
@@ -70,7 +70,7 @@ See [audio sources and review](AUDIO.md) for the CC0 recordings and the listenin
 
 Read [the latest handoff](DEVELOPMENT_STATE.md), [backlog](BACKLOG.md), [player feedback](PLAYER_FEEDBACK.md) and [release checks](QUALITY_GATES.md) before resuming a cycle. The [game design](GAME_DESIGN.md), [art direction](ART_DIRECTION.md) and [asset registry](ASSET_REGISTRY.md) record design decisions.
 
-Use `node tools/navigation-test.js 42` to replay a specific pursuit seed. Run `npm run test:motion` for the walking, collapse, first-person motion and reload sheets. Inspect the frames manually after the static-motion checks.
+Use `node tools/navigation-test.js 42` to replay a specific pursuit seed. Run `npm run test:threats` for arrival timing, dodge and pursuit checks and three HUD screenshots. Run `npm run test:motion` for the walking, strike, collapse, first-person motion and reload sheets. Inspect the frames manually after the static-motion checks.
 
 ## Review cameras
 
