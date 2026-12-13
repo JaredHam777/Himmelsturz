@@ -1,15 +1,17 @@
 """Prepare an editable Blender copy without creating thousands of objects in the live session."""
-import bpy, os
+import bpy, os, sys
+lounge='--lounge' in sys.argv
+model='Lounge' if lounge else 'Hall'
 from collections import defaultdict
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=os.path.abspath('review/Hall.glb'))
+bpy.ops.import_scene.gltf(filepath=os.path.abspath(f'review/{model}.glb'))
 scene=bpy.context.scene
-scene.name="Himmelsturz | Resonance Hall"
+scene.name="Himmelsturz | "+("Observation Lounge" if lounge else "Resonance Hall")
 groups=defaultdict(list)
 for o in scene.objects:
     if o.type=='MESH':
         groups[o.data].append(o)
-print('Hall objects',len(scene.objects),'meshes',len(groups))
+print(model,'objects',len(scene.objects),'meshes',len(groups))
 # Collapse repeated parts by source mesh, keeping the cameras and lights editable.
 import numpy as np
 discard=[]
@@ -33,13 +35,13 @@ for data, objects in groups.items():
     discard.extend(objects[1:])
 bpy.data.batch_remove(ids=discard)
 cameras=[o for o in scene.objects if o.type=='CAMERA']
-assert len(cameras)==8
-scene.camera=next(o for o in cameras if o.name.startswith('Approach'))
+assert len(cameras)==(2 if lounge else 8)
+scene.camera=next(o for o in cameras if o.name.startswith('Lounge' if lounge else 'Approach'))
 scene.render.resolution_x=1500
 scene.render.resolution_y=1000
 scene.render.resolution_percentage=100
 scene.world=bpy.data.worlds.new('Alpine dusk')
 scene.world.color=(.028,.048,.1)
 print('Prepared',len(scene.objects),'objects')
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('art/Hall.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f'art/{model}.blend'),compress=True)
 

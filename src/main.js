@@ -2,9 +2,11 @@ import * as T from 'three'
 import {hall} from './hall.js'
 import {cameras} from './cameras.js'
 import {createCrew} from './crew.js'
+import {buildLounge} from './lounge.js'
+import {createEquipment} from './equipment.js'
 import {game} from './game.js'
 
-const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,160)
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:location.search.includes("review")})
 renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.13
@@ -42,10 +44,17 @@ addEventListener('resize',resize)
 const params=new URLSearchParams(location.search)
 const review=params.has('review')
 const animate=await hall(scene)
+const deck=new T.Group(),salon=new T.Group()
+deck.add(...scene.children.slice())
+scene.add(deck,salon)
+const hallFog=scene.fog, loungeFog=new T.FogExp2(0x362837,.012)
+const storm=await buildLounge(salon)
+const drawMeter=createEquipment()
+let surveyIndex=0
 const run=game(scene,camera,canvas,el)
 const buttons=cameras.map(([name],i)=>{
   const button=document.createElement('button')
-  button.textContent=(i+1)+'  '+name
+  button.textContent=((i+1)%10)+'  '+name
   button.onclick=()=>view(i)
   document.querySelector('nav').append(button)
   return button
@@ -68,9 +77,10 @@ function inspectCrew(visible){
 function view(i){
   if(run.active)return
   run.reset()
-  toggle.hidden=i>1
+  surveyIndex=i
+  toggle.hidden=i>1 && i!==8
   if(toggle.hidden&&!compare.hidden)compareArt(false)
-  el("reference").style.backgroundPosition=i===0?"right top":"left bottom"
+  el("reference").style.backgroundPosition=i===0?"right top":i===8?"right bottom":"left bottom"
   const [name,p,target,fov]=cameras[i]
   inspectCrew(name==='Crew')
   camera.position.set(...p)
@@ -78,7 +88,7 @@ function view(i){
   camera.fov=fov
   camera.updateProjectionMatrix()
   buttons.forEach((b,j)=>b.setAttribute('aria-current',j===i))
-  el('title').textContent='Deck 04  /  '+name
+  el('title').textContent=(i>=8?'Deck 07':'Deck 04')+'  /  '+name
   params.set('cam',i+1)
   history.replaceState(null,'','?'+params)
   dirty=true
@@ -90,7 +100,7 @@ addEventListener('keydown',e=>{
   if(run.active)return
   if(e.code==='KeyC'&&!toggle.hidden&&!e.repeat)compareArt(compare.hidden)
   if(e.key==='h')el('overlay').hidden=!el('overlay').hidden
-  if(/^[1-8]$/.test(e.key))view(Number(e.key)-1)
+  if(/^[0-9]$/.test(e.key))view((Number(e.key)+9)%10)
 })
 el('play').disabled=false
 let last=performance.now()
@@ -100,9 +110,15 @@ function frame(t){
       toggle.hidden=true
       if(lineup?.parent)scene.remove(lineup)
     }
-    animate(review?1:t*.001)
     run.update(Math.min(.06,(t-last)*.001))
+    salon.visible=run.inRun?run.lounge:surveyIndex>=8
+    deck.visible=!salon.visible
+    scene.fog=salon.visible?loungeFog:hallFog
+    const tick=salon.visible?storm:animate
+    tick(review?1:t*.001)
     renderer.render(scene,camera)
+    if(run.active)drawMeter(renderer,run.equipment)
+    else if(!run.inRun&&surveyIndex===9)drawMeter(renderer,{boosted:true,moving:false,pulseAge:Infinity,time:1})
     document.body.dataset.render=params.get('cam')
     dirty=false
   }
@@ -110,14 +126,14 @@ function frame(t){
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-if(review)window.exportHall=async()=>{
+if(review)window.exportHall=async(lounge=false)=>{
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   const group=new T.Group()
-  for(const o of scene.children){
+  for(const o of (lounge?salon:deck).children){
     if(o!==lineup && (o.isMesh || o.isGroup || o.isPointLight))group.add(o.clone())
   }
-  for(const [name,p,t,f] of cameras){
-    const c=new T.PerspectiveCamera(f,1.5,.045,160)
+  for(const [name,p,t,f] of (lounge?cameras.slice(8):cameras.slice(0,8))){
+    const c=new T.PerspectiveCamera(f,1.5,.045,lounge?900:160)
     c.name=name
     c.position.set(...p)
     c.lookAt(...t)

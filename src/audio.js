@@ -232,6 +232,26 @@ export function createAudio() {
     nextCrew = ctx.currentTime + duration + .24
   }
 
+  function lift(up) {
+    // Brake release, cable whine, then a pair of passing joints.
+    note('noise', 2400, 460, .34, .32, -.35)
+    note('triangle', 171, 59, .12, .35, .32, .06)
+    note('sine', up ? 44 : 96, up ? 96 : 44, .21, 2.25, 0, .1, .51)
+    note('noise', 170, 560, .43, 2.13, -.18, .19, .74)
+    for (const t of [.6, 1.16, 1.72]) {
+      note('noise', 810, 126, .29, .32, .28, t)
+      note('sine', 124, 56, .15, .3, -.26, t + .04)
+    }
+  }
+
+  function arrive() {
+    note('noise', 830, 105, .48, .36)
+    note('sine', 89, 40, .21, .39)
+    for (const [index, hz] of [659, 1319, 1939].entries()) {
+      note('sine', hz, hz * .999, .085 / (index + 1), 1.54, .12, .04)
+    }
+  }
+
   function end() {
     if (!playing) return
     clearTimeout(timer)
@@ -244,5 +264,5 @@ export function createAudio() {
     timer = setTimeout(pause, 2550)
   }
 
-  return {start, pause, pulse, hit, hurt, wave, relay, crew, end}
+  return {start, pause, pulse, hit, hurt, wave, relay, crew, lift, arrive, end}
 }

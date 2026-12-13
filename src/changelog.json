@@ -1,5 +1,15 @@
 [
   {
+    "id": "lounge-03",
+    "date": "2026-12-12",
+    "title": "Above the Alps",
+    "notes": [
+      "Power both relays, then press E at either lift to reach the observation lounge. The undead follow you between decks.",
+      "Check your wrist meter for the turquoise pulse upgrade and look for new details on the crew.",
+      "Press 9 to inspect the lounge and C to compare the artwork. Press 0 for the wrist meter."
+    ]
+  },
+  {
     "id": "hall-02-relays",
     "date": "2026-12-12",
     "title": "Power the lift relays",

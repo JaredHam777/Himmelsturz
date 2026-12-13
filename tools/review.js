@@ -12,10 +12,12 @@ try {
   page.on('pageerror',e=>{console.error(e);errors.push(e)})
   page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
   await mkdir('review',{recursive:true})
-  await page.goto(server.resolvedUrls.local[0]+'?review')
+  await page.goto(server.resolvedUrls.local[0]+'?review'+(process.argv.includes('--lounge')?'&cam=9':''))
+  await page.waitForSelector('body[data-render]',{state:'attached'})
   for(const [i,[name]] of cameras.entries()){
     if(i && process.argv.includes('--pair') && i>1)break
-    if(i)await page.keyboard.press(String(i+1))
+    if(process.argv.includes('--lounge')&&i<8)continue
+    if(i && !(i===8 && process.argv.includes('--lounge')))await page.keyboard.press(String((i+1)%10))
     await page.waitForSelector('body[data-render="'+(i+1)+'"]',{state:'attached'})
     const data=await page.locator('canvas').evaluate(c=>c.toDataURL().split(',')[1])
     if(!data || data.length<30000)throw Error('Empty frame '+data?.length)
@@ -30,6 +32,13 @@ try {
       const split=await page.locator('#compare').evaluate(o=>o.style.getPropertyValue('--split'))
       if(split!=='51%')throw Error('Comparison slider failed')
     }
+    if(i===8){
+      await page.keyboard.press('c')
+      await page.waitForSelector('#compare')
+      const position=await page.locator('#reference').evaluate(o=>getComputedStyle(o).backgroundPosition)
+      if(position!=='100% 100%')throw Error('Lounge reference crop '+position)
+      await page.keyboard.press('c')
+    }
     if(i===1){
       const position=await page.locator('#reference').evaluate(o=>getComputedStyle(o).backgroundPosition)
       if(position!=='0% 100%')throw Error('Gantry reference crop '+position)
@@ -38,10 +47,11 @@ try {
     }
   }
   if(process.argv.includes('--export')){
-    const data=await page.evaluate(()=>window.exportHall())
-    await writeFile('review/Hall.glb',Buffer.from(data,'base64'))
+    const lounge=process.argv.includes('--lounge')
+    const data=await page.evaluate(l=>window.exportHall(l),lounge)
+    await writeFile(lounge?'review/Lounge.glb':'review/Hall.glb',Buffer.from(data,'base64'))
   }
-  if(!process.argv.includes('--pair')){
+  if(!process.argv.includes('--pair')&&!process.argv.includes('--lounge')){
     await page.setViewportSize({width:480,height:320})
     await page.keyboard.press('h')
     await page.click('#play')

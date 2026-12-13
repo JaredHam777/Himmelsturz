@@ -34,10 +34,10 @@ function weave(){
 }
 const cloth = new T.MeshStandardMaterial({ vertexColors:true,map:weave(),roughness:.72 })
 const shine = new T.MeshBasicMaterial({ vertexColors:true, fog:false })
-const leather=0x362724, boot=0x261f22, brass=0xce9655, skin=0xa39a80
+const leather=0x362724, boot=0x261f22, brass=0xce9655, skin=0x918c76
 const bone=0xe1cc9d, decay=0x653b34, cavity=0x170f18, seam=0x24262a
 const models=[]
-const ball=new T.SphereGeometry(1,10,7), block=new T.BoxGeometry()
+const ball=new T.SphereGeometry(1,8,6), block=new T.BoxGeometry()
 const pi=Math.PI
 
 function section(parent,name,x,y,z,build,material=cloth) {
@@ -83,7 +83,29 @@ function section(parent,name,x,y,z,build,material=cloth) {
     g.computeVertexNormals()
     add(g,color)
   }
-  build(oval,box,shape)
+  // Tapered articulated segments, also used for thin piping and frayed edges.
+  function strip(color,points,n=6){
+    const coords=[],indices=[]
+    const dirs=points.map(([x,y,z])=>new T.Vector3(x,y,z))
+    const tangent=dirs[1].clone().sub(dirs[0]).normalize()
+    const ref=Math.abs(tangent.z)>.9?new T.Vector3(1,0,0):new T.Vector3(0,0,1)
+    for(const [j,point] of dirs.entries()){
+      const axis=dirs[Math.min(j+1,dirs.length-1)].clone().sub(dirs[Math.max(0,j-1)]).normalize()
+      const u=axis.clone().cross(ref).normalize(),v=axis.clone().cross(u)
+      const r=points[j][3]
+      for(let i=0;i<n;i++){
+        const a=i*2*pi/n, k=j*n+i, next=j*n+(i+1)%n
+        coords.push(...point.clone().addScaledVector(u,r*Math.cos(a)).addScaledVector(v,r*Math.sin(a)).toArray())
+        if(j)indices.push(k-n,next-n,k,k,next-n,next)
+      }
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    add(g,color)
+  }
+  build(oval,box,shape,strip,add)
   const mesh=new T.Mesh(mergeGeometries(parts),material)
   mesh.name=name
   mesh.position.set(x,y,z)
@@ -94,15 +116,34 @@ function section(parent,name,x,y,z,build,material=cloth) {
 
 function sculpt(v){
   const root=new T.Group(), uniform=uniforms[v], pants=v===1?0x4c4944:0x373e45
-  const torso=section(root,'coat',0,.89,0,(oval,box,shape)=>{
+  const torso=section(root,'coat',0,.89,0,(oval,box,shape,strip)=>{
     shape(uniform,[[-.125,.194,.132,0,.038],[-.06,.19,.13],[.05,.164,.115],
       [.1,.158,.11],[.19,.18,.115,-.012],[.22,.175,.125,-.012],
       [.35,.207,.142],[.46,.225,.126],[.508,.183,.103],[.54,.085,.086]])
-    shape(leather,[[.038,.18,.124],[.099,.173,.124]])
-    shape(skin,[[.49,.078,.077,.01],[.62,.069,.072,.059]])
+    // Layered lower coat, torn open at the front. Keep the belt proud of the folds.
+    const hem=v===0?-.205:v===1?-.115:-.162
+    shape(uniform,[[hem,.245,.157,-.01,.049],[hem+.073,.237,.148,-.01,.016],
+      [.013,.198,.134],[.058,.175,.124]],27)
+    shape(leather,[[.038,.189,.134],[.099,.178,.126]])
+    shape(uniform,[[.101,.17,.116],[.119,.19,.126,0,.011],[.155,.17,.121],
+      [.18,.177,.121,0,.015],[.212,.17,.113]],26)
+    for(const s of [-1,1]){
+      strip(seam,[[s*.095,.526,.084,.022],[s*.067,.452,.132,.021],[s*.011,.357,.145,.002]])
+      strip(uniform,[[s*.104,.539,.066,.013],[s*.078,.47,.127,.026],[s*.018,.385,.146,.002]])
+      strip(leather,[[s*.122,.495,.05,.004],[s*.104,.414,.13,.005],[s*.083,.312,.148,.003]])
+      for(let i=0;i<4;i++){
+        const z=(i-1.5)*.042
+        strip(uniform,[[s*.18,.045,z,.019],[s*.235,hem+.022,z,.018],[s*(.226+i*.012),hem-.022*(1+i%3),z,.0001]])
+      }
+    }
+    strip(seam,[[0,.041,.13,.005],[0,hem+.032,.151,.007],[.009,hem-.019,.151,.001]])
+    if(v!==1){
+      shape(v===0?0x4b4243:0x53523f,[[.486,.117,.13,.018,.02],[.534,.13,.115,.02],[.561,.092,.103,.034,.009]],22)
+    }
+    shape(skin,[[.49,.076,.074,.01],[.545,.061,.058,.034],[.608,.055,.055,.048]])
     shape(seam,[[.475,.102,.094],[.55,.092,.084,.02]])
-    box(brass,0,.068,.123,.084,.05,.012)
-    box(boot,0,.068,.13,.063,.03,.005)
+    box(brass,0,.068,.134,.084,.05,.012)
+    box(boot,0,.068,.141,.063,.03,.005)
     for(const s of [-1,1]){
       box(leather,.126*s,.054,.091,.091,.097,.058,0,.43*s)
       box(boot,.132*s,.083,.109,.093,.041,.044,0,.43*s)
@@ -131,28 +172,63 @@ function sculpt(v){
       box(brass,0,.311,.194,.025,.02,.009)
     }
   })
-  const head=section(torso,'skull',0,.552,.059,(oval,box,shape)=>{
-    shape(skin,[[.018,.049,.043,.017],[.082,.075,.075,.005],[.128,.089,.092],
-      [.167,.086,.096],[.21,.092,.1,-.006],[.249,.067,.078,-.013],[.263,.024,.037,-.015]],20)
-    oval(cavity,0,.068,.087,.052,.038,.022)
-    oval(decay,0,.031,.086,.052,.023,.024)
-    oval(skin,0,.02,.079,.048,.022,.022)
+  const head=section(torso,'skull',0,.552,.059,(oval,box,shape,strip,add)=>{
+    // A single continuous facial surface with concave sockets, cheek hollows,
+    // a broken nasal ridge and asymmetrical skin discolouration.
+    const profile=[[.009,.019,.021,.052],[.022,.047,.047,.042],[.043,.061,.062,.028],
+      [.067,.065,.076,.014],[.091,.068,.084,.008],[.112,.076,.092,0],
+      [.128,.081,.098,-.004],[.151,.082,.1,-.008],[.177,.084,.104,-.008],
+      [.209,.085,.1,-.01],[.232,.078,.09,-.012],[.252,.058,.068,-.014],
+      [.265,.029,.041,-.014],[.267,.001,.001,-.014]]
+    const coords=[],indices=[],tints=[],n=48
+    const spot=(x,y)=>Math.exp(-x*x-y*y)
+    for(let j=0;j<=39;j++){
+      const k=Math.min(12,Math.floor(j/3)), t=j/3-k
+      const [y,w,d,shift]=profile[k].map((a,i)=>T.MathUtils.lerp(a,profile[k+1][i],t))
+      for(let i=0;i<n;i++){
+        const a=i*2*pi/n, x=Math.sin(a)*w, X=Math.abs(x), front=Math.max(0,Math.cos(a))
+        const eye=spot((X-.033)/.025,(y-.145)/.018)
+        const cheek=spot((X-.048)/.023,(y-.085)/.026)
+        const brow=spot((X-.034)/.032,(y-.166-.12*X)/.013)
+        const ridge=spot(x/.012,(y-.13)/.032)
+        const nose=spot(x/.019,(y-.113)/.011)
+        const lip=spot(x/.036,(y-.067)/.022)
+        const z=shift+Math.cos(a)*d+front*(.012*brow-.021*eye-.018*cheek+.02*ridge+.015*nose-.008*lip+
+          .012*spot((X-.055)/.017,(y-.12)/.013)+.008*spot(x/.03,(y-.027)/.011))
+        const blotch=spot((x+.041+.009*Math.cos(y*135))/.022,(y-.088)/.041)
+        const noise=Math.sin(x*482+y*152)*Math.sin(z*314-y*85)
+        const stain=front*(.87*eye+.58*cheek+.81*lip+.29*blotch+.24*nose)
+        const tone=new T.Color(skin).lerp(new T.Color(0x643f3a),front*blotch*.96)
+        tone.multiplyScalar(Math.max(.035,1-stain+noise*.25))
+        coords.push(x,y+.002*Math.sin(a*3+v),z+.0009*noise)
+        tints.push(tone.r,tone.g,tone.b)
+        const m=j*n+i,next=j*n+(i+1)%n
+        if(j)indices.push(m-n,next-n,m,m,next-n,next)
+      }
+    }
+    const face=new T.BufferGeometry()
+    face.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+    face.setIndex(indices)
+    face.computeVertexNormals()
+    add(face,skin)
+    face.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+    oval(0x4b2927,0,.066,.089,.039,.028,.012)
+    oval(cavity,0,.066,.093,.036,.02,.011)
     for(let i=-3;i<=3;i++){
-      if(i!==2)box(bone,i*.011,.086,.11-i*i*.0014,.008,.013+.005*Math.sin(i*5),.009,.08,i*.12)
-      if(i!==-1)box(bone,i*.01,.046,.106-i*i*.001,.008,.013,.009,0,i*.08)
+      if(i!==2)box(0xb8aa82,i*.008,.08,.104-i*i*.0008,.007,.01+.003*Math.sin(i*5),.005,.08,i*.12)
+      if(i!==-1)box(0xa49572,i*.007,.055,.103-i*i*.001,.006,.009,.003,0,i*.08)
     }
     for(const s of [-1,1]){
-      oval(skin,.087*s,.122,0,.016,.033,.022)
-      oval(decay,.059*s,.094,.058,.021,.026,.018)
-      oval(skin,.061*s,.116,.069,.028,.019,.025,0,.26*s,.37*s)
-      oval(skin,.058*s,.055,.054,.014,.049,.022,.42,0,-.25*s)
-      oval(cavity,.036*s,.15,.084,.037,.029,.021,0,.31*s,.24*s)
-      oval(0x944637,.036*s,.145,.096,.024,.014,.012,0,.31*s,.2*s)
-      oval(skin,.038*s,.176,.085,.044,.016,.022,.08,.29*s,.29*s)
-      oval(cavity,.009*s,.113,.106,.008,.012,.009,0,0,.26*s)
+      oval(skin,.081*s,.124,-.009,.015,.032,.017)
+      oval(0x533e38,.087*s,.126,.002,.009,.022,.01)
+      oval(0x261c1e,.034*s,.145,.073,.03,.018,.014,0,.39*s,.09*s)
+      oval(0x733c2a,.034*s,.145,.082,.016,.008,.008,0,.31*s,.08*s)
+      oval(cavity,.009*s,.109,.112,.004,.004,.005,0,0,.26*s)
+      strip(0x756957,[[s*.012,.14,.092,.0001],[s*.035,.132,.086,.004],[s*.06,.144,.064,.001]])
+      strip(0x4d2c28,[[s*.019,.105,.101,.003],[s*.031,.087,.089,.003],[s*.043,.068,.072,.0001]])
+      strip(0x603831,[[s*.028,.132,.089,.002],[s*.03,.118,.09,.003],[s*.039,.098,.081,.0001]])
+      strip(0x7b715e,[[s*.07,.091,.033,.001],[s*.052,.047,.069,.009],[s*.024,.026,.081,.002]])
     }
-    oval(skin,0,.137,.093,.012,.03,.019)
-    for(let i=0;i<3;i++)box(decay,-.053+i*.008,.113,.09+i*.002,.005,.052,.006,-.1,0,.17)
     if(v===0){
       shape(seam,[[.193,.099,.113],[.234,.104,.115],[.265,.126,.135,.013],[.294,.115,.122,.019]])
       shape(uniform,[[.232,.109,.118],[.266,.13,.14,.015],[.292,.125,.133,.019],[.3,.081,.095,.02]])
@@ -173,30 +249,36 @@ function sculpt(v){
   })
   section(head,'ember',0,0,0,(oval)=>{
     for(const s of [-1,1]){
-      oval(0xff641f,.035*s,.146,.105,.014,.008,.008,0,.3*s,.22*s)
-      oval(0xfff1a6,.034*s,.146,.111,.007,.006,.005)
+      oval(0xff641f,.034*s,.145,.086,.01,.006,.006,0,.3*s,.07*s)
+      oval(0xfff1a6,.033*s,.145,.09,.005,.004,.004)
     }
   },shine)
   for(const s of [-1,1]){
     const arm=section(torso,'arm'+s,s*.214,.426,0,(oval,box,shape)=>{
-      shape(uniform,[[-.303,.061,.063],[-.259,.069,.065],[-.228,.061,.059],[-.203,.069,.065],
+      shape(uniform,[[-.326,.062,.064],[-.259,.069,.065],[-.228,.061,.059],[-.203,.069,.065],
         [-.113,.077,.079],[-.028,.081,.087],[.032,.067,.07],[.063,.031,.045]])
       box(seam,s*.073,-.102,0,.017,.081,.08)
       for(let i=0;i<2;i++)box(brass,s*.083,-.112+i*.024,0,.007,.009,.061,.28)
     })
-    section(arm,'hand'+s,0,-.288,0,(oval,box,shape)=>{
-      shape(uniform,[[-.21,.056,.054,0,.027],[-.161,.062,.066],[-.091,.07,.069],[-.04,.062,.061],[.032,.054,.056]])
-      shape(skin,[[-.332,.033,.041],[-.263,.035,.036],[-.174,.047,.047]])
-      oval(skin,0,-.328,0,.032,.064,.046)
-      oval(decay,-s*.021,-.346,.041,.018,.048,.018,-.27)
+    section(arm,'hand'+s,0,-.288,0,(oval,box,shape,strip)=>{
+      const cuff=(s===1&&v!==0)?-.106:-.217
+      shape(uniform,[[cuff,.057,.057,0,.022],[cuff+.029,.062,.065],[-.052,.071,.066],[-.032,.064,.064],[.048,.06,.064]])
+      shape(skin,[[-.335,.019,.043],[-.306,.026,.042],[-.26,.026,.031],[-.218,.035,.039],[-.071,.056,.054]])
+      for(let i=0;i<3;i++){
+        const z=(i-1)*.018
+        strip(uniform,[[s*.052,cuff+.042,z,.009],[s*.045,cuff-.004,z,.008],[s*.04,cuff-.02-i*.017,z,.0001]])
+        strip(0x6e6d60,[[s*.026,-.249,z*.65,.001],[s*.025,-.297,z,.003],[s*.021,-.327,z,.0001]])
+      }
+      strip(skin,[[-s*.012,-.278,.022,.015],[-s*.029,-.307,.052,.014],[-s*.045,-.322,.062,.011],[-s*.059,-.337,.056,.008],[-s*.062,-.34,.054,.001]])
       for(let i=0;i<4;i++){
-        const z=(i-1.5)*.021, h=.392+.008*Math.cos(i-1)
-        oval(skin,0,-h,z,.012,.042,.01,-z*4,0,-s*.24)
-        oval(decay,-.018*s,-h-.04,z*1.27,.009,.022,.009,-z*3,0,-s*.74)
+        const z=(i-1.5)*.021, h=[.355,.37,.376,.374][i]
+        const curl=.017+.009*Math.sin(i*2+v+s)
+        strip(skin,[[0,-.324,z,.011],[s*.002,-h,z*1.3,.01],[-s*curl,-h-.026,z*1.58,.008],[-s*(curl+.015),-h-.035,z*1.67,.007],[-s*(curl+.019),-h-.036,z*1.67,.001]])
+        strip(0x533a32,[[-s*curl,-h-.032,z*1.58,.005],[-s*(curl+.018),-h-.042,z*1.67,.002]])
       }
     })
     const thigh=section(root,'leg'+s,.105*s,.888,0,(oval,box,shape)=>{
-      shape(pants,[[-.432,.077,.079],[-.363,.089,.095],[-.321,.083,.089],
+      shape(pants,[[-.449,.075,.082],[-.363,.089,.095],[-.321,.083,.089],
         [-.203,.103,.107],[-.049,.108,.119],[.04,.083,.094]])
       if(s<0){
         box(seam,-.086,-.193,0,.055,.139,.131)
@@ -204,7 +286,7 @@ function sculpt(v){
       }
     })
     const shin=section(thigh,'shin'+s,0,-.397,0,(oval,box,shape)=>{
-      shape(pants,[[-.203,.078,.075,0,.034],[-.144,.088,.094,-.013],[-.09,.074,.086],[-.024,.083,.088],[.037,.073,.078]])
+      shape(pants,[[-.203,.078,.075,0,.034],[-.144,.088,.094,-.013],[-.09,.074,.086],[-.024,.083,.088],[.061,.076,.083]])
       shape(boot,[[-.41,.061,.078],[-.358,.071,.079],[-.31,.064,.07],[-.139,.082,.082]])
       shape(leather,[[-.201,.084,.083],[-.167,.087,.088]])
       box(brass,.079*s,-.183,0,.011,.024,.038)
@@ -250,7 +332,7 @@ export function createCrew(index=0){
       joints['shin'+s].rotation.x=2*bend
       joints['foot'+s].rotation.x=-hip-2*bend
       joints['arm'+s].rotation.set(-1.08+.29*step+.47*s*Math.cos(offset)-.35*recoil,.13*s,.19*s)
-      joints['hand'+s].rotation.set(-.54+.21*Math.sin(t+s),-.15*s,-.12*s)
+      joints['hand'+s].rotation.set(-.54+.21*Math.sin(t+s),-.47*s,-.12*s)
     }
   }
   // Fold the knees before the torso hits the deck. Preserve the active stride
