@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createCrew} from './crew.js'
+import {setRelay} from './relays.js'
 import {createAudio} from './audio.js'
 
 const cabinets=[]
@@ -53,8 +54,16 @@ function waypoint(p,player,costs){
   return target
 }
 
-export function game(scene,camera,canvas,el){
-  const audio=createAudio(), keys=new Set(), pool=[], enemies=[]
+const relays=[-1,1].map(side=>{
+  const point=V(10*side,0)
+  return {side,point,costs:routesTo(point),label:side<0?'PORT':'STARBOARD'}
+})
+const arrows=['↑','↗','→','↘','↓','↙','←','↖']
+
+export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=setRelay}={}){
+  const keys=new Set(), pool=[], enemies=[], fallen=[]
+  const objective=el('objective'), powered=new Set()
+  let message, messageUntil, nextGrowl
   const play=el('play'), title=el('title'), overlay=el('overlay')
   const aim=el('aim'), status=el('status'), flash=el('flash')
   const pos=camera.position
@@ -65,17 +74,63 @@ export function game(scene,camera,canvas,el){
   }))
   pulse.visible=false
   const direction=new T.Vector3()
+  function relative(p){
+    const dx=p.x-pos.x, dz=p.z-pos.z
+    return [dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw)]
+  }
+  function hint(msg){
+    message=msg
+    messageUntil=clock+2.2
+  }
+  function interact(){
+    const panel=relays.find(r=>distance(pos,r.point)<=2)
+    if(!panel){hint('Move within 2 m of a lift relay');return}
+    if(powered.has(panel.side)){hint(panel.label+' relay already online');return}
+    if(score<200){hint('Need '+(200-score)+' more pts to restore this relay');return}
+    score-=200
+    powered.add(panel.side)
+    switchRelay(panel.side,true)
+    audio.relay(powered.size===2)
+    if(powered.size===2){
+      health=100
+      pulse.material.color.setHex(0x85ffdf)
+      hint('Both relays online  ·  Pulse ×2  ·  Health restored')
+    }else hint(panel.label+' relay online  ·  −200 pts')
+  }
+  function updateObjective(){
+    if(clock<messageUntil){objective.textContent=message;return}
+    if(powered.size===2){objective.textContent='RELAYS ONLINE  ·  PULSE ×2';return}
+    let next, nearest=Infinity
+    for(const panel of relays){
+      const d=distance(pos,panel.point)
+      if(!powered.has(panel.side) && d<nearest){next=panel;nearest=d}
+    }
+    const label='LIFT RELAY '+powered.size+'/2  ·  '+next.label
+    if(nearest<=2){
+      objective.textContent=label+'  ·  [E] Restore for 200 pts'
+      return
+    }
+    const route=waypoint(pos,next.point,next.costs)
+    const [right,forward]=relative(route)
+    const arrow=arrows[(8+Math.round(Math.atan2(right,forward)*4/Math.PI))%8]
+    objective.textContent=label+'  '+arrow+'  '+Math.ceil(nearest)+' m  ·  200 pts'
+  }
   function hidePulse(){
     pulse.visible=false
     flash.style.opacity='0'
-    aim.hidden=status.hidden=true
+    aim.hidden=status.hidden=objective.hidden=true
   }
   function reset(){
     if(state==='playing')audio.pause()
     state='survey'
     keys.clear()
-    for(const e of enemies)scene.remove(e.body)
-    enemies.length=0
+    for(const body of pool)scene.remove(body)
+    enemies.length=fallen.length=0
+    for(const side of powered)switchRelay(side,false)
+    powered.clear()
+    messageUntil=0
+    nextGrowl=1.1
+    pulse.material.color.setHex(0xeac3ff)
     scene.remove(pulse)
     hidePulse()
     play.textContent='Enter hall'
@@ -115,7 +170,8 @@ export function game(scene,camera,canvas,el){
     }
     state='playing'
     overlay.hidden=true
-    aim.hidden=status.hidden=false
+    aim.hidden=status.hidden=objective.hidden=false
+    updateObjective()
   }
   function pause(){
     if(state!=='playing')return
@@ -160,6 +216,7 @@ export function game(scene,camera,canvas,el){
   addEventListener('keydown',e=>{
     if(state!=='playing')return
     if(e.code==='Escape'){pause();document.exitPointerLock();return}
+    if(e.code==='KeyE'&&!e.repeat)interact()
     keys.add(e.code)
   })
   addEventListener('keyup',e=>keys.delete(e.code))
@@ -199,11 +256,12 @@ export function game(scene,camera,canvas,el){
       if(ray.distanceSqToSegment(low,center)>.49**2)continue
       hit=true
       enemy.stun=.22
-      if(--enemy.hp<=0){
+      enemy.hp-=powered.size===2?2:1
+      if(enemy.hp<=0){
         score+=100
-        scene.remove(enemy.body)
+        fallen.push({body:enemy.body,death:clock})
         enemies.splice(i,1)
-      }
+      }else enemy.body.userData.flinch()
     }
     if(hit){audio.hit();aim.style.background='#ffb449'}
   })
@@ -236,9 +294,18 @@ export function game(scene,camera,canvas,el){
       remaining--
       spawnTime=Math.max(.48,1.55-wave*.09)
     }
+    for(let i=fallen.length-1;i>=0;i--){
+      const {body,death}=fallen[i]
+      const progress=(clock-death)/.7
+      body.userData.collapse(Math.min(1,progress))
+      if(progress>=1){scene.remove(body);fallen.splice(i,1)}
+    }
     const costs=routesTo(pos)
+    let nearest=16, growler
     for(const enemy of enemies){
       const {body,phase}=enemy,p=body.position
+      const range=distance(p,pos)
+      if(range<nearest){nearest=range;growler=p}
       const target=waypoint(p,pos,costs)
       const angle=Math.atan2(target.x-p.x,target.z-p.z)
       body.rotation.y=angle
@@ -262,6 +329,11 @@ export function game(scene,camera,canvas,el){
         move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
       }
     }
+    if(growler&&clock>=nextGrowl){
+      audio.crew(...relative(growler))
+      nextGrowl=clock+3.6+.9*Math.sin(clock)
+    }
+    updateObjective()
     if(!remaining&&!enemies.length){
       if(!breakTime){breakTime=4;health=Math.min(100,health+30)}
       if((breakTime-=dt)<=0)nextWave()
@@ -271,4 +343,3 @@ export function game(scene,camera,canvas,el){
   }
   return {get active(){return state==='playing'},reset,update}
 }
-

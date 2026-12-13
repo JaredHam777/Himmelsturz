@@ -49,8 +49,11 @@ export function foundryFinish(){
           roughnessFactor=clamp(roughnessFactor+(grit-.55)*.54,.18,.84);`)
         .replace('#include <fog_fragment>',`
           #include <fog_fragment>
-          float haze=smoothstep(1.,18.,-hallPos.y)*smoothstep(2.,20.,vFogDepth);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.22,.34,.51),haze*.84);
+          float haze=smoothstep(-1.,14.,-hallPos.y)*smoothstep(1.,20.,vFogDepth);
+          float smoke=texture2D(patina,projected*.024).r;
+          float layer=exp(-abs(hallPos.y-2.)*.19)*smoothstep(3.,28.,vFogDepth);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.32,.43,.61),layer*(.08+.19*smoke));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.22,.34,.51),haze*(.56+.36*smoke));
           gl_FragColor.rgb*=.94+.12*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));`)
     }
     return mat

@@ -118,6 +118,7 @@ export function createAudio() {
     // Restarting immediately cuts the previous loss cue.
     if (voices.size) pause()
     clearTimeout(timer)
+    nextCrew = 0
     playing = true
     ctx.resume().catch(() => {})
     const t = ctx.currentTime
@@ -171,6 +172,66 @@ export function createAudio() {
     }
   }
 
+  function relay(complete) {
+    // A breaker snaps shut, followed by the coil locking into tune.
+    note('noise', 3600, 760, .36, .12)
+    note('triangle', 209, 67, .22, .28, 0, .04)
+    note('noise', 1100, 230, .4, .22, 0, .056)
+    note('sine', 280, 294, .13, .85, 0, .09, .028)
+    if (!complete) return
+    note('sine', 60, 98, .15, 1.75, 0, .13, .18)
+    for (const [i, hz] of [440, 587, 880].entries()) {
+      const delay = .2 + i * .145
+      note('triangle', hz, hz, .095, 1.4, (i - 1) * .42, delay, .02)
+      note('sine', hz * 1.008, hz, .06, 1.8, (1 - i) * .42, delay + .04, .09)
+    }
+  }
+
+  let nextCrew = 0
+  function crew(x, z) {
+    if (!playing || ctx.currentTime < nextCrew) return
+    const distance = Math.hypot(x, z)
+    if (!(distance <= 16)) return
+    const pan = .93 * x / Math.max(.5, distance)
+    const volume = 1 / (1 + distance * distance * .025)
+    const duration = random(.85, 1.65)
+    const rate = ctx.sampleRate
+    const buffer = ctx.createBuffer(1, Math.ceil(duration * rate), rate)
+    const samples = buffer.getChannelData(0)
+    const pitch = random(65, 103)
+    const throat = random(.82, 1.08)
+
+    // Irregular glottal pulses excite three decaying vocal resonances.
+    // The jaw opens mid-groan, then pitch collapses into a broken rasp.
+    let phase = 0, period = 1, strength = 0
+    for (let i = 0; i < samples.length; i++) {
+      const u = i / samples.length
+      const jaw = Math.sin(Math.PI * u)
+      if (phase >= period || !i) {
+        phase = 0
+        period = random(.91, 1.09) / (pitch * (1 + jaw * .23 - u * .39))
+        strength = random(.45, 1)
+        if (Math.random() < .2) period *= 1.8
+      }
+      const angle = Math.PI * 2 * phase * throat
+      const low = Math.sin(angle * (315 + 220 * jaw))
+      const mid = Math.sin(angle * (960 + 170 * jaw))
+      const high = Math.sin(angle * 2350)
+      const decay = Math.exp(-phase * 195)
+      const voice = low + decay * (mid * .65 + high * (z < 0 ? .09 : .28))
+      samples[i] = strength * decay * voice * jaw
+      phase += 1 / rate
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    route(src, pan, mix).value = .57 * volume
+    voices.add(src)
+    src.onended = () => voices.delete(src)
+    src.start()
+    note('noise', z < 0 ? 860 : 1630, 390, .32 * volume, duration, pan, 0, duration * .32)
+    nextCrew = ctx.currentTime + duration + .24
+  }
+
   function end() {
     if (!playing) return
     clearTimeout(timer)
@@ -183,6 +244,5 @@ export function createAudio() {
     timer = setTimeout(pause, 2550)
   }
 
-  return {start, pause, pulse, hit, hurt, wave, end}
+  return {start, pause, pulse, hit, hurt, wave, relay, crew, end}
 }
-

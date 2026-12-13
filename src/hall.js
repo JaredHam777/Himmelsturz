@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
+import {installRelays} from './relays.js'
 import {foundryFinish} from './finish.js'
 const V = (...a)=>new T.Vector3(...a)
 export async function hall(scene){
@@ -49,6 +50,7 @@ export async function hall(scene){
     s.scale.setScalar(size)
     s.position.set(x,y,z)
     scene.add(s)
+    return s
   }
   // Riveted portal frames with diagonal webbing
   for(let z=-48;z<=48;z+=8){
@@ -82,8 +84,40 @@ export async function hall(scene){
       }
     }
   }
+  // Curved inner ribs link the straight lattice frames. Keep a clear middle
+  // bay around the crown and enough headroom over the upper walkways.
+  for(let z=-40;z<=40;z+=8){
+    if(!z)continue
+    const span=24
+    const node=(i,r)=>[r*Math.cos(i*Math.PI/span),7.6+r*Math.sin(i*Math.PI/span),z]
+    for(let i=0;i<span;i++){
+      for(const r of [7.42,8.07]){
+        beam(steel,node(i,r),node(i+1,r),.205,cube)
+        for(const k of [-.13,.13]){
+          const v=node(i,r),w=node(i+1,r)
+          v[2]+=k;w[2]+=k
+          beam(edge,v,w,.038)
+        }
+      }
+      beam(steel,node(i,7.42),node(i+1,8.07),.092,cube)
+      beam(steel,node(i,8.07),node(i+1,7.42),.092,cube)
+      if(i%3===0){
+        const [x,y]=node(i,7.74)
+        beam(edge,[x,y,z-.2],[x,y,z+.2],.11)
+      }
+    }
+    for(const side of [-1,1]){
+      beam(steel,[side*7.42,7.6,z],[side*8,5.5,z],.23,cube)
+      for(const depth of [-.24,.24]){
+        for(let y=-1;y<10;y+=.38){
+          beam(edge,[side*8,y,z+depth*.42],[side*8,y,z+depth*.7],.042)
+        }
+      }
+    }
+  }
   // Stitched envelopes and suspension lines
   const fabric=metal(0x4c5e79,.28)
+  const seam=new T.CylinderGeometry(1,1,1,56)
   const bladder=new T.CylinderGeometry(1,1,1,128,480,true)
   const verts=bladder.attributes.position
   for(let i=0;i<verts.count;i++){
@@ -97,7 +131,7 @@ export async function hall(scene){
   for(const s of [-1,1]){
     beam(fabric,[s*21,7,-60],[s*21,7,60],9.4,bladder)
     for(let z=-54;z<=54;z+=3){
-      beam(steel,[s*21,7,z],[s*21,7,z+.085],9.32,new T.CylinderGeometry(1,1,1,56))
+      beam(steel,[s*21,7,z],[s*21,7,z+.085],9.32,seam)
       beam(black,[s*12,13,z],[s*9,-9,z+4],.045)
     }
     for(let i=-5;i<=5;i++){
@@ -158,6 +192,16 @@ export async function hall(scene){
         beam(black,[x+u,2.24,z],[x+u,3,z],.103)
         for(let i=0;i<5;i++)beam(edge,[x+u,2.36+i*.12,z],[x+u,2.42+i*.12,z],.154)
       }
+      // Porcelain dials and service conduits facing the central path.
+      for(const k of [-1,1]){
+        const u=x+k*.37
+        beam(gold,[u,1.78,z-t*.86],[u,1.78,z-t*.921],.175)
+        beam(bulb,[u,1.78,z-t*.922],[u,1.78,z-t*.929],.141)
+        beam(black,[u,1.72,z-t*.938],[u+k*.065,1.865,z-t*.938],.014)
+        beam(edge,[x-s*.84,.16,z+k*.42],[x-s*.84,1.96,z+k*.42],.067)
+        for(const y of [.4,1.2,1.88])beam(gold,[x-s*.84,y,z+k*.42],[x-s*.84,y+.07,z+k*.42],.093)
+      }
+      for(let j=0;j<10;j++)box(black,x,.46+j*.092,z-t*.876,1.29,.038,.067)
       lamp(x,2.2,z+t*.62)
     }
   }
@@ -251,6 +295,7 @@ export async function hall(scene){
   for(let i=-6;i<6;i++)for(let j=-6;j<6;j++)box(steel,i+.5,-.16,j+.5,.98,.32,.98)
   beam(black,[0,-20,0],[0,-.2,0],3.5)
   for(let y=-18;y<0;y+=2)beam(edge,[0,y,0],[0,y+.19,0],3.8)
+  installRelays(scene,{box,beam,light,glow,steel,edge,black,gold})
   for(const {geo,mat,list} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,list.length)
     list.forEach((m,i)=>mesh.setMatrixAt(i,m))
@@ -274,6 +319,14 @@ export async function hall(scene){
   for(const s of [-1,1]){
     light(0,6,s*2.1,0x962eff,25,9)
     glow(0,10.4,s*2,0x973fff,10)
+  }
+  // Warm pools along the outer gantry and a violet reflection under the core.
+  for(const s of [-1,1]){
+    light(9.88*s,7.65,14,0xff992e,11,6)
+    for(let i=0;i<5;i++){
+      const y=4.5+i*1.05
+      glow(0,y,s*1.2,0x8047ff,2.1)
+    }
   }
   const dust=[]
   for(let i=0;i<3600;i++){

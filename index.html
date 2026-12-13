@@ -2,8 +2,17 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Himmelsturz • Resonance Hall</title>
 <style>
-body{margin:0;background:#06101f;color:#f2e9d9;font:13px 'Segoe UI',sans-serif;overflow:hidden}
-canvas{display:block}
+body{height:100vh;margin:0;background:#06101f;color:#f2e9d9;font:13px 'Segoe UI',sans-serif;overflow:hidden}
+canvas{display:block;position:absolute;inset:0;margin:auto;z-index:0}
+#overlay,#status,#objective,#aim,#flash{z-index:2}
+#compare{position:absolute;inset:0;margin:auto;z-index:1;aspect-ratio:3/2;width:min(100vw,150vh);height:min(100vh,66.666667vw);--split:50%}
+#reference{position:absolute;inset:0;background-size:200% 200%;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#compare:after{content:"";position:absolute;top:0;bottom:0;left:var(--split);border-left:1px solid #ffe1a7;pointer-events:none}
+#split{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;cursor:ew-resize}
+#split::-webkit-slider-thumb{appearance:none;width:1px;height:1px}
+#split::-moz-range-thumb{width:1px;height:1px;border:0}
+#compare label{position:absolute;top:47%;left:var(--split);transform:translateX(-50%);background:#f7ce94;color:#201711;padding:8px 10px;pointer-events:none;font-weight:700;white-space:nowrap;border-radius:1em}
+#compareButton{margin-left:1em}
 #overlay{position:absolute;inset:0;background:linear-gradient(#03070e99,transparent 24%,transparent 70%,#02060eee);pointer-events:none}
 header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
 header{top:5%}footer{bottom:5%}
@@ -12,12 +21,17 @@ h1{font:26px Georgia;letter-spacing:.19em;margin:5px 0}
 button{pointer-events:auto;cursor:pointer;background:#0b1623b0;color:inherit;border:1px solid #fff4;padding:11px 14px;font:inherit;margin:2px}
 button:hover,[aria-current=true],#play{color:#111b24;background:#efc58d}
 #play{font-weight:700;letter-spacing:.08em;padding:14px 23px}
-#status{position:absolute;bottom:5%;left:5%;font:bold 18px monospace;white-space:pre;text-shadow:0 2px 4px black}
+#status,#objective{position:absolute;left:4%;max-width:88%;padding:.7em 1.1em;color:#ffebce;font:bold clamp(11px,1.1vw,17px) monospace;letter-spacing:.06em;text-shadow:0 2px 4px black;border-left:3px solid #ecb36c;background:linear-gradient(90deg,#050914dc,#0614259c)}
+#status{bottom:5%}
+#objective{top:5%;color:#f7c079;font-size:clamp(11px,1vw,15px)}
+#aim{transform:translate(-50%,-50%)}
+@media(max-width:800px){button{font-size:11px;padding:6px}footer{gap:4px}header{top:2%}footer{bottom:2%}h1{font-size:18px}}
 #aim{position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:0 0 5px black}
 #flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px currentColor;opacity:0}
 </style>
-<div id="overlay"><header><div><small>LZ 199 &nbsp; / &nbsp; 1947</small><h1>HIMMELSTURZ</h1></div><b id="title">Loading chamber…</b></header>
-<footer><div><small>Survey cameras &nbsp; / &nbsp; 1–6 &nbsp; · &nbsp; H hides controls</small><nav></nav></div>
-<div>WASD move &nbsp; · &nbsp; Mouse look &nbsp; · &nbsp; Click pulse &nbsp; · &nbsp; Esc pause &nbsp; <button id="play" disabled>Enter hall</button></div></footer></div>
-<div id="status" hidden></div><div id="aim" hidden></div><div id="flash"></div>
+<div id="compare" hidden><div id="reference"></div><input type="range" id="split" min="0" max="100" value="50" aria-label="Concept artwork percentage"><label for="split">‹ &nbsp; ›</label></div>
+<div id="overlay"><header><div><small>LZ 199 &nbsp; / &nbsp; 1947</small><h1>HIMMELSTURZ</h1></div><div><b id="title">Loading chamber…</b><button id="compareButton" hidden>Compare art · C</button></div></header>
+<footer><div><small>Survey cameras &nbsp; / &nbsp; 1–8 &nbsp; · &nbsp; H hides controls</small><nav></nav></div>
+<div>WASD move &nbsp; · &nbsp; Mouse look &nbsp; · &nbsp; Click pulse &nbsp; · &nbsp; E relay &nbsp; · &nbsp; Esc pause &nbsp; <button id="play" disabled>Enter hall</button></div></footer></div>
+<div id="objective" hidden></div><div id="status" hidden></div><div id="aim" hidden></div><div id="flash"></div>
 <script type="module" src="./src/main.js"></script></html>

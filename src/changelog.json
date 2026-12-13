@@ -1,1 +1,21 @@
-[{"id":"hall-01","date":"2026-12-12","title":"Resonance Hall","notes":["Explore the gas-cell chamber from six cameras.","Survive the first waves of undead crew with a resonance pulse."]}]
+[
+  {
+    "id": "hall-02-relays",
+    "date": "2026-12-12",
+    "title": "Power the lift relays",
+    "notes": [
+      "Spend 200 points at each lift relay with E to refill health and double pulse damage once both are online.",
+      "Listen for nearby crew and watch them stagger and fall.",
+      "Press C on views 1 and 2 to compare the chamber with the concept art. Inspect the relay and crew with 7 and 8."
+    ]
+  },
+  {
+    "id": "hall-01",
+    "date": "2026-12-12",
+    "title": "Resonance Hall",
+    "notes": [
+      "Explore the gas-cell chamber from six cameras.",
+      "Survive the first waves of undead crew with a resonance pulse."
+    ]
+  }
+]

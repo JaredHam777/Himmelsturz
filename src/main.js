@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {hall} from './hall.js'
 import {cameras} from './cameras.js'
+import {createCrew} from './crew.js'
 import {game} from './game.js'
 
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,160)
@@ -10,10 +11,30 @@ renderer.toneMappingExposure=1.13
 const canvas=renderer.domElement
 document.body.append(canvas)
 const el=id=>document.getElementById(id)
+let dirty=true
+const compare=el('compare'), toggle=el('compareButton'), slider=el('split')
+slider.oninput=()=>compare.style.setProperty('--split',slider.value+'%')
+function compareArt(show){
+  compare.hidden=!show
+  if(show)params.set('compare','1')
+  else params.delete('compare')
+  history.replaceState(null,'','?'+params)
+  if(show){
+    const url=new URL('../art/concept.png',import.meta.url)
+    el('reference').style.backgroundImage='url("'+url.href+'")'
+  }
+  toggle.textContent=show?'Concept  /  Live   ·   Close C':'Compare art · C'
+  resize()
+}
+toggle.onclick=()=>compareArt(compare.hidden)
+el('play').addEventListener('click',()=>{if(!compare.hidden)compareArt(false)})
 function resize(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
-  renderer.setSize(innerWidth,innerHeight)
-  camera.aspect=innerWidth/innerHeight
+  const width=compare.hidden?innerWidth:Math.min(innerWidth,innerHeight*1.5)
+  const height=compare.hidden?innerHeight:width/1.5
+  renderer.setSize(width,height)
+  camera.aspect=width/height
+  dirty=true
   camera.updateProjectionMatrix()
 }
 resize()
@@ -29,11 +50,29 @@ const buttons=cameras.map(([name],i)=>{
   document.querySelector('nav').append(button)
   return button
 })
-let dirty=true
+let lineup
+function inspectCrew(visible){
+  if(!lineup && visible){
+    lineup=new T.Group()
+    for(let i=0;i<3;i++){
+      const actor=createCrew(i)
+      actor.position.set((i-1)*.88,0,17.3-Math.abs(i-1)*.56)
+      actor.rotation.y=(1-i)*.19
+      actor.userData.animate(1.25+i*.47,.82)
+      lineup.add(actor)
+    }
+  }
+  if(visible)scene.add(lineup)
+  else if(lineup)scene.remove(lineup)
+}
 function view(i){
   if(run.active)return
   run.reset()
+  toggle.hidden=i>1
+  if(toggle.hidden&&!compare.hidden)compareArt(false)
+  el("reference").style.backgroundPosition=i===0?"right top":"left bottom"
   const [name,p,target,fov]=cameras[i]
+  inspectCrew(name==='Crew')
   camera.position.set(...p)
   camera.lookAt(...target)
   camera.fov=fov
@@ -45,16 +84,22 @@ function view(i){
   dirty=true
 }
 view(cameras[Number(params.get('cam'))-1]?Number(params.get('cam'))-1:0)
+if(params.has('compare')&&!toggle.hidden)compareArt(true)
 el('overlay').hidden=review
 addEventListener('keydown',e=>{
   if(run.active)return
+  if(e.code==='KeyC'&&!toggle.hidden&&!e.repeat)compareArt(compare.hidden)
   if(e.key==='h')el('overlay').hidden=!el('overlay').hidden
-  if(/^[1-6]$/.test(e.key))view(Number(e.key)-1)
+  if(/^[1-8]$/.test(e.key))view(Number(e.key)-1)
 })
 el('play').disabled=false
 let last=performance.now()
 function frame(t){
   if(!review||dirty||run.active){
+    if(run.active){
+      toggle.hidden=true
+      if(lineup?.parent)scene.remove(lineup)
+    }
     animate(review?1:t*.001)
     run.update(Math.min(.06,(t-last)*.001))
     renderer.render(scene,camera)
@@ -69,7 +114,7 @@ if(review)window.exportHall=async()=>{
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   const group=new T.Group()
   for(const o of scene.children){
-    if(o.isMesh || o.isGroup || o.isPointLight)group.add(o.clone())
+    if(o!==lineup && (o.isMesh || o.isGroup || o.isPointLight))group.add(o.clone())
   }
   for(const [name,p,t,f] of cameras){
     const c=new T.PerspectiveCamera(f,1.5,.045,160)

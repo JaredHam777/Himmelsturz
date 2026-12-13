@@ -2,8 +2,37 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // One vertex-coloured mesh per rigid section. Only transforms are cloned per actor.
-const uniforms = [0x505c64, 0x65594d, 0x434e48]
-const cloth = new T.MeshStandardMaterial({ vertexColors:true, roughness:.78 })
+const uniforms = [0x434f5d, 0x756751, 0x59604b]
+// A tile of pitted, stained canvas. Local planar UVs keep it attached to the joints.
+function weave(){
+  let seed=4723
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const n=256, data=new Uint8Array(n*n*4)
+  const grid=Float32Array.from({length:n*n},random)
+  function noise(x,y,period){
+    const X=Math.floor(x),Y=Math.floor(y)
+    const at=(i,j)=>grid[(i%period)+n*(j%period)]
+    const mix=T.MathUtils.lerp
+    return mix(mix(at(X,Y),at(X+1,Y),x-X),mix(at(X,Y+1),at(X+1,Y+1),x-X),y-Y)
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=4*(x+y*n)
+    const grunge=noise(x/32,y/32,8)*.42+noise(x/8,y/8,32)*.33+noise(x/2,y/2,128)*.25
+    const fiber=210+random()*36+((x+y)%2)*9
+    const stain=Math.min(1,grunge*2.25)
+    data[i]=fiber*(.38+.62*stain)
+    data[i+1]=data[i+2]=fiber*stain
+    data[i+3]=255
+  }
+  const map=new T.DataTexture(data,n,n)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipMapLinearFilter
+  map.needsUpdate=true
+  return map
+}
+const cloth = new T.MeshStandardMaterial({ vertexColors:true,map:weave(),roughness:.72 })
 const shine = new T.MeshBasicMaterial({ vertexColors:true, fog:false })
 const leather=0x362724, boot=0x261f22, brass=0xce9655, skin=0xa39a80
 const bone=0xe1cc9d, decay=0x653b34, cavity=0x170f18, seam=0x24262a
@@ -17,11 +46,14 @@ function section(parent,name,x,y,z,build,material=cloth) {
     geo.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z)
     geo.deleteAttribute('uv')
     const p=geo.attributes.position, base=new T.Color(color)
-    const rgb=[]
+    const rgb=[],uv=[]
     for(let i=0;i<p.count;i++){
+      const X=p.getX(i),Y=p.getY(i),Z=p.getZ(i)
+      uv.push((X+Z*.71)*2.7,(Y-Z*.33)*2.7)
       const mottling=.88+.12*Math.sin(p.getX(i)*445+p.getY(i)*157+p.getZ(i)*167)
       rgb.push(base.r*mottling,base.g*mottling,base.b*mottling)
     }
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     parts.push(geo)
   }
@@ -34,7 +66,9 @@ function section(parent,name,x,y,z,build,material=cloth) {
       const k=vertices.length/3
       for(let i=0;i<n;i++){
         const a=i*2*pi/n
-        vertices.push(Math.sin(a)*w,h+tear*Math.sin(i*47.7),z+Math.cos(a)*d)
+        const fold=color===uniforms[0]||color===uniforms[1]||color===uniforms[2]||color===0x373e45||color===0x4c4944
+        const ripple=fold ? .006*Math.sin(i*7.95+h*57):0
+        vertices.push(Math.sin(a)*(w+ripple),h+tear*Math.sin(i*47.7)+ripple,z+Math.cos(a)*(d+ripple))
         if(k){
           const j=(i+1)%n
           indices.push(k+i-n,k+j-n,k+i,k+i,k+j-n,k+j)
@@ -82,16 +116,29 @@ function sculpt(v){
       box(seam,s*.17,.496,0,.11,.026,.092,0,0,-s*.16)
     }
     for(let i=0;i<5;i++)oval(brass,0,.153+i*.065,i===0?.107:i===1?.116:.143,.009,.009,.007)
-    for(let i=0;i<4;i++)box(decay,.053,.37+i*.019,.144,.067-i*.006,.011,.008,.1,.28,.17)
+    // Torn front, oil-streaked neckline and a loose diagonal strap.
+    for(let i=0;i<5;i++){
+      const x=.041+i*.013
+      oval(0x512523,x,.402+.012*Math.cos(i*6),.143-x*.14,.008,.052-.008*i,.005,.03,.28,-.18)
+    }
+    for(let i=0;i<3;i++){
+      box(cavity,.052,.386+i*.017,.144,.071-i*.011,.006,.005,.15,.21,.34)
+    }
+    if(v===1)box(leather,0,.285,.149,.052,.485,.02,0,0,.7)
+    if(v===2){
+      box(0x353429,-.008,.305,.163,.168,.118,.05,0,0,.07)
+      box(leather,-.008,.323,.188,.163,.05,.013,0,0,.07)
+      box(brass,0,.311,.194,.025,.02,.009)
+    }
   })
   const head=section(torso,'skull',0,.552,.059,(oval,box,shape)=>{
     shape(skin,[[.018,.049,.043,.017],[.082,.075,.075,.005],[.128,.089,.092],
       [.167,.086,.096],[.21,.092,.1,-.006],[.249,.067,.078,-.013],[.263,.024,.037,-.015]],20)
-    oval(cavity,0,.068,.087,.052,.046,.022)
-    oval(decay,0,.027,.086,.052,.023,.024)
-    oval(skin,0,.018,.079,.048,.022,.022)
+    oval(cavity,0,.068,.087,.052,.038,.022)
+    oval(decay,0,.031,.086,.052,.023,.024)
+    oval(skin,0,.02,.079,.048,.022,.022)
     for(let i=-3;i<=3;i++){
-      if(i!==2)box(bone,i*.011,.086,.11-i*i*.0014,.009,.016+.004*Math.sin(i*5),.009,.08,i*.12)
+      if(i!==2)box(bone,i*.011,.086,.11-i*i*.0014,.008,.013+.005*Math.sin(i*5),.009,.08,i*.12)
       if(i!==-1)box(bone,i*.01,.046,.106-i*i*.001,.008,.013,.009,0,i*.08)
     }
     for(const s of [-1,1]){
@@ -126,8 +173,8 @@ function sculpt(v){
   })
   section(head,'ember',0,0,0,(oval)=>{
     for(const s of [-1,1]){
-      oval(0xff641f,.035*s,.146,.105,.017,.009,.008,0,.3*s,.22*s)
-      oval(0xfff1a6,.034*s,.146,.111,.009,.007,.005)
+      oval(0xff641f,.035*s,.146,.105,.014,.008,.008,0,.3*s,.22*s)
+      oval(0xfff1a6,.034*s,.146,.111,.007,.006,.005)
     }
   },shine)
   for(const s of [-1,1]){
@@ -164,7 +211,7 @@ function sculpt(v){
     })
     section(shin,'foot'+s,0,-.396,0,(oval,box)=>{
       oval(boot,0,-.031,.049,.073,.06,.143)
-      box(cavity,0,-.079,.05,.137,.032,.247)
+      oval(cavity,0,-.078,.052,.077,.017,.151)
       for(let i=0;i<4;i++)box(leather,0,.008-i*.004,.065+i*.013,.082,.011,.008)
     })
   }
@@ -178,26 +225,61 @@ export function createCrew(index=0){
   actor.traverse(o=>{joints[o.name]=o})
   actor.scale.y=[1.04,1.055,1.07][variant]
   const offset=index*2.39
+  let lastTime=0, hitTime=-Infinity, fallPose=null
+  actor.userData.flinch=()=>{hitTime=lastTime}
   actor.userData.animate=(time,speed=1)=>{
-    const stride=Math.min(1,Math.abs(speed)), t=time*4.9+offset
+    if(fallPose || time<lastTime || time-lastTime>.5)hitTime=-Infinity
+    fallPose=null
+    lastTime=time
+    joints.ember.visible=true
+    const recoil=Math.sin(pi*Math.min(1,(time-hitTime)/.24))
+    const jerk=.24*Math.pow(Math.max(0,Math.cos(time*4.1+offset)),17)
+
+    const stride=Math.min(1,Math.abs(speed)), t=time*(4.87+.14*Math.sin(offset))+offset+.14*Math.sin(time*4.87+offset)
     const bob=.014*stride*(1-Math.cos(t*2))
     joints.coat.position.y=.888-bob
-    joints.coat.rotation.set(.21+.048*Math.sin(t*2),stride*.132*Math.cos(t),.066*Math.sin(t))
-    joints.skull.rotation.set(-.19+.074*Math.sin(t*1.5),.16*Math.sin(t*.67),.16*Math.cos(offset)+.087*Math.cos(t))
+    joints.coat.rotation.set(.245+.068*Math.sin(t*2)-.5*recoil,stride*.132*Math.cos(t),.08*Math.sin(t)+.14*recoil)
+    joints.skull.rotation.set(-.17+.096*Math.sin(t*1.5)-.38*recoil,.16*Math.sin(t*.67)+jerk,.12*Math.cos(offset)+.087*Math.cos(t)-jerk)
     for(const s of [-1,1]){
       const step=s*Math.sin(t), lift=stride*.117*Math.max(0,s*Math.cos(t))
       const z=stride*.205*step, drop=.793-bob-lift-.033*step*step*stride
       const bend=Math.acos(Math.min(1,Math.hypot(drop,z)/.793))
       const hip=-Math.atan2(z,drop)-bend
       joints['leg'+s].position.y=.888-bob
-      joints['leg'+s].rotation.x=hip
+      joints['leg'+s].rotation.set(hip,0,0)
       joints['shin'+s].rotation.x=2*bend
       joints['foot'+s].rotation.x=-hip-2*bend
-      joints['arm'+s].rotation.set(-1.03+.26*step+.38*s*Math.cos(offset),.13*s,.19*s)
+      joints['arm'+s].rotation.set(-1.08+.29*step+.47*s*Math.cos(offset)-.35*recoil,.13*s,.19*s)
       joints['hand'+s].rotation.set(-.54+.21*Math.sin(t+s),-.15*s,-.12*s)
+    }
+  }
+  // Fold the knees before the torso hits the deck. Preserve the active stride
+  // on the first frame and interpolate from that pose regardless of frame rate.
+  actor.userData.collapse=progress=>{
+    const p=T.MathUtils.clamp(progress,0,1)
+    if(!fallPose){
+      fallPose={}
+      for(const [key,obj] of Object.entries(joints))fallPose[key]=[obj.position.y,...obj.rotation.toArray()]
+    }
+    const ease=T.MathUtils.smoothstep(p,0,.92)
+    const bounce=.028*Math.sin(pi*T.MathUtils.smoothstep(p,.88,1))
+    function pose(name,h,x,y,z,blend=ease){
+      const [py,rx,ry,rz]=fallPose[name], obj=joints[name]
+      const mix=(a,b)=>T.MathUtils.lerp(a,b,blend)
+      obj.position.y=mix(py,h)+(bounce+.245*Math.sin(pi*ease))*(name==='coat'||name.startsWith('leg')?1:0)
+      obj.rotation.set(mix(rx,x),mix(ry,y),mix(rz,z))
+    }
+    joints.ember.visible=p<.35
+    pose('coat',.165,-1.57,.05,.04,T.MathUtils.smoothstep(p,.08,.94))
+    pose('skull',.552,.14,.64,.12)
+    for(const s of [-1,1]){
+      pose('leg'+s,.165,-1.68,0,.18*s)
+      pose('shin'+s,-.397,.34,0,0)
+      pose('foot'+s,-.396,.22,0,0)
+      pose('arm'+s,.426,.03,0,1.16*s)
+      pose('hand'+s,-.288,-.25,0,.26*s)
     }
   }
   actor.userData.animate(0,0)
   return actor
 }
-

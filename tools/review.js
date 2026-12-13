@@ -16,11 +16,26 @@ try {
   for(const [i,[name]] of cameras.entries()){
     if(i && process.argv.includes('--pair') && i>1)break
     if(i)await page.keyboard.press(String(i+1))
-    await page.waitForSelector('body[data-render="'+(i+1)+'"]')
+    await page.waitForSelector('body[data-render="'+(i+1)+'"]',{state:'attached'})
     const data=await page.locator('canvas').evaluate(c=>c.toDataURL().split(',')[1])
     if(!data || data.length<30000)throw Error('Empty frame '+data?.length)
     await writeFile('review/'+name+'.png',Buffer.from(data,'base64'))
     console.log(name)
+    if(i===0){
+      const loaded=page.waitForResponse(r=>r.url().endsWith('/concept.png'))
+      await page.keyboard.press('c')
+      if(!(await loaded).ok())throw Error('Missing reference')
+      await page.waitForSelector('#compare')
+      await page.locator('#split').press('ArrowRight')
+      const split=await page.locator('#compare').evaluate(o=>o.style.getPropertyValue('--split'))
+      if(split!=='51%')throw Error('Comparison slider failed')
+    }
+    if(i===1){
+      const position=await page.locator('#reference').evaluate(o=>getComputedStyle(o).backgroundPosition)
+      if(position!=='0% 100%')throw Error('Gantry reference crop '+position)
+      await page.keyboard.press('c')
+      await page.waitForSelector('#compare',{state:'hidden'})
+    }
   }
   if(process.argv.includes('--export')){
     const data=await page.evaluate(()=>window.exportHall())
@@ -48,4 +63,3 @@ try {
   await browser.close()
   await server.close()
 }
-

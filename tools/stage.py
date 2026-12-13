@@ -33,7 +33,7 @@ for data, objects in groups.items():
     discard.extend(objects[1:])
 bpy.data.batch_remove(ids=discard)
 cameras=[o for o in scene.objects if o.type=='CAMERA']
-assert len(cameras)==6
+assert len(cameras)==8
 scene.camera=next(o for o in cameras if o.name.startswith('Approach'))
 scene.render.resolution_x=1500
 scene.render.resolution_y=1000
