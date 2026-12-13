@@ -16,29 +16,29 @@
     <text x="44" y="58" font-size="34" font-weight="700">Himmelsturz</text>
     <text x="44" y="87" font-size="16" fill="#a8bed3">Transverse section through the twin gas envelopes and stair tower</text>
     <g stroke="#60798f" stroke-width="4">
-      <path d="M192 266L378 149 421 477 192 324 378 149M848 266L662 149 619 477 848 324 662 149" fill="none"/>
-      <path d="M192 266L848 266M192 284L848 284" fill="none" stroke-dasharray="3 7"/>
-      <path d="M192 266l30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 26 18" fill="none" stroke-width="2"/>
+      <path d="M252 266L414 149 421 477 252 324 414 149M788 266L626 149 619 477 788 324 626 149" fill="none"/>
+      <path d="M252 266H788M252 284H788" fill="none" stroke-dasharray="3 7"/>
+      <path d="M252 266l30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 30-18 30 18 26-18" fill="none" stroke-width="2"/>
     </g>
     <g fill="url(#skin)" stroke="#a6bfd4" stroke-width="3">
-      <ellipse cx="212" cy="301" rx="147" ry="154"/>
-      <ellipse cx="828" cy="301" rx="147" ry="154"/>
+      <ellipse cx="251.2" cy="301" rx="154" ry="154"/>
+      <ellipse cx="788.8" cy="301" rx="154" ry="154"/>
     </g>
     <g fill="none" stroke="#92adc4" opacity=".35">
-      <ellipse cx="212" cy="301" rx="85" ry="154"/>
-      <ellipse cx="828" cy="301" rx="85" ry="154"/>
-      <path d="M77 239h270m-280 62h290M77 363h270m346-124h270m-280 62h290m-280 62h270"/>
+      <ellipse cx="251.2" cy="301" rx="85" ry="154"/>
+      <ellipse cx="788.8" cy="301" rx="85" ry="154"/>
+      <path d="M111 239h280m-294 62h308M111 363h280m258-124h280m-294 62h308m-294 62h280"/>
     </g>
-    <path d="M404 143h232v12H404zM351 475h338v55H351zM446 548h148v42H446z" fill="#2d465d" stroke="#91abbf" stroke-width="2"/>
+    <path d="M408 143h224v12H408zM351 475h338v55H351zM446 548h148v42H446z" fill="#2d465d" stroke="#91abbf" stroke-width="2"/>
     <path d="M404 488h232M468 555h104" stroke="#ddbc7a" stroke-width="2" opacity=".8"/>
-    <path d="M407 480h-30v-34h52v-29h-44v-29h44v-29h-44v-29h44v-29h-44v-29h44v-29h-44v-29h44v-29h-44v-30h62" fill="none" stroke="#e8b45b" stroke-width="3"/>
-    <path d="M374 151h-14M374 483h-14" stroke="#91abbf" stroke-width="2"/>
-    <path d="M493 157v266m0 0-5-12m5 12 5-12m49-254v266m0 0-5-12m5 12 5-12" fill="none" stroke="#9bc9f3" stroke-width="2" stroke-dasharray="7 6" opacity=".65"/>
+    <path d="M385.6 475l42-32h42l-42-32 42-32-42-32 42-32-42-32 42-32-42-32 42-32-42-32" fill="none" stroke="#e8b45b" stroke-width="3"/>
+    <path d="M493 157v225m0 0-5-12m5 12 5-12m49-225v213m0 0-5-12m5 12 5-12" fill="none" stroke="#9bc9f3" stroke-width="2" stroke-dasharray="7 6" opacity=".65"/>
+    <path d="M405.2 462h229.6m-229.6-5v10m229.6-10v10" fill="none" stroke="#91abbf"/>
     <g text-anchor="middle" font-size="18">
-      <text x="212" y="293">PORT GAS ENVELOPE</text>
-      <text x="828" y="293">STARBOARD GAS ENVELOPE</text>
+      <text x="251.2" y="293">PORT GAS ENVELOPE</text>
+      <text x="788.8" y="293">STARBOARD GAS ENVELOPE</text>
       <text x="520" y="127">ROOF WALK</text>
-      <text x="520" y="446">OPEN WELL</text>
+      <text x="520" y="446">16.4 m OPEN WELL</text>
       <text x="520" y="509">RESONANCE HALL</text>
       <text x="520" y="573">MACHINERY</text>
     </g>

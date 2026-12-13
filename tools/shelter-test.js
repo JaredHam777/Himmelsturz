@@ -14,6 +14,7 @@ try{
   const samples=await page.evaluate(async()=>{
     const T=await import('/node_modules/three/build/three.module.js')
     const {shelterShader}=await import('/src/shelter.js')
+    const {envelopeBow,envelopeLength,envelopePoint}=await import('/src/envelope.js')
     const renderer=new T.WebGLRenderer()
     const target=new T.WebGLRenderTarget(1,1)
     const uniforms={point:{value:new T.Vector3()},upstream:{value:new T.Vector3()}}
@@ -37,17 +38,21 @@ try{
       renderer.readRenderTargetPixels(target,0,0,1,1,pixel)
       return pixel[0]/255
     }
+    const balloonCenter=envelopePoint(Math.PI/2,(6-envelopeBow)/envelopeLength,1)
+      .lerp(envelopePoint(-Math.PI/2,(6-envelopeBow)/envelopeLength,1),.5)
+    const balloonEdge=envelopePoint(-Math.PI/2,(29-envelopeBow)/envelopeLength,1)
     const result={
       insideLounge:exposure([-13,2,6],[0,1,-2]),
       insideBridge:exposure([0,2,-37],[0,1,-2]),
       insideMachinery:exposure([0,-4,3],[0,1,-2]),
-      insideBalloon:exposure([22,18,6],[0,1,-2]),
+      insideBalloon:exposure(balloonCenter.toArray(),[0,1,-2]),
       roof:exposure([0,32,6],[0,1,-2]),
-      upperStair:exposure([-8.1,23,29],[0,1,-2]),
+      upperStair:exposure([-6.6,23,29],[0,1,-.4]),
+      upperStairUnderRoof:exposure([-6.6,23,29],[0,1,-2]),
       verticalOverHall:exposure([0,2,6],[0,1,0]),
       blowIntoHall:exposure([0,2,6],[0,1,-2.5]),
-      blownBehindBalloon:exposure([11.5,5,29],[.6,1,0]),
-      blownIntoGap:exposure([11.5,5,29],[-.6,1,0])
+      blownBehindBalloon:exposure([balloonEdge.x,5,29],[.6,1,0]),
+      blownIntoGap:exposure([balloonEdge.x,5,29],[-.6,1,0])
     }
     renderer.dispose()
     return result
@@ -57,6 +62,7 @@ try{
     assert(samples[name]<.05,`${name} should be sheltered`)
   }
   for(const name of ['roof','upperStair','blownIntoGap'])assert(samples[name]>.95,`${name} should be exposed`)
+  assert(samples.upperStairUnderRoof<.2,'The relocated stair should be partly sheltered by the roof walk')
   assert(samples.blowIntoHall>.2&&samples.blowIntoHall<.8,'Wind should carry some precipitation into the hall')
   console.log('Directional shelter passed for the gas cells, cabins, exposed stairs and hall')
 }finally{

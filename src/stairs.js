@@ -73,7 +73,7 @@ export function buildStairs(root,materials=catwalkMaterials()){
 
     landing(half,end,end+2.6)
     crossRail(half,end+2.55,true)
-    const directions=dir>0?'← ROOF     HALL →':'← HALL     ROOF →'
+    const directions=dir*(inner-outer)>0?'← ROOF     HALL →':'← HALL     ROOF →'
     plaque(roof?directions:'HALL   /   ENGINE',center,half+.8,end+2.43,dir)
 
     if(roof&&index>0){
@@ -116,6 +116,12 @@ export function buildStairs(root,materials=catwalkMaterials()){
     // Open steel towers carry the successive landings in the gap between cells.
     if(roof){
       for(const x of [center-2.83,center+2.83]){
+        // The short inboard column ends beneath the first shared landing.
+        if(index===0&&x>center){
+          box(steel,x,(high-.3)/2,back,.18,high-.3,.18)
+          beam(steel,[x,high-.3,back],[x,half-.18,at(end)],.1,cube)
+          continue
+        }
         for(const u of [start-.2,end+2.49])box(steel,x,(base+high)/2,at(u),.18,high-base,.18)
         beam(steel,[x,base,at(start-.2)],[x,high,back],.09,cube)
         beam(steel,[x,high,at(start-.2)],[x,base,back],.09,cube)

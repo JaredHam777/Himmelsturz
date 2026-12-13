@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.9.8** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.9.9** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 

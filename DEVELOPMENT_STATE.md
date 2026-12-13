@@ -1,10 +1,18 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.7 at 660dd40. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.8 at 7e2fe95. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.9.9 closer balloons
+
+Compare review/twin/Bow cross section.png with review/closer/Bow cross section.png. The earlier parallel noses emphasized the gap from the front. The balloon centers now curve inward from 19.2 m off center to 13 m at each tip. At the widest section the clear gap shrank from 23 m to 16.4 m. The updated art/twin-hull.svg and deck plans follow the new shape. Reviewed both quarter views, Tower landing and Rappel in review/closer.
+
+Both roof towers keep the original entry and exit positions. After the first return, the next four pairs use the inboard lane. Each flight still has 16 steps. The crew and player passed the stair and rappel regression at 20, 60 and 120 Hz. The shelter shader follows the revised gas cells.
+
+The stable desktop shortcut is current at 0.9.9. Both packaged app.asar files have SHA-256 49A2F626EE6293BD2AFC00C5796508E5CC258C3E790F1B1CFAE501CFBF587497. Full regression, production build and hidden offline Windows candidate passed. See review/099-*.log. Interactive fullscreen remains unverified.
 
 ## 0.9.8 twin envelopes and weather shelter
 
@@ -12,7 +20,7 @@ The player's machinery landing screenshot identified the 115 m side panels and t
 
 The weather shader projects incoming paths back toward envelopes, walks, cabins and canopy. These are simplified shapes, so individual beams and stair treads do not cast separate shadows. Snow has stronger local eddies than rain. Inspect review/twin/Resonance.png and Tower landing.png. The room projection, aperture checks, crew pursuit and rappel clearance have automated coverage in tools/shelter-test.js and tools/levels-test.js. The mission passed at 20, 60 and 120 Hz. Damage is still limited to a shared navigation layer, including on intermediate turns.
 
-The stable desktop shortcut is current at 0.9.8. The candidate and stable app.asar share SHA-256 32FB352CA1E0E716FA330F04C5E041E55C51EDD46E9B3279E59C9CF6EFD56259. The full regression and production build passed. See review/098-test.log, review/098-win.log and review/098-stable.log. Unattended Windows checks run offline in a hidden window. Fullscreen interaction remains a manual check.
+The previous desktop build was 0.9.8. The candidate and stable app.asar share SHA-256 32FB352CA1E0E716FA330F04C5E041E55C51EDD46E9B3279E59C9CF6EFD56259. The full regression and production build passed. See review/098-test.log, review/098-win.log and review/098-stable.log. Unattended Windows checks run offline in a hidden window. Fullscreen interaction remains a manual check.
 
 ## 0.9.7 catwalks and weather
 

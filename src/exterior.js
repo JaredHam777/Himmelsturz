@@ -1,4 +1,4 @@
-import {envelopeBow,envelopeCenter,envelopeCenterY,envelopeLength,envelopePoint,stations} from './envelope.js'
+import {envelopeBow,envelopeCenterAt,envelopeCenterY,envelopeLength,envelopePoint,envelopeProfile,stations} from './envelope.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -54,51 +54,54 @@ export function buildExterior(root) {
     place(parent, geometry, mat, midpoint.x, midpoint.y, midpoint.z, radius, length, radius, orientation)
   }
 
-  // Two complete pressure skins share geometry and retain an open center well.
-  const point=(angle,t,offset=0)=>envelopePoint(angle,t,0,offset)
-  const vertices = [], colors = [], indices = []
-  const along = stations, across = 64
-  for (let j = 0; j <= along; j++) {
-    const t = j / along
-    const panel = Math.floor(t * 29)
-    for (let i = 0; i <= across; i++) {
-      const angle = i / across * Math.PI * 2
-      const gore = Math.floor(i / 4)
-      vertices.push(...point(angle,t).toArray())
-      const shade = .91 + .13 * Math.cos(angle) + .028 * Math.sin(gore * 17.3 + panel * 9.2)
-      colors.push(shade * .94, shade * .98, shade)
-      if (i === across || j === along) continue
-      const a = j * (across + 1) + i, b = a + 1, c = a + across + 1
-      indices.push(a, c, b, b, c, c + 1)
+  // Bend each envelope toward the ship's center at the bow and stern.
+  function buildEnvelope(side){
+    const point=(angle,t,offset=0)=>envelopePoint(angle,t,side,offset)
+    const vertices = [], colors = [], indices = []
+    const along = stations, across = 64
+    for (let j = 0; j <= along; j++) {
+      const t = j / along
+      const panel = Math.floor(t * 29)
+      for (let i = 0; i <= across; i++) {
+        const angle = i / across * Math.PI * 2
+        const gore = Math.floor(i / 4)
+        vertices.push(...point(angle,t).toArray())
+        const shade = .91 + .13 * Math.cos(angle) + .028 * Math.sin(gore * 17.3 + panel * 9.2)
+        colors.push(shade * .94, shade * .98, shade)
+        if (i === across || j === along) continue
+        const a = j * (across + 1) + i, b = a + 1, c = a + across + 1
+        indices.push(a, c, b, b, c, c + 1)
+      }
     }
-  }
-  const skin = new T.BufferGeometry()
-  skin.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  skin.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  skin.setIndex(indices)
-  skin.computeVertexNormals()
+    const skin = new T.BufferGeometry()
+    skin.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    skin.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    skin.setIndex(indices)
+    skin.computeVertexNormals()
 
-  const bindings = []
-  function binding(points, radius) {
-    bindings.push(new T.TubeGeometry(new T.CatmullRomCurve3(points), points.length + 4, radius, 5))
-  }
-  for (let k = 1; k < 29; k++) {
-    const t = k / 29
-    binding(Array.from({length: 65}, (_, i) => point(i / 64 * Math.PI * 2, t, .025)), k % 4 === 0 ? .085 : .042)
-  }
-  for (let i = 0; i < 12; i++){
-    const angle=i*Math.PI/6
-    binding(Array.from({length: 49}, (_, k) => point(angle, .006 + .988 * k / 48, .023)), .065)
-  }
-  const seams=mergeGeometries(bindings)
-  bindings.forEach(geometry => geometry.dispose())
-  for (const side of [-1,1]){
+    const bindings = []
+    function binding(points, radius) {
+      bindings.push(new T.TubeGeometry(new T.CatmullRomCurve3(points), points.length + 4, radius, 5))
+    }
+    for (let k = 1; k < 29; k++) {
+      const t = k / 29
+      binding(Array.from({length: 65}, (_, i) => point(i / 64 * Math.PI * 2, t, .025)), k % 4 === 0 ? .085 : .042)
+    }
+    for (let i = 0; i < 12; i++){
+      const angle=i*Math.PI/6
+      binding(Array.from({length: 49}, (_, k) => point(angle, .006 + .988 * k / 48, .023)), .065)
+    }
+    const seams=mergeGeometries(bindings)
+    bindings.forEach(geometry => geometry.dispose())
     const bladder=new T.Mesh(skin,hull)
     const stitching=new T.Mesh(seams,edging)
-    bladder.position.x=stitching.position.x=side*envelopeCenter
     bladder.name=side<0?'Port gas envelope':'Starboard gas envelope'
     envelope.add(bladder,stitching)
   }
+  for(const side of [-1,1])buildEnvelope(side)
+
+  const station=z=>(z-envelopeBow)/envelopeLength
+  const centerAt=z=>envelopeCenterAt(envelopeProfile(station(z)))
 
   // Tie the envelopes together at selected load stations between the towers.
   for (const z of [-44,-5,16,43]){
@@ -184,19 +187,19 @@ export function buildExterior(root) {
       place(gondola, box, gunmetal, side * 16.48, -1.13, z, .29, .43, .65)
       place(gondola, box, amber, side * 16.64, -1.12, z, .045, .125, .49)
     }
-    for (const z of [-26, -9, 21, 33]) {
+    for (const z of [-26, -9, 21, 38]) {
       const x = Math.abs(z) < 23 ? 13.8 : 3.6
       strut(fittings, gunmetal, new T.Vector3(side * x, 3.65, z),
-        new T.Vector3(side * 19.2, 9.5, z + 1.3), .2, box)
+        envelopePoint(Math.PI,station(z+1.3),side,-.2), .2, box)
       strut(fittings, edging, new T.Vector3(side * x, 3.65, z),
-        new T.Vector3(side * 18.5, 9.5, z - 1.7), .09)
+        envelopePoint(Math.PI+side*.15,station(z-1.7),side,-.2), .09)
     }
   }
 
   function tailFin(side, rotation, vertical = true) {
     // Extrusion lies in the span/fore-aft plane. Rotate its span around the hull axis.
     const hinge = new T.Group()
-    hinge.position.set(side*envelopeCenter,envelopeCenterY,0)
+    hinge.position.set(side*centerAt(56.9),envelopeCenterY,0)
     hinge.rotation.z = rotation
     fittings.add(hinge)
     const outline = vertical
@@ -218,13 +221,13 @@ export function buildExterior(root) {
     tailFin(side,0)
     tailFin(side,Math.PI)
     tailFin(side,-side*Math.PI/2,false)
-    place(fittings,sphere,white,side*envelopeCenter,envelopeCenterY,67.3,.22,.22,.34)
-    place(fittings,sphere,red,side*envelopeCenter,30.8,56.9,.17,.19,.19)
+    place(fittings,sphere,white,side*centerAt(67.3),envelopeCenterY,67.3,.22,.22,.34)
+    place(fittings,sphere,red,side*centerAt(56.9),30.8,56.9,.17,.19,.19)
   }
 
   const rotors = []
-  function nacelle(side, z, x, y) {
-    x *= side
+  function nacelle(side, z, y) {
+    const x=side*(centerAt(z)+3.5)
     const diameter = 1.5
     place(fittings, sphere, plating, x, y, z, diameter, 1.11, 3.65)
     place(fittings, sphere, dark, x, y, z + 1.8, diameter * .91, 1.02, 2.08)
@@ -238,9 +241,9 @@ export function buildExterior(root) {
     }
     for (const offset of [-1.85, 1.8]) {
       strut(fittings, gunmetal, new T.Vector3(x - side * .58, y + .53, z + offset),
-        new T.Vector3(x - side * 4.1, 14, z + offset + .9), .52, box)
+        envelopePoint(Math.PI-side*.3,station(z+offset+.9),side,-.25), .52, box)
       strut(fittings, edging, new T.Vector3(x - side * .61, y + .47, z + offset),
-        new T.Vector3(x - side * 5.0, 14, z - offset), .125)
+        envelopePoint(Math.PI+side*.18,station(z-offset),side,-.15), .125)
     }
     const rotor = new T.Group()
     rotor.position.set(x, y, z + 4.08)
@@ -260,8 +263,8 @@ export function buildExterior(root) {
   }
 
   for (const side of [-1, 1]) {
-    nacelle(side, -17, 25.5, 5.2)
-    nacelle(side, 29.8, 25, 5.4)
+    nacelle(side, -17, 5.2)
+    nacelle(side, 29.8, 5.4)
   }
 
   for (const {parent, geo, mat, matrices} of batches.values()) {

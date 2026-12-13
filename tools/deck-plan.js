@@ -1,5 +1,6 @@
 import {writeFile} from 'node:fs/promises'
 import {portals,stairs,heights} from '../src/world.js'
+import {envelopeCenter,envelopeHalfGap,envelopePoint,envelopeRadiusX,envelopeRadiusY} from '../src/envelope.js'
 const ink='#d6eef7',sub='#91bfce',bg='#071e30',gold='#f8be68',mint='#64e5cf',pathColor='#235875'
 const rect=(x,y,w,h,c='none',s='none',r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="${s}" rx="${r}"/>`
 const line=(d,s=sub,w=1,c='none')=>`<path d="${d}" stroke="${s}" stroke-width="${w}" fill="${c}"/>`
@@ -9,6 +10,14 @@ const group=(transform,inner)=>`<g transform="${transform}">${inner}</g>`
 const defs=`<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">${line('M20 0H0V20','#18384b',.7)}</pattern><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">${line('M0 8L8 0','#25465a')}</pattern></defs>`
 const svg=(w,h,body)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${defs}${rect(0,0,w,h,bg)}${rect(0,0,w,h,'url(#grid)')}${body}</svg>`
 const route=(d,w=40)=>line(d,'#95c2d1',w+3)+line(d,pathColor,w)
+function balloonOutline(side){
+ const samples=Array.from({length:49},(_,i)=>(1-Math.cos(Math.PI*i/48))/2)
+ const points=[
+   ...samples.map(t=>envelopePoint(-Math.PI/2,t,side)),
+   ...samples.reverse().map(t=>envelopePoint(Math.PI/2,t,side))
+ ]
+ return 'M'+points.map(({x,z})=>`${(10*x).toFixed(1)} ${(10*z).toFixed(1)}`).join('L')+'Z'
+}
 function plan(id){
  const main=id==='main',roof=id==='roof'
  let a=''
@@ -35,7 +44,7 @@ function plan(id){
    for(const g of portals.filter(g=>g.id!=='engine'))a+=group(`translate(${10*g.x} ${10*g.z}) rotate(${-g.angle*180/Math.PI})`,rect(-14,-2.5,28,5,gold))
  }else{
    if(roof)for(const side of [-1,1]){
-     a+=group(`scale(${side} 1)`,line('M220 -532C151 -530 115 -268 115 0C115 263 154 546 220 607C286 546 325 263 325 0C325 -268 289 -530 220 -532Z','#436881',1.8,'url(#hatch)'))
+     a+=line(balloonOutline(side),'#436881',1.8,'url(#hatch)')
    }
    a+=rect(-80,-120,160,360,pathColor,ink)
    for(const y of [-80,80])a+=rect(-40,y,80,120,'url(#hatch)',ink)
@@ -58,18 +67,21 @@ function plan(id){
  if(!main&&!roof)for(const g of portals.filter(g=>g.id==='engine'))a+=group(`translate(${10*g.x} ${10*g.z}) rotate(${-g.angle*180/Math.PI})`,rect(-14,-2,28,4,gold))
  for(const s of [-1,1])for(const side of [-1,1]){
    if(!main&&roof!==(side<0))continue
-   const flight=stairs.find(stair=>stair.dir===s&&Math.sign(stair.outer)===side)
+   const tower=stairs.filter(stair=>stair.dir===s&&Math.sign(stair.outer)===side)
+   const flight=roof?tower.at(-1):tower[0]
    const color=side<0?gold:mint,start=flight.start*10,end=flight.end*10
-   const width=54,run=end-start
-   let stair=rect(54,start,width,run+26,bg,color)+rect(78,start,6,run,color)
+   const x=Math.min(Math.abs(flight.outer),Math.abs(flight.inner))*10-12
+   const run=end-start
+   let stair=rect(x,start,54,run+26,bg,color)+rect(x+24,start,6,run,color)
    for(let i=1;i<flight.steps;i++){
      const d=start+run*i/flight.steps
-     stair+=line('M55 '+d+'h23m6 0h23',color,.9)
+     stair+=line(`M${x+1} ${d}h23m6 0h23`,color,.9)
    }
-   stair+=rect(main?84:54,15,24,start-15,pathColor,color)
+   const entrance=Math.abs(main?flight.outer:flight.inner)*10
+   stair+=rect(entrance-12,15,24,start-15,pathColor,color)
    a+=group(`translate(0 ${60+160*s}) scale(${side} ${s})`,stair)
-   if(side<0)a+=text(-81,60+160*s+s*(end+14)+4,'×'+flight.pairs,12,color)
-   a+=text(side*(main?96:66),60+160*s+5,side<0?'R':'B',13,color)
+   if(roof)a+=text(-x-27,60+160*s+s*(end+14)+4,'×'+(flight.pairs-1),12,color)
+   a+=text(side*entrance,60+160*s+5,side<0?'R':'B',13,color)
  }
  if(roof||main){
    const x=roof?-74:-160
@@ -79,7 +91,7 @@ function plan(id){
 }
 let sheet=text(52,60,'HIMMELSTURZ',38,ink,'start')+text(52,92,'GENERAL ARRANGEMENT    /    PASSENGER AIRSHIP    •    1947',17,sub,'start')+text(1546,63,'03   /   DECK PLANS',23,gold,'end')+text(1546,92,'BOW ↑     •     PORT LEFT     •     STARBOARD RIGHT',15,sub,'end')
 for(const [i,id] of ['lower','main','roof'].entries()){
- const scale=[1.77,.92,.72][i],x=280+i*520,cy=[492,591,570][i],drawing=plan(id)
+ const scale=[1.77,.92,.59][i],x=280+i*520,cy=[492,591,652][i],drawing=plan(id)
  const title=['01   MACHINERY','02   MAIN DECK','03   OPEN ROOF'][i]
  sheet+=rect(x-243,122,486,961,'#061d2c55','#4e768b',5)+text(x,164,title,23)
  sheet+=group(`translate(${x} ${cy+16}) scale(${scale})`,drawing)
@@ -90,18 +102,20 @@ for(const [i,id] of ['lower','main','roof'].entries()){
 sheet+=text(260,1126,'R    Roof tower · 10 flights',20,gold)+text(582,1126,'B    Basement stairs',20,mint)+text(951,1126,'━    Paid door',20,gold)+text(1340,1126,'E    Rappel to port',20)
 sheet+=rect(37,1162,1526,214,'#0a263b','#50768a')
 sheet+=text(65,1200,'TRANSVERSE SECTION',18,ink,'start')+text(65,1226,'Looking toward the bow',16,sub,'start')
-for(const [x,label] of [[444,'PORT CELL'],[840,'STARBOARD CELL']]){
- sheet+=`<ellipse cx="${x}" cy="1272" rx="96" ry="75" fill="url(#hatch)" stroke="${sub}" stroke-width="2"/>`
+const sectionScale=6.8
+for(const [side,label] of [[-1,'PORT CELL'],[1,'STARBOARD CELL']]){
+ const x=642+side*envelopeCenter*sectionScale
+ sheet+=`<ellipse cx="${x}" cy="1272" rx="${envelopeRadiusX*sectionScale}" ry="${envelopeRadiusY*sectionScale}" fill="url(#hatch)" stroke="${sub}" stroke-width="2"/>`
  sheet+=text(x,1277,label,15,sub)
 }
 sheet+=line('M400 1308L460 1340H824L884 1308',sub,3)
 for(const [y,x,w,c,name] of [[1190,543,198,gold,'+'+heights.roof+' m'],[1327,500,284,ink,'0 m'],[1355,556,172,mint,'−6 m']]){
  sheet+=rect(x,y-3,w,6,c)+text(700,y-8,name,14,c,'end')
 }
-sheet+=line('M559 1327'+Array.from({length:5},()=> 'l70 -13.7 -70 -13.7').join(''),gold,3)
+sheet+=line('M576 1327l42 -13.7 -21 -13.7'+Array.from({length:4},()=> 'l20.5 -13.7 -20.5 -13.7').join(''),gold,3)
 sheet+=line('M716 1327l-25 14 25 14',mint,3)
 sheet+=line('M646 1227L665 1203H974L990 1230',sub,1.1)+text(1020,1235,'Open stair tower between both cells',17,ink,'start')
-sheet+=text(1020,1265,'Ten flights per tower',16,sub,'start')
+sheet+=text(1020,1265,`${(2*envelopeHalfGap).toFixed(1)} m between balloons`,16,sub,'start')
 sheet+=text(1020,1291,'Sixteen treads per flight',16,sub,'start')
 sheet+=text(1020,1326,'Two towers connect the roof and main deck',16,sub,'start')
 await writeFile('art/three-decks.svg',svg(1600,1400,sheet))

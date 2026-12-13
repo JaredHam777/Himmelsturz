@@ -43,8 +43,10 @@ export function buildRoof(root){
     box(structure,0,-.282,z,7.8,.15,8)
     for(let offset=-3.75;offset<4;offset+=.5)box(grooves,0,.002,z+offset,7.76,.004,.023)
     for(const x of [-2.7,2.7]){
-      box(structure,x,-1.17,z,.22,.2,8)
-      for(const dz of [-2,2])box(structure,x,-.74,z+dz,.24,.86,.34)
+      // The top flight passes under the port edge of each lookout.
+      const drop=x<0?.55:1.17
+      box(structure,x,-drop,z,.22,.2,8)
+      if(x>0)for(const dz of [-2,2])box(structure,x,-.74,z+dz,.24,.86,.34)
     }
     box(structure,0,-1.17,z+(z<0?4:-4),15,.2,.24)
     for(const x of [-3.68,3.68])for(const dz of [-2.75,0,2.75])box(paint,x,.006,z+dz,.15,.01,1.35)

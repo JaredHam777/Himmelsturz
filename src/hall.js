@@ -176,7 +176,7 @@ export async function hall(scene,materials=catwalkMaterials()){
       lamp(x,2.2,z+t*.62)
     }
   }
-  box(black,0,18,4,17,.4,30)
+  box(black,0,18,4,15.8,.4,30)
 
 
   function lamp(x,y,z){

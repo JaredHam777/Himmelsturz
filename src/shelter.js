@@ -1,4 +1,4 @@
-import {envelopeCenter,envelopeRadiusX,envelopeRadiusY,envelopeCenterY,envelopeBow,envelopeLength} from './envelope.js'
+import {envelopeCenter,envelopeTipCenter,envelopeRadiusX,envelopeRadiusY,envelopeCenterY,envelopeBow,envelopeLength} from './envelope.js'
 
 const scalar=n=>n.toFixed(4)
 
@@ -19,28 +19,37 @@ export const shelterShader=`
     float t=clamp((z-(${scalar(envelopeBow)}))/${scalar(envelopeLength)},0.,1.);
     return pow(max(0.,sin(3.14159265*(t+.20*t*(1.-t)))),.32+.13*t);
   }
+  float envelopeCenterAt(float profile,float side){
+    return side*mix(${scalar(envelopeTipCenter)},${scalar(envelopeCenter)},profile);
+  }
   float balloonShelter(vec3 p,vec3 ray,float side){
     vec2 radius=vec2(${scalar(envelopeRadiusX)},${scalar(envelopeRadiusY)});
-    vec3 q=p-vec3(side*${scalar(envelopeCenter)},${scalar(envelopeCenterY)},0.);
-    vec2 point=q.xy/radius;
+    float local=envelopeProfile(p.z);
+    vec2 point=vec2(p.x-envelopeCenterAt(local,side),p.y-${scalar(envelopeCenterY)})/radius;
+    if(dot(point,point)<local*local)return 0.;
+
     vec2 upstream=ray.xy/radius;
-    float projected=max(0.,-dot(point,upstream)/dot(upstream,upstream));
+    float near=0.,far=1.e5;
     if(abs(ray.z)>.0001){
       float bow=(${scalar(envelopeBow)}-p.z)/ray.z;
       float stern=(${scalar(envelopeBow+envelopeLength)}-p.z)/ray.z;
-      float end=max(bow,stern);
-      if(end<0.)return 1.;
-      projected=clamp(projected,max(0.,min(bow,stern)),end);
+      far=max(bow,stern);
+      if(far<0.)return 1.;
+      near=max(0.,min(bow,stern));
     }
-    // Look for a hit across the rounded cross section. The tapered ends
-    // narrow the shadow by the same profile used for the rendered fabric.
-    vec2 crossSection=point+projected*upstream;
-    float cover=envelopeProfile(p.z+ray.z*projected);
-    float core=sqrt(dot(crossSection,crossSection));
-    float local=envelopeProfile(p.z);
-    if(dot(point,point)<local*local)return 0.;
-    if(cover<.02)return 1.;
-    return smoothstep(cover-.06,cover+.07,core);
+    // Check the closest approach again using the centerline at that station.
+    // Both the lateral offset and the tapered radius follow the visible skin.
+    float projectionScale=max(dot(upstream,upstream),.00001);
+    float projected=clamp(-dot(point,upstream)/projectionScale,near,far);
+    float exposure=1.;
+    for(int pass=0;pass<2;pass++){
+      float cover=envelopeProfile(p.z+ray.z*projected);
+      vec2 shiftedPoint=vec2(p.x-envelopeCenterAt(cover,side),p.y-${scalar(envelopeCenterY)})/radius;
+      float core=length(shiftedPoint+projected*upstream);
+      if(cover>.02)exposure=min(exposure,smoothstep(cover-.06,cover+.07,core));
+      projected=clamp(-dot(shiftedPoint,upstream)/projectionScale,near,far);
+    }
+    return exposure;
   }
   float cabinShelter(vec3 p,vec3 inverseRay,vec3 lo,vec3 hi){
     if(all(greaterThanEqual(p,lo))&&all(lessThanEqual(p,hi)))return 0.;

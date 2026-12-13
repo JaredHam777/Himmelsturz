@@ -4,12 +4,32 @@ import {game} from '../src/game.js'
 import {altitude,stairs,heights} from '../src/world.js'
 import {buildStairs} from '../src/stairs.js'
 
-import {envelopeHalfGap,envelopeCenter,envelopeRadiusX,envelopeCenterY,envelopeRadiusY} from '../src/envelope.js'
+import {envelopeBow,envelopeLength,envelopePoint} from '../src/envelope.js'
+import {boomX} from '../src/rappel.js'
+
+function clearsEnvelope(x,y,z){
+  const station=(z-envelopeBow)/envelopeLength
+  if(station<=0||station>=1)return true
+  const crown=envelopePoint(0,station,1),shoulder=envelopePoint(Math.PI/2,station,1)
+  const radiusX=shoulder.x-crown.x,radiusY=crown.y-shoulder.y
+  return ((Math.abs(x)-crown.x)/radiusX)**2+((y-shoulder.y)/radiusY)**2>1
+}
 
 for(const s of stairs){
   assert.equal(s.steps,16)
-  assert(Math.max(Math.abs(s.outer),Math.abs(s.inner))+1.5<envelopeHalfGap)
   assert.equal(s.pairs,s.to==='roof'?5:1)
+  // Check the width of the travel lanes and turn, including standing headroom.
+  const verify=(x,u,floor)=>{
+    const edge=Math.abs(x)+1.5,z=s.z+s.dir*u
+    for(let y=floor;y<=floor+2.7;y+=.1){
+      assert(clearsEnvelope(edge,y,z),s.id+' overlaps a balloon at '+[edge,y,z])
+    }
+  }
+  for(const x of [s.outer,s.inner]){
+    for(let u=2;u<=s.end;u+=.1)verify(x,u,altitude(s.id,{x,z:s.z+s.dir*u}))
+  }
+  for(let u=s.end;u<=s.end+2.6;u+=.1)verify(
+    Math.max(Math.abs(s.inner),Math.abs(s.outer)),u,(s.base+s.high)/2)
 }
 const input={},ui={}
 const el=id=>ui[id]??={style:{},hidden:true}
@@ -84,8 +104,7 @@ function step(){
   assert(run.active&&!run.dying,trace())
   assert(distance(before,pos)<(onRope?18:7.01)*dt,'Player teleported horizontally: '+trace())
   assert(Math.abs(before.y-pos.y)<(onRope?15:5)*dt+.07,'Player teleported vertically: '+trace())
-  if(onRope)assert(((pos.x+envelopeCenter)/envelopeRadiusX)**2+
-    ((pos.y-envelopeCenterY)/envelopeRadiusY)**2>1,'Rappel intersected port balloon: '+trace())
+  if(onRope)assert(clearsEnvelope(pos.x,pos.y,pos.z),'Rappel intersected port balloon: '+trace())
   if(crewBefore){
     const body=opener.position
     assert(Math.abs(crewBefore.y-body.y)<4*dt+.01,'Crew teleported vertically: '+trace())
@@ -123,14 +142,13 @@ async function pauseResume(){
 }
 
 async function walkStairs(stair,returning=false,checkPause=false){
-  const {outer,inner,z,dir,to}=stair
-  const from=returning?inner:outer,destination=returning?outer:inner
+  const {z,dir,to}=stair
   const points=run.points,before=wave()
-  walk(from,z)
   const tower=stairs.filter(s=>s.dir===dir&&s.to===to)
   if(returning)tower.reverse()
-  for(const [i,{id,start,end,base,high}] of tower.entries()){
-    if(i)walk(from,z+dir*3.3)
+  for(const [i,{id,start,end,base,high,outer,inner}] of tower.entries()){
+    const from=returning?inner:outer,destination=returning?outer:inner
+    walk(from,i?z+dir*3.3:z)
     const y0=pos.y
     walk(from,z+dir*(start+end)/2)
     assert.equal(run.level,id,trace())
@@ -158,7 +176,7 @@ async function rappel(){
   tap('KeyE')
   assert.equal(run.rappel,0,'Rappel did not start: '+trace())
   const y0=pos.y,points=run.points,health=hp(),before=wave()
-  until(()=>pos.x< -33,3,'Player did not clear the side of the ship')
+  until(()=>pos.x<boomX+1.5,3,'Player did not clear the side of the ship')
   assert(pos.y>y0-5,'Player dropped before clearing the ship: '+trace())
   await pauseResume()
   key('KeyW',true)

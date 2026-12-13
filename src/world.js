@@ -11,7 +11,9 @@ export const stairs=[-1,1].flatMap(dir=>['roof','lower'].flatMap(to=>{
   const roof=to==='roof',side=roof?-1:1,pairs=roof?5:1
   return Array.from({length:pairs},(_,index)=>({
     id:to+dir+':'+index,to,dir,index,pairs,z:6+16*dir,steps:16,
-    outer:9.6*side,inner:6.6*side,start:roof?4.6:2,end:roof?9.2:6.6,
+    // The lowest pair starts at the gallery. Above the first return,
+    // climb on the inboard side of the same lane to clear the gas cell.
+    outer:roof&&index>0?-3.6:9.6*side,inner:6.6*side,start:roof?4.6:2,end:roof?9.2:6.6,
     base:heights[to]*index/pairs,high:heights[to]*(index+1)/pairs,
     order:2*index+1
   }))
