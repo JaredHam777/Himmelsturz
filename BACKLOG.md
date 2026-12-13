@@ -3,7 +3,7 @@
 Work top to bottom unless a regression needs priority. Keep one lead reviewer and use GPT-6.2 Sol for separate implementation tasks. Mark completed items with their evidence. Each cycle should deliver a tested improvement and leave a small handoff.
 
 - [x] First cycle. Clarify radio misses and interrupted lounge defense. Test door topology, pursuit, motion and hidden packaged rendering.
-- [ ] Movement and character weight. Compare first-person jumping and recovery against fixed landmarks. Improve the weak distinction between ascent, impact and rest. Inspect foot contact and the transition from a stagger into a fall from two angles. Save before and after motion sheets.
+- [x] Movement and character weight. See 0.9.2 in MILESTONES.md and review/Motion.png. Compare first-person jumping and recovery against fixed landmarks. Improve the weak distinction between ascent, impact and rest. Inspect foot contact and the transition from a stagger into a fall from two angles. Save before and after motion sheets.
 - [ ] Threat readability. Test first-time exploration and erratic backtracking. Record the time from hatch warning to arrival, check simultaneous approaches through doors and fix any untelegraphed arrivals.
 - [ ] Economy and progression. Compare starter-only, early-shop and early-door runs. Report time to purchases, blocked interactions, resource shortages, completion and death. Address dominant choices and unclear rewards without removing the emergency supply.
 - [ ] Ship atmosphere. Check sky motion through cabin windows, fog changes across thresholds and legibility of fixtures in combat. Improve the weakest view against the original concept. Keep directional signs readable.

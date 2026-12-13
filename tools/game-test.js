@@ -2,6 +2,7 @@
 // Only browser event delivery, DOM output, sound and pointer lock are simulated.
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {createCrew} from '../src/crew.js'
 import {game} from '../src/game.js'
 import {gates,navigation,zone} from '../src/world.js'
 import {guns} from '../src/arsenal.js'
@@ -36,6 +37,36 @@ for(const [x,z,tx,tz,deck] of [
 nav.open.clear()
 assert(!nav.clear({x:0,z:24},{x:0,z:-7}),'blocked by tower')
 assert(!nav.clear({x:0,z:33},{x:0,z:39}),'reset relocks lab')
+
+// Inspect actual surfaces, including hands and head, independent of the rig's
+// contact solver. Exclude the projected shadow, which always sits on the deck.
+for(const variant of [0,1,2]){
+  const actor=createCrew(variant)
+  const point=new T.Vector3()
+  for(const critical of [false,true]){
+    actor.userData.animate(.61+variant*.43,1)
+    for(const progress of [.08,.2,.4,.56,.68,.8,1]){
+      actor.userData.collapse(progress,{x:variant-1,z:-1},critical)
+      actor.updateMatrixWorld(true)
+      let floor=Infinity
+      actor.traverse(mesh=>{
+        if(!mesh.isMesh||!mesh.visible||mesh.name==='deck contact')return
+        const vertices=mesh.geometry.attributes.position
+        for(let i=0;i<vertices.count;i++){
+          point.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld)
+          floor=Math.min(floor,point.y)
+        }
+      })
+      assert(Math.abs(floor)<.005,'Crew '+variant+' deck gap at '+progress+': '+floor)
+    }
+    actor.userData.animate(0,1)
+    for(const name of ['foot-1','foot1']){
+      const {y,z}=actor.getObjectByName(name).rotation
+      assert(Math.abs(y)+Math.abs(z)<1e-6,'Reused ankle still twisted')
+    }
+    assert(actor.getObjectByName('coat').parent.position.length()<1e-6,'Reused rig still displaced')
+  }
+}
 
 const events={},dom={},calls=[]
 const el=id=>dom[id]??={style:{},hidden:false}
@@ -79,6 +110,22 @@ async function fresh(){
   assert.equal(run.opened.size,0)
   assert.equal(score(),0)
   assert.match(hud(),/WAVE 1.*100 HP.*5 LEFT/)
+}
+
+// The same elapsed time must produce the same jump across refresh rates.
+for(const hz of [20,60,120]){
+  await fresh()
+  press('Space')
+  release('Space')
+  const startCalls=calls.length
+  for(let frame=1;frame<=hz;frame++){
+    run.update(1/hz)
+    const t=frame/hz
+    const height=Math.max(0,5.65*t-8*t*t)
+    assert(Math.abs(run.equipment.jumpHeight-height)<1e-6,'Jump height drift at '+hz+' Hz, '+t+' s')
+    assert.equal(run.equipment.airborne,height>0)
+  }
+  assert.equal(calls.slice(startCalls).filter(([name])=>name==='step').length,1,'One landing sound per jump')
 }
 
 await fresh()

@@ -482,8 +482,10 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     steps+=travelled*(sprint?2.12:2.5)
     if(!jumpHeight&&Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(deck==='lounge'||deck==='bridge',sprint)
     if(verticalSpeed||jumpHeight){
-      verticalSpeed-=16*dt
-      jumpHeight=Math.max(0,jumpHeight+verticalSpeed*dt)
+      // Integrate the whole arc using the average speed during the frame.
+      const nextSpeed=verticalSpeed-16*dt
+      jumpHeight=Math.max(0,jumpHeight+(verticalSpeed+nextSpeed)*.5*dt)
+      verticalSpeed=nextSpeed
       if(!jumpHeight){verticalSpeed=0;audio.step(false,true)}
     }
     pos.y=1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)

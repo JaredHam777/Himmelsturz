@@ -22,7 +22,7 @@ try{
     const width=300,height=169,gap=10,margin=22,rowHeight=height+53,header=72
     const canvas=document.querySelector('canvas')
     canvas.width=5*width+4*gap+2*margin
-    canvas.height=header+5*rowHeight+8
+    canvas.height=header+7*rowHeight+8
     const ctx=canvas.getContext('2d',{willReadFrequently:true})
     ctx.fillStyle='#111921'
     ctx.fillRect(0,0,canvas.width,canvas.height)
@@ -34,7 +34,7 @@ try{
     label('Himmelsturz  /  Motion review',margin,33,'bold 25px system-ui','#f3f6f8')
     label('Production rig and Dienst 44 viewmodel · Timings relative to each action',margin,54,'14px system-ui','#acb9c4')
 
-    const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+    const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
     renderer.toneMapping=T.ACESFilmicToneMapping
     renderer.toneMappingExposure=1.13
     const sample=document.createElement('canvas')
@@ -42,7 +42,9 @@ try{
     sample.height=height
     const sampleCtx=sample.getContext('2d',{willReadFrequently:true})
     let source=[0,0,width,height]
+    let background
     function pixels(){
+      if(background)sampleCtx.drawImage(background,0,0)
       sampleCtx.drawImage(renderer.domElement,...source,0,0,width,height)
       return sampleCtx.getImageData(0,0,width,height)
     }
@@ -71,6 +73,9 @@ try{
     const camera=new T.OrthographicCamera(-1.97,1.97,1.11,-1.11,.1,40)
     camera.position.set(4,2.85,3.1)
     camera.lookAt(0,.82,0)
+    const sideCamera=camera.clone()
+    sideCamera.position.set(4,1.3,0)
+    sideCamera.lookAt(0,.82,0)
     const ground=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({color:0x353f47,roughness:1}))
     ground.rotation.x=-Math.PI/2
     const grid=new T.GridHelper(20,40,0x404c57,0x374450)
@@ -82,21 +87,25 @@ try{
     const crew=createCrew(0)
     stage.add(ground,grid,key,rim,new T.HemisphereLight(0xb4c8df,0x797885,1.65),crew)
     renderer.setSize(width,height)
-    function crewRow(index,title,times,notes,pose){
+    renderer.setClearColor(0x000000,1)
+    function crewRows(index,title,sideIndex,times,notes,pose){
       const put=row(index,title)
+      const putSide=row(sideIndex,`${title}  /  Side view`)
       return times.map((time,column)=>{
         pose(time)
         renderer.render(stage,camera)
         const frame=pixels()
         put(column,notes[column],time,frame)
+        renderer.render(stage,sideCamera)
+        putSide(column,notes[column],time,pixels())
         return frame
       })
     }
-    const gait=crewRow(0,'Crew walk',[0,.25,.5,.75,1],['Push off','Reach','Pass','Swing','Reach'],
+    const gait=crewRows(0,'Crew walk',5,[0,.25,.5,.75,1],['Push off','Reach','Pass','Swing','Reach'],
       time=>crew.userData.animate(time,1))
     for(let i=1;i<gait.length;i++)change(`Crew stride ${i}`,gait[i-1],gait[i],130)
     const fallDuration=1.18
-    const fall=crewRow(1,'Crew collapse',[0,.233,.467,.7,1.167],['Hit','Buckle','Drop','Contact','Settle'],
+    const fall=crewRows(1,'Crew collapse',6,[0,.233,.467,.7,1.167],['Hit','Buckle','Drop','Contact','Settle'],
       time=>crew.userData.collapse(time/fallDuration,{x:0,z:-1}))
     for(let i=1;i<fall.length;i++)change(`Crew collapse ${i}`,fall[i-1],fall[i],130)
 
@@ -115,9 +124,28 @@ try{
     }
     const dt=1/60
     renderer.setSize(640,360)
-    renderer.setClearColor(0x354754)
+    renderer.setClearAlpha(0)
     // Keep native game framing and enlarge the lower right of the viewport.
     source=[302,170,338,190]
+    background=document.createElement('canvas')
+    background.width=width
+    background.height=height
+    const backdrop=background.getContext('2d')
+    backdrop.fillStyle='#354754'
+    backdrop.fillRect(0,0,width,height)
+    backdrop.strokeStyle='#435764'
+    backdrop.beginPath()
+    for(const y of [55,69,88,115,153]){
+      backdrop.moveTo(0,y+.5)
+      backdrop.lineTo(width,y+.5)
+    }
+    for(const x of [-470,-300,-130,40,210,380,550,720]){
+      backdrop.moveTo(100+(x-100)*.18,55)
+      backdrop.lineTo(x,height)
+    }
+    backdrop.stroke()
+    backdrop.strokeStyle='#687c88'
+    backdrop.strokeRect(31.5,21.5,23,33)
     const advance={getSize:size=>renderer.getSize(size),clearDepth(){},render(){}}
     function viewmodel(draw,state){
       renderer.clear()
@@ -158,6 +186,7 @@ try{
     const jumpFrames=[0,6,21,29,39]
     const jumpLabels=['Ready','Rising','Near apex','Descending','Approach']
     const landingFrames=[0,3,7,14,30]
+    let apex
     let touchdown,lastAir,impact,highest=0
     for(let frame=0;frame<=120;frame++){
       if(frame===1)input('Space')
@@ -185,6 +214,8 @@ try{
         jumpRow(jumpColumn,jumpLabels[jumpColumn],frame*dt,image)
         if(frame&&!state.airborne)throw Error(`Jump sample ${frame} was grounded`)
         if(jumpColumn===1||jumpColumn===3)change(`Jump against matched idle ${jumpColumn}`,image,reference,175)
+        if(jumpColumn===2)apex=image
+        if(jumpColumn===3)change('Jump apex against descent',apex,image,5000)
       }
       if(landColumn>=0){
         landRow(landColumn,['Contact','Rebound','Rebound','Recovery','Rest'][landColumn],(frame-touchdown)*dt,image)
@@ -209,6 +240,7 @@ try{
   await mkdir('review',{recursive:true})
   await writeFile('review/Motion.png',Buffer.from(sheet,'base64'))
   console.log(`Motion passed ${Object.keys(checks).length} rendered pose comparisons. See review/Motion.png`)
+  console.log(`Jump apex vs. descent: ${checks['Jump apex against descent']} changed pixels`)
 }finally{
   await browser?.close()
   await server.close()

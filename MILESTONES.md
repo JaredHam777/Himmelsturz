@@ -19,7 +19,13 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 3. Run `node tools/desktop.js airship 11,12,13,14,15,16,23,24`. Compare the PNGs with [the deck concept](art/decks.png) and [the radio and lab concept](art/cabins.png). Inspect the exit views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
 
-## 0.9.1 onboard review � 2026-12-12
+## 0.9.2 movement and contact · 2026-12-13
+
+At 20 Hz the old jump fell short by 14 cm at 350 ms. The controller now integrates average vertical speed. The regression covers 20, 60 and 120 Hz and one landing sound per jump. The same 350 ms and 483 ms studio crops differed by 4,383 pixels before and 6,109 after. Inspection shows the arms drawn in higher at the apex and braced lower on descent. The count measures separation between poses. Realism needs human review.
+
+The 35-frame motion sheet includes side views of walking and falling. A 12,120-pose probe found up to 39.3 mm of deck penetration before contact correction and 3.7 mm after. The remaining error occurs in the initial blend. Gameplay tests sample visible mesh surfaces through each fall and check reused ankles. Assess the landing rebound in play.
+
+## 0.9.1 onboard review · 2026-12-12
 
 The route test now deliberately misses a signal and interrupts a lounge defense. It verifies the reset, returns, survives a complete wave and visits the lab. The three rates reached wave 6 in 116, 109 and 113 simulated seconds. The new route includes an extra wave, so its durations are not directly comparable to 0.9.0.
 

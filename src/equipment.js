@@ -379,7 +379,7 @@ export function createEquipment(){
     [.46,-.57,.53,-.18,.44,.32],
     [1.26,-.16,.38,-.28,.53,.48]
   ]
-  let stride=0,run=0,lift=0,landing=0,phase=0,wasAirborne=false,last=0,current=starter
+  let stride=0,run=0,lift=0,landingAge=Infinity,phase=0,wasAirborne=false,last=0,current=starter
   return function draw(renderer,{
     gunId=0,ads=0,moving=false,pulseAge=Infinity,time=0,reloadProgress=1,reloading=false,
     sprinting=false,airborne=false,verticalSpeed=0,jumpHeight=0,meleeAge=Infinity
@@ -397,13 +397,14 @@ export function createEquipment(){
     camera.updateProjectionMatrix()
     const {lerp:mix,smoothstep:smooth,damp,clamp}=T.MathUtils
     const dt=clamp(time-last,0,.1)
-    if(time<last){stride=run=lift=landing=phase=0;wasAirborne=false}
+    if(time<last){stride=run=lift=phase=0;landingAge=Infinity;wasAirborne=false}
     last=time
     stride=damp(stride,(moving||sprinting)&&!airborne?1:0,11,dt)
     run=damp(run,sprinting&&!airborne?1:0,9,dt)
     lift=damp(lift,airborne?clamp(verticalSpeed/6,-1,1):0,16,dt)
-    if(wasAirborne&&!airborne)landing=1
-    else landing=damp(landing,0,13,dt)
+    if(airborne)landingAge=Infinity
+    else if(wasAirborne)landingAge=0
+    else landingAge+=dt
     wasAirborne=airborne
     phase+=dt*(7.85+run*4.6)
     const sway=stride*Math.sin(phase)
@@ -435,18 +436,23 @@ export function createEquipment(){
     const y=-5+1.565*scale
     const heading=Math.atan2(x,10.2)
     const incline=Math.atan2(-y-.32*scale,10.2)
-    const jump=lift*.163+landing*.398+clamp(jumpHeight,0,1)*.086
+    // Tuck the grip near the apex, then extend it as the deck approaches.
+    const brace=smooth(-lift,.035,.34)
+    const tuck=smooth(jumpHeight,.24,.89)*(1-brace)
+    const landing=1-smooth(landingAge,0,.105)-
+      .28*smooth(landingAge,.06,.135)*(1-smooth(landingAge,.135,.32))
     arm.rotation.set(
       mix(incline,.02,aim)+kick*mix(.151,.044,aim)*distance+dip*tilt+.21*rebound+
-        hip*(bob*(.009+.016*run)-.072*run-.28*jump)+armBack*.19-.14*swipe,
-      mix(heading,0,aim)+hip*(sway*(.017+.036*run)+.069*run)+dip*drift*.211+swipe*.341-armBack*.17,
-      hip*(-.036+(.026+.074*run)*sway+.039*kick-.179*run+.099*lift)+
+        hip*(bob*(.009+.016*run)-.072*run-.046*lift+.142*tuck-.12*brace-.155*landing)+armBack*.19-.14*swipe,
+      mix(heading,0,aim)+hip*(sway*(.017+.036*run)+.069*run-.055*tuck+.043*brace)+dip*drift*.211+swipe*.341-armBack*.17,
+      hip*(-.036+(.026+.074*run)*sway+.039*kick-.179*run+.099*lift+.19*tuck-.095*brace-.064*landing)+
         dip*roll-.38*rebound-.98*swipe+.16*armBack,'YXZ')
     arm.position.set(
-      hip*(x+(.106+.175*run)*sway+.142*kick)+dip*drift-swipe*x*.923+armBack*.299,
-      mix(y,-(.877+.02*L)*scale,aim)+hip*(.038*Math.sin(time*2.39)+(.077+.143*run)*bob-.204*run-jump)+
+      hip*(x+(.106+.175*run)*sway+.142*kick-.49*tuck+.22*brace)+dip*drift-swipe*x*.923+armBack*.299,
+      mix(y,-(.877+.02*L)*scale,aim)+hip*(.038*Math.sin(time*2.39)+(.077+.143*run)*bob-.204*run-
+        .163*lift+.26*tuck-.24*brace-.42*landing)+
         kick*.084-(depth-.46)*dip+rebound+swipe*1.527+armBack*.219,
-      .25+hip*(.121*bob+.19*lift)+dip*.683-swipe*1.79+armBack*.646)
+      .25+hip*(.121*bob+.19*lift+.38*tuck-.39*brace+.20*landing)+dip*.683-swipe*1.79+armBack*.646)
     const burst=Math.max(0,1-pulseAge/.112)
     flare.visible=burst>0
     if(burst>0){

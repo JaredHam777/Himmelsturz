@@ -1,5 +1,14 @@
 [
   {
+    "id": "deck-contact-092",
+    "date": "2026-12-13",
+    "title": "Landing on deck",
+    "notes": [
+      "Jump height stays consistent at different frame rates. Your arms draw in at the top, extend on the way down and rebound after landing.",
+      "Falling crew now stay in contact with the deck as their weight shifts from boots to shoulders."
+    ]
+  },
+  {
     "id": "flight-signals-091",
     "date": "2026-12-12",
     "title": "Clearer flight signals",

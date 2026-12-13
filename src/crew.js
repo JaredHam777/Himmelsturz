@@ -381,6 +381,25 @@ export function createCrew(index=0){
   rig.add(...actor.children)
   actor.add(rig)
   const updateShadows=contactPatches(actor,joints)
+  const fallContacts=[joints.coat,joints['foot-1'],joints.foot1]
+  const contactTransform=new T.Matrix4()
+  function lowestContact(){
+    let lowest=Infinity
+    for(const mesh of fallContacts){
+      contactTransform.identity()
+      for(let bone=mesh;bone!==rig;bone=bone.parent){
+        bone.updateMatrix()
+        contactTransform.premultiply(bone.matrix)
+      }
+      const m=contactTransform.elements
+      const positions=mesh.geometry.attributes.position.array
+      for(let i=0;i<positions.length;i+=3){
+        const height=m[1]*positions[i]+m[5]*positions[i+1]+m[9]*positions[i+2]+m[13]
+        lowest=Math.min(lowest,height)
+      }
+    }
+    return lowest
+  }
   const offset=index*2.39
   let lastTime=0, hitTime=-Infinity, fallPose=null
   actor.userData.flinch=()=>{hitTime=lastTime}
@@ -411,7 +430,7 @@ export function createCrew(index=0){
       joints['leg'+s].position.y=.888-bob
       joints['leg'+s].rotation.set(hip,0,0)
       joints['shin'+s].rotation.x=2*bend
-      joints['foot'+s].rotation.x=-hip-2*bend
+      joints['foot'+s].rotation.set(-hip-2*bend,0,0)
       joints['arm'+s].rotation.set(-1.08+.29*step+.47*s*Math.cos(offset)-.35*recoil,.13*s,.19*s)
       joints['hand'+s].rotation.set(-.54+.21*Math.sin(t+s),-.47*s,-.12*s)
     }
@@ -472,6 +491,9 @@ export function createCrew(index=0){
       joints['arm'+s].rotation.x-=kick*(.33+.17*side)
       pose('hand'+s,.05,.15*s,.3*s,smooth(.22+lag,impact+.29+lag))
     }
+    // Keep a boot planted through the stagger, then let the coat take the
+    // contact as the body rolls back. Blend out the last walk pose first.
+    rig.position.y=-lowestContact()*smooth(0,.06)
     updateShadows()
   }
   actor.userData.animate(0,0)
