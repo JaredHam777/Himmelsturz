@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shelterShader} from './shelter.js'
 
 // World-space particles tile around the camera. Wrapping happens beyond the
 // fade radius so turning, sprinting or rappelling doesn't drag the field.
@@ -11,7 +12,7 @@ export function precipitation(scene){
   const uniforms={motion:{value:new T.Vector4()},flake:{value:0},seconds:{value:0},strength:{value:0}}
   const mat=new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-    vertexShader:`
+    vertexShader:shelterShader+`
       attribute vec4 seed;
       uniform vec4 motion;
       uniform float flake,seconds;
@@ -19,24 +20,32 @@ export function precipitation(scene){
       varying float alpha;
       void main(){
         float fall=mix(10.+seed.w*5.,1.6+seed.w*1.9,flake);
-        float phase=seed.x*90.+seconds*(1.4+seed.w);
+        float flutter=mix(.12,1.,flake);
+        float flutterRate=1.3+seed.w*1.9;
+        float phase=seed.x*90.+seconds*flutterRate;
+        float secondary=seed.y*75.+seconds*(2.9+seed.z);
         vec3 p=(seed.xyz-.5)*52.+vec3(motion.x,-seconds*fall,motion.y);
-        p.xy+=flake*vec2(.66*sin(phase),.21*cos(phase*1.4));
+        p+=flutter*vec3(.88*sin(phase)+.25*sin(secondary),
+                        .23*cos(phase*1.4)+.10*sin(secondary),
+                        .58*cos(phase+seed.z*5.)+.32*cos(secondary));
         vec3 delta=mod(p-cameraPosition+26.,52.)-26.;
         p=cameraPosition+delta;
         float d=length(delta);
+        vec3 drift=vec3(motion.z,-fall,motion.w);
+        vec3 localWind=drift+flutter*vec3(
+          .88*flutterRate*cos(phase)+.25*(2.9+seed.z)*cos(secondary),
+          -.322*flutterRate*sin(phase*1.4)+.1*(2.9+seed.z)*cos(secondary),
+          -.58*flutterRate*sin(phase+seed.z*5.)-.32*(2.9+seed.z)*sin(secondary));
+        if(d>25.){
+          alpha=0.;
+          gl_Position=vec4(2.,2.,2.,1.);
+          return;
+        }
         alpha=(1.-smoothstep(16.,25.,d))*smoothstep(.75,3.,d)*(.48+.52*seed.w);
-        // Keep the cabin, glazing and the gas cell dry. Allow weather around
-        // the two exposed stair entrances and on the open upper walk.
-        float t=clamp((p.z+78.)/145.,0.,1.);
-        float profile=pow(max(0.,sin(3.14159*(t+.20*t*(1.-t)))),.32+.13*t);
-        float radius=profile*(19.6+3.2*(t-.5));
-        float top=17.+profile*(1.1+11.35*sqrt(max(0.,1.-pow(abs(p.x)/max(radius,.01),2.))));
-        if((abs(p.x)<radius && p.y<top+.12 && p.y>5.) ||
-           (abs(p.x)<16.85 && abs(p.z-6.)<15. && p.y<=5.) ||
-           (abs(p.x)<13. && p.z> -44. && p.z<48. && p.y<6.) ||
-           (abs(p.x)<8. && p.z> -12. && p.z<24. && p.y<31.))alpha=0.;
-        vec3 v=(viewMatrix*vec4(motion.z,-fall,motion.w,0.)).xyz;
+        // Trace against the incoming path, with only a small contribution
+        // from individual eddies so the rain shadow moves with the gust.
+        alpha*=exposure(p,normalize(-mix(drift,localWind,.24)));
+        vec3 v=(viewMatrix*vec4(localWind,0.)).xyz;
         vec3 c=(viewMatrix*vec4(p,1.)).xyz;
         vec2 projected=v.xy+c.xy*v.z/max(.1,-c.z);
         vec2 dir=normalize(projected+vec2(.0001));

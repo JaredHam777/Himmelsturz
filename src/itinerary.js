@@ -1,4 +1,4 @@
-import {gates} from './world.js'
+import {gates,flight} from './world.js'
 export const names={
   port:'02  /  Port Lounge',stairs:'ST  /  Stairwell',outside:'EX  /  Exterior',
   lower:'01  /  Machinery',roof:'03  /  Roof walk',
@@ -62,15 +62,17 @@ export function guide(run,el){
         plan.dataset.level=id
         plan.querySelector('img').src=import.meta.env.BASE_URL+(id==='main'?'deck':id)+'-plan.svg'
       }
-      const scale=id==='main'?.96:id==='roof'?1:1.75
+      const scale=id==='main'?.96:id==='roof'?.69:1.75
       marker.style.left=(run.position.x*scale+23)/46*100+'%'
       marker.style.top=((run.position.z-(id==='main'?0:6))*scale+47)/92*100+'%'
     }
     const done=[run.opened.size>0,run.enginesRunning,run.clearance,run.serum,run.courseLocked,run.beaconSent]
-    const state=run.deck+done.join()+'|'+run.points+'|'+run.opened.size
+    const state=run.level+run.deck+done.join()+'|'+run.points+'|'+run.opened.size
     if(state===last)return
     last=state
-    el('location').textContent=names[run.deck]+'  ·  TAB chart'
+    const stair=flight(run.level)
+    const location=stair?.to==='roof'?'Roof stairs  /  '+(stair.turn?'Turn '+stair.index:'Pair '+(stair.index+1)+' of '+stair.pairs):names[run.deck]
+    el('location').textContent=location+'  ·  TAB chart'
     rows.forEach((row,i)=>{
       row.classList.toggle('here',stops[i][0]===run.deck)
       row.classList.toggle('complete',!!done[i])

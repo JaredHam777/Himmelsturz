@@ -5,18 +5,36 @@ export const layout={
   radio:[0,-17,0],lab:[0,37,Math.PI],bridge:[0,-35,0]
 }
 export const heights={hall:0,roof:31,lower:-6,engine:-6}
-// Each stair has a separate footprint because its two ends overlap existing decks.
-export const stairs=[-1,1].flatMap(dir=>['roof','lower'].map(to=>{
-  const side=to==='roof'?-1:1, z=6+16*dir, end=to==='roof'?23.8:6.6
-  return {id:to+dir,to,dir,z,end,outer:9.6*side,inner:6.6*side}
+// Stacked U-shaped flights share X/Z footprints. Intermediate return
+// platforms have their own navigation layer between successive pairs.
+export const stairs=[-1,1].flatMap(dir=>['roof','lower'].flatMap(to=>{
+  const roof=to==='roof',side=roof?-1:1,pairs=roof?5:1
+  return Array.from({length:pairs},(_,index)=>({
+    id:to+dir+':'+index,to,dir,index,pairs,z:6+16*dir,steps:16,
+    outer:9.6*side,inner:6.6*side,start:roof?4.6:2,end:roof?9.2:6.6,
+    base:heights[to]*index/pairs,high:heights[to]*(index+1)/pairs,
+    order:2*index+1
+  }))
 }))
-export const flight=id=>stairs.find(s=>s.id===id)
+export const stairLevels=stairs.flatMap(s=>s.index===0?[s]:[
+  {...s,id:s.id+'-turn',turn:true,order:s.order-1},s
+])
+const layers=new Map(stairLevels.map(s=>[s.id,s]))
+export const flight=id=>layers.get(id)
+function adjacent(s,step){
+  const order=s.order+step
+  if(order===0)return 'hall'
+  if(order===s.pairs*2)return s.to
+  return stairLevels.find(l=>l.dir===s.dir&&l.to===s.to&&l.order===order).id
+}
 export function altitude(level,p){
-  const stair=flight(level)
-  if(!stair)return heights[level]??0
-  const u=(p.z-stair.z)*stair.dir
-  const t=T.MathUtils.clamp((u-2)/(stair.end-2),0,1)
-  return heights[stair.to]*(Math.abs(p.x)>8.1?t:2-t)/2
+  const s=flight(level)
+  if(!s)return heights[level]??0
+  if(s.turn)return s.base
+  const u=(p.z-s.z)*s.dir
+  const t=T.MathUtils.clamp((u-s.start)/(s.end-s.start),0,1)
+  const outer=Math.abs(p.x-s.outer)<Math.abs(p.x-s.inner)
+  return s.base+(s.high-s.base)*(outer?t:2-t)/2
 }
 export function roomAt(level,p){
   if(flight(level))return 'stairs'
@@ -53,15 +71,25 @@ export function zone(x,z){
 export function navigation(level='hall'){
   const stair=flight(level)
   if(stair){
-    const {outer,inner,z,dir,end}=stair
+    const {outer,inner,z,dir,start,end,index,pairs}=stair
+    const at=u=>z+dir*u
+    if(stair.turn){
+      return paths((x,v)=>{
+        const u=(v-z)*dir
+        return u>2.35&&u<start+.5&&(u<start-.27?Math.abs(x-(outer+inner)/2)<2.38:
+          Math.min(Math.abs(x-outer),Math.abs(x-inner))<.88)
+      },[outer,inner].map(x=>[x,at(3.3)]))
+    }
     const walk=(x,v)=>{
       const u=(v-z)*dir
-      return u>.1&&u<end+2.2&&(Math.min(Math.abs(x-outer),Math.abs(x-inner))<.88||
-        u>end+.27&&Math.abs(x-(outer+inner)/2)<2.38)
+      if(u>=end+2.2)return false
+      if(u>end+.27)return Math.abs(x-(outer+inner)/2)<2.38
+      return Math.abs(x-outer)<.88&&u>(index?start-.92:.1)||
+        Math.abs(x-inner)<.88&&u>(index+1<pairs?start-.92:.1)
     }
-    return paths(walk,[outer,inner].flatMap(x=>[[x,z+dir],[x,z+dir*(end+1.2)]]))
+    return paths(walk,[outer,inner].flatMap(x=>[[x,at(start)],[x,at(end+1.2)]]))
   }
-  const landing=(x,z)=>stairs.some(s=>(level==='hall'||level===s.to)&&
+  const landing=(x,z)=>stairs.some(s=>s.index===0&&(level==='hall'||level===s.to)&&
     Math.abs(x-(level==='hall'?s.outer:s.inner))<.88&&Math.abs(z-s.z-s.dir*1.65)<1.1)
   if(level==='hall')return paths((x,z,open)=>landing(x,z)||mainWalk(x,z,open),mainNodes)
   const nodes=[-10,6,22].flatMap(z=>[[-6,z],[0,z],[6,z]])
@@ -82,24 +110,34 @@ export function navigation(level='hall'){
 }
 // Cross a landing on foot. The two nav footprints overlap by a stride.
 export function floorAfter(level,p){
-  const current=flight(level)
-  if(current){
-    if((p.z-current.z)*current.dir<1.55)return Math.abs(p.x)>8.1?'hall':current.to
+  const s=flight(level)
+  if(s){
+    const u=(p.z-s.z)*s.dir,outer=Math.abs(p.x-s.outer)<.89
+    if(s.turn){
+      if(u>=s.start-.27)return adjacent(s,outer?1:-1)
+    }else{
+      const intermediate=outer?s.index>0:s.index+1<s.pairs
+      if(u<(intermediate?s.start-.27:1.55))return adjacent(s,outer?-1:1)
+    }
   }else for(const stair of stairs){
-    if(level!=='hall'&&level!==stair.to)continue
+    if(level==='hall'?stair.index!==0:level!==stair.to||stair.index+1!==stair.pairs)continue
     const u=(p.z-stair.z)*stair.dir
     if(u>=1.55&&u<2.75&&Math.abs(p.x-(level==='hall'?stair.outer:stair.inner))<.89)return stair.id
   }
   return level
 }
 export function nextLanding(level,p,targetLevel,target){
-  const current=flight(level),destination=flight(targetLevel)
-  if(current){
-    const returning=targetLevel!==current.to
-    return {x:returning?current.outer:current.inner,z:current.z+current.dir*.7}
+  const s=flight(level),destination=flight(targetLevel)
+  if(s){
+    const onward=targetLevel===s.to||(destination?.to===s.to&&
+      (destination.dir===s.dir?destination.order>s.order:s.order+destination.order>2*s.pairs))
+    const outer=s.turn?onward:!onward
+    const intermediate=onward?s.index+1<s.pairs:s.index>0
+    const u=s.turn?s.start+.22:intermediate?s.start-.66:.7
+    return {x:outer?s.outer:s.inner,z:s.z+s.dir*u}
   }
   const to=level==='hall'?(destination?.to??targetLevel):level
-  const options=stairs.filter(s=>s.to===to)
+  const options=stairs.filter(s=>s.to===to&&s.index===0)
   const stair=destination?.to===to?destination:options.reduce((a,b)=>
     Math.abs(a.z-p.z)+.5*Math.abs(a.z-target.z)<Math.abs(b.z-p.z)+.5*Math.abs(b.z-target.z)?a:b)
   return {x:level==='hall'?stair.outer:stair.inner,z:stair.z+stair.dir*2.4}

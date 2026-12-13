@@ -4,21 +4,13 @@ import {game} from '../src/game.js'
 import {altitude,stairs,heights} from '../src/world.js'
 import {buildStairs} from '../src/stairs.js'
 
-import {envelopePoint} from '../src/envelope.js'
+import {envelopeHalfGap,envelopeCenter,envelopeRadiusX,envelopeCenterY,envelopeRadiusY} from '../src/envelope.js'
 
-// Both switchbacks must fit inside the fabric, including the outside corners
-// of the landings. Only the inner flight emerges through a roof hatch.
-for(const stair of stairs.filter(s=>s.to==='roof')){
-  for(let u=2;u<=stair.end+2.7;u+=.1){
-    const t=(stair.z+u*stair.dir+78)/145
-    const x=Math.abs(stair.outer)+1.4
-    const radius=envelopePoint(Math.PI/2,t,true).x
-    const ceiling=envelopePoint(Math.asin(x/radius),t,true).y+heights.roof
-    const rise=Math.min(1,(u-2)/(stair.end-2))*heights.roof/2
-    assert(ceiling>rise+3.35,'Roof stair outside envelope at '+stair.id+' '+u)
-  }
+for(const s of stairs){
+  assert.equal(s.steps,16)
+  assert(Math.max(Math.abs(s.outer),Math.abs(s.inner))+1.5<envelopeHalfGap)
+  assert.equal(s.pairs,s.to==='roof'?5:1)
 }
-
 const input={},ui={}
 const el=id=>ui[id]??={style:{},hidden:true}
 globalThis.addEventListener=(id,handler)=>input[id]=handler
@@ -38,9 +30,9 @@ function hitDistance(origin,direction,far){
   raycast.far=far
   return raycast.intersectObject(stairMesh,true)[0]?.distance ?? Infinity
 }
-for(const {id,to,dir,outer,inner,end,z} of stairs){
+for(const {id,base,high,dir,outer,inner,start,end,z} of stairs){
   for(const x of [outer,inner]){
-    const at=new T.Vector3(x,0,z+dir*(2+(end-2)*.47))
+    const at=new T.Vector3(x,0,z+dir*(start+(end-start)*.47))
     const floor=altitude(id,at)
     for(const side of [-1,1]){
       at.y=floor+1.05
@@ -51,7 +43,14 @@ for(const {id,to,dir,outer,inner,end,z} of stairs){
     }
     assert.equal(hitDistance(at,[0,1,0],1.8),Infinity,id+' flight should be open overhead')
   }
-  const turn=new T.Vector3(outer,heights[to]/2+1.05,z+dir*(end+1.2))
+  if(base!==0){
+    const platform=new T.Vector3(outer,base+1.05,z+dir*3.3)
+    assert.equal(hitDistance(platform,[Math.sign(inner-outer),0,0],Math.abs(inner-outer)),Infinity,
+      id+' intermediate turn must be open across both flights')
+    platform.x=(outer+inner)/2
+    assert(hitDistance(platform,[0,0,-dir],1.6)<1.6,id+' intermediate turn needs an outer rail')
+  }
+  const turn=new T.Vector3(outer,(base+high)/2+1.05,z+dir*(end+1.2))
   assert.equal(hitDistance(turn,[Math.sign(inner-outer),0,0],Math.abs(inner-outer)),Infinity,
     id+' landing should leave room to cross')
   turn.x=(outer+inner)/2
@@ -85,6 +84,8 @@ function step(){
   assert(run.active&&!run.dying,trace())
   assert(distance(before,pos)<(onRope?18:7.01)*dt,'Player teleported horizontally: '+trace())
   assert(Math.abs(before.y-pos.y)<(onRope?15:5)*dt+.07,'Player teleported vertically: '+trace())
+  if(onRope)assert(((pos.x+envelopeCenter)/envelopeRadiusX)**2+
+    ((pos.y-envelopeCenterY)/envelopeRadiusY)**2>1,'Rappel intersected port balloon: '+trace())
   if(crewBefore){
     const body=opener.position
     assert(Math.abs(crewBefore.y-body.y)<4*dt+.01,'Crew teleported vertically: '+trace())
@@ -122,18 +123,24 @@ async function pauseResume(){
 }
 
 async function walkStairs(stair,returning=false,checkPause=false){
-  const {outer,inner,z,end,dir,to,id}=stair
+  const {outer,inner,z,dir,to}=stair
   const from=returning?inner:outer,destination=returning?outer:inner
-  const y0=pos.y,points=run.points,before=wave()
+  const points=run.points,before=wave()
   walk(from,z)
-  walk(from,z+dir*(2+end)/2)
-  assert.equal(run.level,id,trace())
-  assert(run.deck==='stairs'&&Math.abs(pos.y-y0)>.8,'Camera stayed on its starting deck: '+trace())
-  if(checkPause)await pauseResume()
-  walk(from,z+dir*(end+1.2))
-  assert(Math.abs(pos.y-(heights[to]/2+1.66))<.075,'Wrong elevation at the turn: '+trace())
-  walk(destination,z+dir*(end+1.2),false)
-  walk(destination,z)
+  const tower=stairs.filter(s=>s.dir===dir&&s.to===to)
+  if(returning)tower.reverse()
+  for(const [i,{id,start,end,base,high}] of tower.entries()){
+    if(i)walk(from,z+dir*3.3)
+    const y0=pos.y
+    walk(from,z+dir*(start+end)/2)
+    assert.equal(run.level,id,trace())
+    assert(run.deck==='stairs'&&Math.abs(pos.y-y0)>.8,'Camera stayed on its starting deck: '+trace())
+    if(checkPause&&i===2)await pauseResume()
+    walk(from,z+dir*(end+1.2))
+    assert(Math.abs(pos.y-((base+high)/2+1.66))<.075,'Wrong elevation at the turn: '+trace())
+    walk(destination,z+dir*(end+1.2),false)
+    walk(destination,i===tower.length-1?z:z+dir*3.3)
+  }
   assert.equal(run.level,returning?'hall':to,trace())
   assert.equal(run.points,points,'Using stairs changed points: '+trace())
   assert.equal(wave(),before,'Using stairs restarted the wave: '+trace())
@@ -151,11 +158,11 @@ async function rappel(){
   tap('KeyE')
   assert.equal(run.rappel,0,'Rappel did not start: '+trace())
   const y0=pos.y,points=run.points,health=hp(),before=wave()
-  until(()=>pos.x< -21,2,'Player did not clear the side of the ship')
+  until(()=>pos.x< -33,3,'Player did not clear the side of the ship')
   assert(pos.y>y0-5,'Player dropped before clearing the ship: '+trace())
   await pauseResume()
   key('KeyW',true)
-  until(()=>run.rappel===null,5,'Rappel did not finish')
+  until(()=>run.rappel===null,7,'Rappel did not finish')
   key('KeyW',false)
   assert.equal(run.level,'hall',trace())
   assert.equal(run.deck,'port',trace())
@@ -193,7 +200,7 @@ for(hz of [20,60,120]){
       }
       if(destination==='roof'&&dir===1){
         await rappel()
-        until(()=>Math.abs(opener.position.y)<.001&&opener.visible,70,'Crew failed to descend after rappel')
+        until(()=>Math.abs(opener.position.y)<.001&&opener.visible,110,'Crew failed to descend after rappel')
       }
       else{
         walk(stair.inner,stair.z)

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build --base=./",
-    "test": "node tools/loadout-test.js && node tools/game-test.js && node tools/levels-test.js && node tools/threat-test.js && node tools/route-test.js && node tools/economy-test.js && node tools/navigation-test.js && node tools/weather-test.js && node tools/audio-test.js && node tools/review.js",
+    "test": "node tools/loadout-test.js && node tools/game-test.js && node tools/levels-test.js && node tools/threat-test.js && node tools/route-test.js && node tools/economy-test.js && node tools/navigation-test.js && node tools/weather-test.js && node tools/shelter-test.js && node tools/audio-test.js && node tools/review.js",
     "test:shops": "node tools/economy-test.js && node tools/shop-review.js",
     "test:threats": "node tools/threat-test.js && node tools/threat-review.js",
     "test:motion": "node tools/motion.js && node tools/poses.js",
@@ -24,7 +24,7 @@
     "playwright": "1.58.2",
     "vite": "8.4.2"
   },
-  "version": "0.9.7",
+  "version": "0.9.8",
   "productName": "Himmelsturz",
   "main": "desktop/main.cjs"
 }

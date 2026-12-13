@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {boomX,swingStart} from './rappel.js'
 import {loadout} from './loadout.js'
 import {shops} from './shops.js'
 import {entryDuration,makeEntry} from './entry.js'
@@ -6,7 +7,7 @@ import {makeBlood} from './blood.js'
 import {createCrew} from './crew.js'
 import {createAudio} from './audio.js'
 import {meleeContact,meleeRecovery} from './melee.js'
-import {heights,stairs,flight,altitude,roomAt,floorAfter,nextLanding,portals,world,navigation} from './world.js'
+import {heights,stairLevels,flight,altitude,roomAt,floorAfter,nextLanding,portals,world,navigation} from './world.js'
 
 const clamp=T.MathUtils.clamp
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -27,7 +28,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   const {open}=nav
   const decks={hall:nav,roof:navigation('roof'),lower:navigation('lower')}
   let level='hall'
-  for(const s of stairs)decks[s.id]=navigation(s.id)
+  for(const s of stairLevels)decks[s.id]=navigation(s.id)
   let rappel=null,shattered=false
   const anchor={x:-7,z:7.2,y:heights.roof+1}
   const onRope=()=>level==='roof'&&distance(pos,anchor)<2
@@ -41,15 +42,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const r=rappel
     r.time+=dt
     const smooth=(a,b)=>T.MathUtils.smoothstep(r.time,a,b)
-    const out=smooth(0,1.45),drop=smooth(1.1,4.4),swing=smooth(3.84,5.04)
-    pos.set(T.MathUtils.lerp(r.start.x,-22.5,out)+swing*10.55,
+    const out=smooth(0,2.55),drop=smooth(2.35,5.65),swing=smooth(swingStart,swingStart+2.05)
+    pos.set(T.MathUtils.lerp(r.start.x,boomX,out)+swing*(-11.95-boomX),
       T.MathUtils.lerp(r.start.y,heights.roof+1.8,out)-(heights.roof-.35)*drop-.49*swing,T.MathUtils.lerp(r.start.z,7.2,out))
     const turn=T.MathUtils.euclideanModulo(-Math.PI/2-r.yaw+Math.PI,2*Math.PI)-Math.PI
-    yaw=r.yaw+turn*smooth(.35,1.86)
-    pitch=T.MathUtils.lerp(r.pitch,-.86,smooth(0,1.25))*(1-smooth(2.1,3.55))
+    yaw=r.yaw+turn*smooth(.6,2.65)
+    pitch=T.MathUtils.lerp(r.pitch,-.86,smooth(0,1.25))*(1-smooth(3.5,5.2))
     camera.rotation.set(pitch,yaw,.075*Math.sin(out*Math.PI)-.11*Math.sin(swing*Math.PI),'YXZ')
     if(pos.x>-16.45&&swing>.4&&!shattered){shattered=true;audio.shatter?.()}
-    if(r.time>=5.04){
+    if(r.time>=swingStart+2.05){
       level='hall'
       rappel=null
     }

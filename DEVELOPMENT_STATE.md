@@ -1,10 +1,18 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.6 at 1a01f59. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.7 at 660dd40. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.9.8 twin envelopes and weather shelter
+
+The player's machinery landing screenshot identified the 115 m side panels and the frames alongside them in hall.js. They are removed on both sides. Compare review/twin/Landing.png against the reported view. The bow renders and art/twin-hull.svg show the 23 m gap between two sealed cells. Two towers occupy the port side of the gap. Each stacks five pairs of 16-step flights with four intermediate return platforms. Each pair and return has its own pathfinding layer because the same floor coordinates repeat vertically. The machinery stairs remain one pair each. The rappel extends over the port cell, drops past its outer edge, then releases for the swing into the window.
+
+The weather shader projects incoming paths back toward envelopes, walks, cabins and canopy. These are simplified shapes, so individual beams and stair treads do not cast separate shadows. Snow has stronger local eddies than rain. Inspect review/twin/Resonance.png and Tower landing.png. The room projection, aperture checks, crew pursuit and rappel clearance have automated coverage in tools/shelter-test.js and tools/levels-test.js. The mission passed at 20, 60 and 120 Hz. Damage is still limited to a shared navigation layer, including on intermediate turns.
+
+The stable desktop shortcut is current at 0.9.8. The candidate and stable app.asar share SHA-256 32FB352CA1E0E716FA330F04C5E041E55C51EDD46E9B3279E59C9CF6EFD56259. The full regression and production build passed. See review/098-test.log, review/098-win.log and review/098-stable.log. Unattended Windows checks run offline in a hidden window. Fullscreen interaction remains a manual check.
 
 ## 0.9.7 catwalks and weather
 
@@ -12,7 +20,7 @@ The player asked for open catwalk stairs matching the hall. The four switchbacks
 
 Rain, dry spells and snow alternate in shuffled rounds. Each six-spell block grants each state 66–102 seconds split into two unequal spells. A spell lasts about 21–69 seconds including a three-second fade at each end. tools/weather-test.js checks 600 spells and verifies that wind velocity matches displacement. The 24 m/s nominal aft drift is shared by clouds, fog and precipitation. A synthesized stereo rush builds from below decks through the stairs to the roof. Listen to review/Mix.wav at 3.6–7 seconds. Roof, lookout and port lounge renders are under review/walk and review/snowfall. Weather uses a local particle field with simplified hull masking. There is no accumulation on surfaces.
 
-The stable Windows shortcut is current at 0.9.7. The candidate and stable app.asar share SHA-256 6EF927AF714A76BB448042C5BDBC5225B0797BA3A6FB3DE2AE6D9C8B45F05BA1. The regression and production build passed. See review/097-test.log, review/097-win.log and review/097-stable.log. Hidden offline checks cover the 17 packaged views. Interactive Windows fullscreen was not tested.
+The previous shortcut build was 0.9.7. The candidate and stable app.asar share SHA-256 6EF927AF714A76BB448042C5BDBC5225B0797BA3A6FB3DE2AE6D9C8B45F05BA1. The regression and production build passed. See review/097-test.log, review/097-win.log and review/097-stable.log. Hidden offline checks cover the 17 packaged views. Interactive Windows fullscreen was not tested.
 
 ## 0.9.6 continuous stairs and exterior
 

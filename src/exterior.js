@@ -1,4 +1,4 @@
-import {envelopePoint,stations} from './envelope.js'
+import {envelopeBow,envelopeCenter,envelopeCenterY,envelopeLength,envelopePoint,stations} from './envelope.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -7,10 +7,12 @@ export function buildExterior(root) {
   exterior.name = 'Airship exterior'
   root.add(exterior)
   const envelope = new T.Group(), gondola = new T.Group(), fittings = new T.Group()
-  envelope.name = 'Lower envelope'
+  envelope.name = 'Twin gas envelopes and cross-bracing'
+  exterior.userData.balloons = envelope
+  root.add(envelope)
   gondola.name = 'Keel and observation deck cladding'
   fittings.name = 'Tail and outboard engines'
-  exterior.add(envelope, gondola, fittings)
+  exterior.add(gondola, fittings)
 
   const metal = (color, metalness = .47, roughness = .57) =>
     new T.MeshStandardMaterial({color, metalness, roughness})
@@ -52,23 +54,22 @@ export function buildExterior(root) {
     place(parent, geometry, mat, midpoint.x, midpoint.y, midpoint.z, radius, length, radius, orientation)
   }
 
-  // Matches the shoulder in buildRoof. Keep the metal skin above the glazed rooms.
-  const shoulder=(angle,t,offset)=>envelopePoint(angle,t,false,offset)
-
+  // Two complete pressure skins share geometry and retain an open center well.
+  const point=(angle,t,offset=0)=>envelopePoint(angle,t,0,offset)
   const vertices = [], colors = [], indices = []
-  const along = stations, across = 36
+  const along = stations, across = 64
   for (let j = 0; j <= along; j++) {
     const t = j / along
     const panel = Math.floor(t * 29)
     for (let i = 0; i <= across; i++) {
-      const angle = (i / across - .5) * Math.PI
+      const angle = i / across * Math.PI * 2
       const gore = Math.floor(i / 4)
-      vertices.push(...shoulder(angle, t).toArray())
-      const shade = .72 + .34 * Math.abs(Math.sin(angle)) + .046 * Math.sin(gore * 17.3 + panel * 9.2)
+      vertices.push(...point(angle,t).toArray())
+      const shade = .91 + .13 * Math.cos(angle) + .028 * Math.sin(gore * 17.3 + panel * 9.2)
       colors.push(shade * .94, shade * .98, shade)
       if (i === across || j === along) continue
       const a = j * (across + 1) + i, b = a + 1, c = a + across + 1
-      indices.push(a, b, c, b, c + 1, c)
+      indices.push(a, c, b, b, c, c + 1)
     }
   }
   const skin = new T.BufferGeometry()
@@ -76,22 +77,54 @@ export function buildExterior(root) {
   skin.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   skin.setIndex(indices)
   skin.computeVertexNormals()
-  envelope.add(new T.Mesh(skin, hull))
 
   const bindings = []
   function binding(points, radius) {
     bindings.push(new T.TubeGeometry(new T.CatmullRomCurve3(points), points.length + 4, radius, 5))
   }
-
   for (let k = 1; k < 29; k++) {
     const t = k / 29
-    binding(Array.from({length: 28}, (_, i) => shoulder((i / 27 - .5) * Math.PI, t, .035)), k % 4 === 0 ? .10 : .052)
+    binding(Array.from({length: 65}, (_, i) => point(i / 64 * Math.PI * 2, t, .025)), k % 4 === 0 ? .085 : .042)
   }
-  for (const angle of [-1.571, -1.25, -.92, -.62, -.31, 0, .31, .62, .92, 1.25, 1.571]) {
-    binding(Array.from({length: 49}, (_, i) => shoulder(angle, .006 + .988 * i / 48, .04)), Math.abs(angle) > 1.5 ? .13 : .05)
+  for (let i = 0; i < 12; i++){
+    const angle=i*Math.PI/6
+    binding(Array.from({length: 49}, (_, k) => point(angle, .006 + .988 * k / 48, .023)), .065)
   }
-  envelope.add(new T.Mesh(mergeGeometries(bindings), edging))
+  const seams=mergeGeometries(bindings)
   bindings.forEach(geometry => geometry.dispose())
+  for (const side of [-1,1]){
+    const bladder=new T.Mesh(skin,hull)
+    const stitching=new T.Mesh(seams,edging)
+    bladder.position.x=stitching.position.x=side*envelopeCenter
+    bladder.name=side<0?'Port gas envelope':'Starboard gas envelope'
+    envelope.add(bladder,stitching)
+  }
+
+  // Tie the envelopes together at selected load stations between the towers.
+  for (const z of [-44,-5,16,43]){
+    const t=(z-envelopeBow)/envelopeLength
+    const left=envelopePoint(Math.PI*.55,t,-1),right=envelopePoint(-Math.PI*.55,t,1)
+    for(const rise of [-.7,.7]){
+      strut(envelope,gunmetal,left.clone().setY(left.y+rise),right.clone().setY(right.y+rise),.30,box)
+    }
+    const cells=8
+    for(let i=0;i<cells;i++){
+      const tooth=left.clone().lerp(right,i/cells)
+      const next=left.clone().lerp(right,(i+1)/cells)
+      tooth.y+=i%2===0?-.7:.7
+      next.y+=i%2===0?.7:-.7
+      strut(envelope,edging,tooth,next,.11)
+    }
+  }
+  for(const side of [-1,1]){
+    for(const z of [-8,2,15,20]){
+      const top=new T.Vector3(side*7.6,30.65,z)
+      const foot=envelopePoint(-side*Math.PI*.24,(z-envelopeBow)/envelopeLength,side)
+      strut(envelope,gunmetal,top,foot,.29,box)
+      const tie=envelopePoint(-side*Math.PI*.35,(z-envelopeBow-1.5)/envelopeLength,side)
+      strut(envelope,edging,top,tie,.12)
+    }
+  }
 
   // An octagonal keel below the real windows ties the bridge and both side rooms together.
   // Cabin spine behind the glazed rooms, joined to the envelope fore and aft.
@@ -154,21 +187,21 @@ export function buildExterior(root) {
     for (const z of [-26, -9, 21, 33]) {
       const x = Math.abs(z) < 23 ? 13.8 : 3.6
       strut(fittings, gunmetal, new T.Vector3(side * x, 3.65, z),
-        new T.Vector3(side * (x + 1.0), 13, z + 1.3), .2, box)
+        new T.Vector3(side * 19.2, 9.5, z + 1.3), .2, box)
       strut(fittings, edging, new T.Vector3(side * x, 3.65, z),
-        new T.Vector3(side * (x - 1.15), 13, z - 1.7), .09)
+        new T.Vector3(side * 18.5, 9.5, z - 1.7), .09)
     }
   }
 
-  function tailFin(rotation, vertical = true) {
+  function tailFin(side, rotation, vertical = true) {
     // Extrusion lies in the span/fore-aft plane. Rotate its span around the hull axis.
     const hinge = new T.Group()
-    hinge.position.y = 17.4
+    hinge.position.set(side*envelopeCenter,envelopeCenterY,0)
     hinge.rotation.z = rotation
     fittings.add(hinge)
     const outline = vertical
-      ? [[-43, 2], [-47, 8], [-57, 15.2], [-64, 14.2], [-63.5, 4], [-66, 1]]
-      : [[-43, 4], [-51, 14], [-61, 20], [-67, 18], [-64, 4]]
+      ? [[-43, 2], [-47, 8], [-57, 12.8], [-64, 11.2], [-63.5, 3], [-66, 1]]
+      : [[-43, 3], [-51, 9], [-61, 13], [-67, 11], [-64, 3]]
     const shape = new T.Shape(outline.map(([z, span]) => new T.Vector2(z, span)))
     const rudder = new T.Mesh(new T.ExtrudeGeometry(shape, {
       depth: .26, bevelEnabled: true, bevelThickness: .16, bevelSize: .19, bevelSegments: 1, steps: 1
@@ -176,17 +209,18 @@ export function buildExterior(root) {
     rudder.rotation.y = Math.PI / 2
     hinge.add(rudder)
     for (const x of [-.31, .31]) {
-      strut(hinge, edging, new T.Vector3(x, 3.7, 62), new T.Vector3(x, vertical ? 14.15 : 17.7, 61.3), .125, box)
+      strut(hinge, edging, new T.Vector3(x, 3.7, 62), new T.Vector3(x, vertical ? 10.9 : 11.4, 61.3), .125, box)
       const edge = outline.slice(1, 4).map(([z, span]) => new T.Vector3(x, span, -z))
       for (let i = 1; i < edge.length; i++) strut(hinge, gunmetal, edge[i - 1], edge[i], .16)
     }
   }
-  tailFin(0)
-  tailFin(Math.PI)
-  tailFin(Math.PI / 2, false)
-  tailFin(-Math.PI / 2, false)
-  place(fittings, sphere, white, 0, 17, 67.3, .22, .22, .34)
-  place(fittings, sphere, red, 0, 32.63, 56.9, .17, .19, .19)
+  for(const side of [-1,1]){
+    tailFin(side,0)
+    tailFin(side,Math.PI)
+    tailFin(side,-side*Math.PI/2,false)
+    place(fittings,sphere,white,side*envelopeCenter,envelopeCenterY,67.3,.22,.22,.34)
+    place(fittings,sphere,red,side*envelopeCenter,30.8,56.9,.17,.19,.19)
+  }
 
   const rotors = []
   function nacelle(side, z, x, y) {
@@ -226,8 +260,8 @@ export function buildExterior(root) {
   }
 
   for (const side of [-1, 1]) {
-    nacelle(side, -17, 19.6, 5.9)
-    nacelle(side, 29.8, 18.4, 5.2)
+    nacelle(side, -17, 25.5, 5.2)
+    nacelle(side, 29.8, 25, 5.4)
   }
 
   for (const {parent, geo, mat, matrices} of batches.values()) {

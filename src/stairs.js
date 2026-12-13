@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {stairs,heights} from './world.js'
+import {stairs} from './world.js'
 import {catwalkMaterials} from './finish.js'
 import {stairRails} from './stairRails.js'
 import {stairGrate} from './stairGrate.js'
@@ -47,51 +47,79 @@ export function buildStairs(root,materials=catwalkMaterials()){
     plate.position.set(x,y,z);plate.rotation.y=dir<0?0:Math.PI
     root.add(plate)
   }
-  for(const {dir,to,outer,inner,end,z} of stairs){
-    const high=heights[to],half=high/2,run=end-2,n=Math.ceil(Math.abs(half)/.188)
+  for(const {dir,to,outer,inner,end,z,index,pairs,start,base,high,steps} of stairs){
+    const roof=to==='roof',half=(base+high)/2,run=end-start
     const at=u=>z+dir*u
     const center=(inner+outer)/2,back=at(end+2.55)
-    grate(center,half,at(end+1.3),5.48,2.6)
-    stairRails(fittings,[center-2.72,half,back],[center+2.72,half,back],true)
-    for(const s of [-1,1]){
-      const x=center+s*2.72
-      stairRails(fittings,[x,half,at(end)],[x,half,back],false)
-      box(steel,x,half-.18,at(end+1.3),.15,.3,2.6)
-      box(edge,center,half-.19,at(end+1.3+s*1.21),5.5,.25,.17)
+    const outside=[center-2.72,center+2.72]
+    function railing(x,y,a,b,lit=false){
+      stairRails(fittings,[x,y,at(a)],[x,y,at(b)],lit)
     }
-    // Triangulate the landing back to the lower stringers.
-    const low=high>0?outer:inner
-    for(const s of [-1,1]){
-      const x=low+s*1.22
-      beam(steel,[x,half-.18,back],[x,half-.84-Math.abs(half)*2/run,at(end-2)],.15,cube)
+    function crossRail(y,u,lit=false){
+      stairRails(fittings,[outside[0],y,at(u)],[outside[1],y,at(u)],lit)
     }
-    box(black,center,half+.8,back-dir*.08,2.65,.5,.08)
-    sign(to==='roof'?'ROOF   /   HALL':'HALL   /   ENGINE',center,half+.8,back-dir*.13,dir,to==='roof')
+    function landing(y,a,b){
+      grate(center,y,at((a+b)/2),5.48,b-a)
+      for(const x of outside){
+        railing(x,y,a,b)
+        box(steel,x,y-.18,at((a+b)/2),.15,.3,b-a)
+      }
+      for(const u of [a+.09,b-.09])box(edge,center,y-.19,at(u),5.5,.25,.17)
+    }
+    function plaque(title,x,y,u,toward){
+      box(black,x,y,at(u),2.65,.5,.08)
+      sign(title,x,y,at(u)-toward*.055,toward,roof)
+    }
+
+    landing(half,end,end+2.6)
+    crossRail(half,end+2.55,true)
+    const directions=dir>0?'← ROOF     HALL →':'← HALL     ROOF →'
+    plaque(roof?directions:'HALL   /   ENGINE',center,half+.8,end+2.43,dir)
+
+    if(roof&&index>0){
+      landing(base,2,start)
+      crossRail(base,2.05,true)
+      plaque(directions,center,base+.8,2.17,-dir)
+    }
+    for(const [x,y,apron] of [[outer,base,index===0?1.5:start],[inner,high,roof&&index===pairs-1?2:start]]){
+      if(apron>=start)continue
+      grate(x,y,at((apron+start)/2),2.48,start-apron)
+      for(const side of [-1,1])railing(x+side*1.22,y,apron,start)
+    }
+    if(index===0)plaque(roof?'UP  /  ROOF':'DOWN  /  ENGINE',outer,base+2.98,1.94,dir)
+    if(index===pairs-1)plaque('MAIN DECK',inner,high+2.98,1.94,dir)
     for(const x of [inner,outer]){
-      const base=x===outer?0:high,rise=half-base
-      if(x===outer)grate(x,0,at(1.75),2.48,.5)
-      for(let i=0;i<n;i++){
-        const t=(i+.5)/n
-        grate(x,base+rise*t,at(2+run*t),2.48,run/n-.005)
+      const y=x===outer?base:high,rise=half-y
+      if(index===0&&x===outer||index===pairs-1&&x===inner){
+        for(const side of [-1,1])box(steel,x+side*1.22,y+1.46,at(2),.14,3,.15)
+        light(x,y+2.54,at(1.8))
+      }
+      for(let i=0;i<steps;i++){
+        const t=(i+.5)/steps
+        grate(x,y+rise*t,at(start+run*t),2.48,run/steps-.005)
       }
       for(const s of [-1,1]){
         const side=x+s*1.22
-        const point=(t,h)=>[side,base+rise*t+h,at(2+run*t)]
-        stairRails(fittings,point(0,0),point(1,0))
-        // Open trusses carry the steps between the gallery and the turn.
+        const point=(t,h)=>[side,y+rise*t+h,at(start+run*t)]
+        stairRails(fittings,point(0,0),point(1,0),s===Math.sign(x-center))
         beam(edge,point(0,-.15),point(1,-.15),.17,cube)
-        beam(steel,point(0,-.84),point(1,-.84),.13,cube)
+        beam(steel,point(0,-.56),point(1,-.56),.13,cube)
         const bays=Math.round(run/1.25)
         for(let i=0;i<bays;i++){
-          const bottom=point((i+.5)/bays,-.84)
+          const bottom=point((i+.5)/bays,-.56)
           beam(steel,point(i/bays,-.15),bottom,.058)
           beam(steel,bottom,point((i+1)/bays,-.15),.058)
         }
-        box(steel,side,base+1.46,at(2),.14,3,.15)
       }
-      light(x,base+2.54,at(1.8))
-      box(black,x,base+2.98,at(2),2.62,.52,.15)
-      sign(x===inner?'MAIN DECK':to==='roof'?'UP  /  ROOF':'DOWN  /  ENGINE',x,base+2.98,at(1.91),dir,to==='roof')
+    }
+
+    // Open steel towers carry the successive landings in the gap between cells.
+    if(roof){
+      for(const x of [center-2.83,center+2.83]){
+        for(const u of [start-.2,end+2.49])box(steel,x,(base+high)/2,at(u),.18,high-base,.18)
+        beam(steel,[x,base,at(start-.2)],[x,high,back],.09,cube)
+        beam(steel,[x,high,at(start-.2)],[x,base,back],.09,cube)
+      }
     }
   }
   for(const {geometry,material,list} of batches.values()){

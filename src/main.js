@@ -79,7 +79,7 @@ function compareArt(show){
     el('compare').classList.toggle('wide',wide)
     el('reference').style.backgroundSize=single?'100% 100%':''
     const url=surveyIndex===10?new URL('../art/engine-lower.svg',import.meta.url):
-      surveyIndex===29?new URL('../art/hull.svg',import.meta.url):
+      surveyIndex===29?new URL('../art/twin-hull.svg',import.meta.url):
       surveyIndex>=22?new URL('../art/cabins.png',import.meta.url):wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
     el('reference').style.backgroundImage='url("'+url.href+'")'
   }
@@ -125,6 +125,7 @@ buildStairs(rooms.stairs,catwalk)
 const exterior=buildExterior(scene)
 weather.applyFog(rooms.roof)
 weather.applyFog(exterior)
+weather.applyFog(exterior.userData.balloons)
 const rope=buildRappel(scene)
 const doors=buildDoors(deck,rooms.lower)
 const updateShops=buildShops(rooms)
@@ -151,7 +152,7 @@ function lighting(id,dt){
   exterior.visible=outside||id==='roof'
   for(const [name,room] of Object.entries(rooms)){
     if(name==='stairs')room.visible=true
-    else if(name==='roof')room.visible=upper||id==='stairs'
+    else if(name==='roof')room.visible=!below
     else if(name==='lower')room.visible=below||id==='stairs'||id==='hall'
     else if(name==='hall')room.visible=!outside&&!below&&id!=='roof'
     else room.visible=!below&&(id!=='roof'||outside)

@@ -2,6 +2,10 @@ import * as T from 'three'
 
 import {heights} from './world.js'
 
+import {envelopeCenter,envelopeRadiusX} from './envelope.js'
+export const boomX=-(envelopeCenter+envelopeRadiusX+2)
+export const swingStart=5.45
+
 export function buildRappel(scene){
   const root=new T.Group()
   scene.add(root)
@@ -23,13 +27,13 @@ export function buildRappel(scene){
     return set
   }
   const top=heights.roof+3
-  const head=V(-22.5,top,7.2)
+  const head=V(boomX,top,7.2)
   for(const z of [6.65,7.75]){
     line(V(-7.9,heights.roof,z),V(-7.9,top,z),.085,black)
     line(V(-7.9,top,z),head,.065,brass)
     line(V(-7.9,heights.roof,z),head,.055,black)
   }
-  const loose=V(-22.5,2.8,7.2)
+  const loose=V(boomX,2.8,7.2)
   const tether=line(head,loose,.036,cord)
   const drum=new T.Mesh(new T.TorusGeometry(.32,.085,10,28),brass)
   drum.position.set(-7.81,heights.roof+1.41,7.2)
@@ -65,6 +69,13 @@ export function buildRappel(scene){
       chips.setMatrixAt(i,dummy.matrix)
     }
     chips.instanceMatrix.needsUpdate=chips.visible
-    tether(run.rappel===null?loose:run.position.clone().add(V(-.34,-.66,.29)))
+    // Pay the line out vertically after the trolley clears the port cell.
+    // Retract it as the player releases into the final swing.
+    if(run.rappel===null)tether(loose)
+    else{
+      const y=run.position.y-.66
+      const retract=T.MathUtils.smoothstep(run.rappel,swingStart,swingStart+1.7)
+      tether(V(boomX,T.MathUtils.lerp(y,top-.2,retract),7.2))
+    }
   }
 }

@@ -177,7 +177,7 @@ export async function hall(scene,materials=catwalkMaterials()){
     }
   }
   box(black,0,18,4,17,.4,30)
-  box(black,0,-19,0,60,.4,120)
+
 
   function lamp(x,y,z){
     beam(black,[x,y,z],[x,y+.16,z],.115)
@@ -216,12 +216,6 @@ export async function hall(scene,materials=catwalkMaterials()){
     }
   }
   for(const s of [-1,1]){
-    box(black,s*18,-10,0,.7,18,115)
-    for(let k=-48;k<=48;k+=4){
-      beam(steel,[s*16,-18,k],[s*16,-1,k],.33,cube)
-      beam(steel,[s*16,-14,k],[s*16,-2,k+4],.23,cube)
-      for(const h of [-13,-5])beam(steel,[s*16,h,k],[s*16,h,k+4],.25,cube)
-    }
     bridge(s*10,6,6,28)
     bridge(s*10,-9,0,72)
     bridge(0,-10.3,20*s,32)
