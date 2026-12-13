@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build --base=./",
-    "test": "node tools/game-test.js && node tools/route-test.js && node tools/review.js",
+    "test": "node tools/game-test.js && node tools/route-test.js && node tools/audio-test.js && node tools/review.js",
     "start": "npm run build && electron .",
     "desktop": "node tools/desktop.js desktop 9,8,10,1 --play",
     "web": "vite --host 127.0.0.1 --port 5287 --strictPort",
@@ -21,7 +21,7 @@
     "playwright": "1.58.2",
     "vite": "8.4.2"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "productName": "Himmelsturz",
   "main": "desktop/main.cjs"
 }

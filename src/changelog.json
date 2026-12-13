@@ -1,5 +1,15 @@
 [
   {
+    "id": "spark-07",
+    "date": "2026-12-12",
+    "title": "The Spark Gun",
+    "notes": [
+      "See each shot arc toward the crosshair. Amber marks a hit, mint confirms a defeat and shows the points earned.",
+      "The Spark Gun carries 18 charges. Press R to recharge early or let it recharge automatically when empty.",
+      "Recorded shots, footsteps, mechanical sounds and zombie performances replace the synthesized effects."
+    ]
+  },
+  {
     "id": "four-decks-06",
     "date": "2026-12-12",
     "title": "All hands to the bridge",

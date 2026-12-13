@@ -14,7 +14,7 @@ const pos=camera.position
 const key=(code,down)=>input[down?'keydown':'keyup']({code})
 const use=()=>{key('KeyE',true);key('KeyE',false)}
 const trace=()=>[play.deck,pos.x.toFixed(1),pos.z.toFixed(1),el('status').textContent,el('objective').textContent].join(' ')
-let time,dt,visited
+let time,dt,visited,autoRecharged
 function step(goal){
   assert(play.active&&time<210,trace())
   const [x,z]=goal||[pos.x,pos.z]
@@ -31,6 +31,12 @@ function step(goal){
   key('ShiftLeft',!!goal)
   input[fight?'mousedown':'mouseup']({button:0})
   play.update(dt)
+  const {ammo,capacity,reloading,reloadProgress}=play.equipment
+  assert(ammo>=0&&ammo<=capacity&&reloadProgress>=0&&reloadProgress<=1)
+  if(reloading){
+    assert.equal(ammo,0,'the input route never requests a manual charge')
+    autoRecharged=true
+  }
   time+=dt
 }
 function walk(x,z){
@@ -48,7 +54,7 @@ function ride(id){
   visited.push(id)
 }
 for(const fps of [20,60,120]){
-  dt=1/fps;time=0;visited=['hall']
+  dt=1/fps;time=0;visited=['hall'];autoRecharged=false
   await el('play').onclick()
   step()
   while(!el('status').textContent.includes('NEXT WAVE'))step()
@@ -66,6 +72,8 @@ for(const fps of [20,60,120]){
   while(!play.beaconSent)step()
   walk(3,10);ride('hall')
   assert(play.beaconSent&&play.courseLocked&&play.enginesRunning)
+  assert(autoRecharged,'the route should exercise automatic recharge')
+  assert.match(el('ammo').textContent,/SPARK GUN/)
   console.log(fps+' Hz',visited.join(' → '),Math.round(time)+' s',el('status').textContent)
   key('Escape',true)
   play.reset()

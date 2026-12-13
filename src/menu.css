@@ -39,6 +39,11 @@ nav button,#panel button{font-size:.88em;padding:.64em .86em}
 #settings output{color:var(--gold);font: .9em Consolas,monospace}
 #objective,#status{position:absolute;left:3.5vw;max-width:92vw;padding:.76em 1.2em;color:#ffebce;font:600 clamp(12px,1vw,19px)/1.4 Consolas,monospace;letter-spacing:.055em;text-shadow:0 2px 4px black;border-left:3px solid #ecb36c;background:linear-gradient(90deg,#050914e0,#0614259c)}
 #status{bottom:5%}
+#ammo,#feedback{position:absolute;z-index:2;pointer-events:none;text-shadow:0 2px 5px #000,0 0 6px #000;font:bold clamp(13px,1vw,20px)/1.4 Consolas,monospace;letter-spacing:.065em;white-space:pre}
+#ammo{bottom:5%;right:3.5vw;padding:.76em 1.2em;border-right:3px solid currentColor;background:linear-gradient(90deg,#06142599,#050914eb)}
+#feedback{transform:translateX(-50%);left:50%;top:calc(50% + 32px)}
+@media(max-width:1100px){#ammo{bottom:2%;padding:.45em .9em}#status{bottom:2%;max-width:calc(93vw - 230px)}}
+@media(max-width:650px){#ammo{bottom:auto;top:24%}#status{max-width:93vw}}
 #objective{top:5%;color:#ffce90}
 #aim{position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:0 0 5px black;transform:translate(-50%,-50%)}
 #aim:before{content:'';position:absolute;inset:-7px;border:1px solid #ffffffa6;box-shadow:0 0 3px #0812226b;border-radius:50%}

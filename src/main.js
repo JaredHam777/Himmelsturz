@@ -7,7 +7,7 @@ import {cameras,deckAt,cameraKeys,artwork} from './cameras.js'
 import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
 import {createEquipment} from './equipment.js'
-import {setVolume} from './audio.js'
+import {setVolume,loadAudio} from './audio.js'
 import {game} from './game.js'
 
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
@@ -97,7 +97,7 @@ scene.add(rooms.engine,rooms.bridge)
 const [storm,motors,helm]=await Promise.all([buildLounge(salon),buildEngine(rooms.engine),buildBridge(rooms.bridge)])
 const fog={hall:hallFog,lounge:loungeFog,engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
 const ticks={hall:animate,lounge:storm,engine:motors,bridge:helm}
-const drawMeter=createEquipment()
+const drawGun=createEquipment()
 let surveyIndex=0
 const run=game(scene,camera,canvas,el,{getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
 const updateChart=guide(run,el)
@@ -173,6 +173,13 @@ addEventListener('keydown',e=>{
   const index=cameraKeys.indexOf(e.key.toUpperCase())
   if(index>=0&&el('settings').hidden&&!e.ctrlKey&&!e.metaKey&&!e.altKey)view(index)
 })
+try{
+  await loadAudio()
+  document.body.dataset.sound='ready'
+}catch(error){
+  console.warn('Audio unavailable',error)
+  el('volumeValue').textContent='Unavailable'
+}
 el('play').disabled=false
 let last=performance.now()
 function frame(t){
@@ -191,8 +198,8 @@ function frame(t){
     ticks[id](effectTime,run.inRun?(id==='engine'?run.enginesRunning:run.courseLocked):surveyIndex>=12)
     document.body.dataset.deck=id
     renderer.render(scene,camera)
-    if(run.active)drawMeter(renderer,run.equipment)
-    else if(!run.inRun&&surveyIndex===9)drawMeter(renderer,{boosted:true,moving:false,pulseAge:Infinity,time:1})
+    if(run.active)drawGun(renderer,run.equipment)
+    else if(!run.inRun&&surveyIndex===9)drawGun(renderer,{boosted:true,moving:false,pulseAge:Infinity,time:1})
     if(dirty)document.body.dataset.render=params.get('cam')
     dirty=false
   }

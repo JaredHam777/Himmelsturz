@@ -19,6 +19,10 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 3. Run `node tools/desktop.js airship 11,12,13,14`. Compare the PNGs with [the deck concept](art/decks.png) and inspect the lift views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
 
+## 0.7.0 playtest response · 2026-12-12
+
+A player could not tell how the crew were defeated and found the procedural sounds distracting. The Spark Gun now has a visible arc, separate hit and defeat feedback and a charge counter. The same route passes at all three rates with recharge enabled (47, 44 and 44 simulated seconds). The [audio review](AUDIO.md) adds sample checks, peak and mute tests and listening passes. The next human playtest should check whether the first defeat, recharge and upgrade are understandable without coaching.
+
 ## 0.6.0 review · 2026-12-12
 
 The previous build had a hall and lounge. The new run goes from both relays to the engine throttle, bridge helm, lounge beacon and back to the hall. The scripted player completed this circuit at 20, 60 and 120 simulation updates per second in 46, 43 and 43 simulated seconds respectively, returning on wave 3 with 100 HP and 1,700 points. It tracks enemy positions for precise aim. This establishes reachability and state continuity. Human difficulty and play time still need observation.

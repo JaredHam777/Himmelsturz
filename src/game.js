@@ -88,6 +88,7 @@ connect(1,'hall',V(10,0),'lounge',V(4.15,10))
 connect(-1,'lounge',V(4.15,-10),'bridge',V(-3,7.45))
 connect(1,'engine',V(1.65,12.4),'bridge',V(3,7.45))
 const liftDuration=2.4
+const capacity=18, reloadTime=1.2
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
 export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=setRelay,getSensitivity=()=>1,onWave=()=>{}}={}){
@@ -100,13 +101,67 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   let firing=false, beaconSent=false, beaconWave=0
   const play=el('play'), title=el('title'), overlay=el('overlay')
   const aim=el('aim'), status=el('status'), flash=el('flash')
+  const ammoDisplay=el('ammo'), feedback=el('feedback')
+  let ammo=capacity, recharge=0, feedbackUntil=0
   const pos=camera.position
   let state='survey', yaw, pitch, clock=0, steps, wave, health, score
   let cooldown, invulnerable, breakTime, glow, remaining, spawnTime, serial
-  const pulse=new T.Mesh(new T.RingGeometry(.95,1,48),new T.MeshBasicMaterial({
-    color:0xeac3ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide
+  // Reuse one branching electrical arc for all Spark Gun flashes.
+  const arcGeometry=new T.BufferGeometry()
+  const vertices=new T.BufferAttribute(new Float32Array(3*2*(21+11)),3)
+  arcGeometry.setAttribute('position',vertices)
+  const arc=new T.LineSegments(arcGeometry,new T.LineBasicMaterial({
+    color:0xeac3ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending
   }))
-  pulse.visible=false
+  arc.frustumCulled=false
+  arc.visible=false
+  function drawArc(range,hit){
+    const origin=new T.Vector3(.19,-.13,-.47).applyQuaternion(camera.quaternion).add(pos)
+    const end=pos.clone().addScaledVector(direction,range)
+    const point=new T.Vector3()
+    let index=0
+    const add=p=>vertices.setXYZ(index++,p.x,p.y,p.z)
+    for(let i=1;i<=21;i++){
+      add(i===1?origin:point)
+      const u=i/21
+      point.lerpVectors(origin,end,u*u)
+      if(i<21)point.addScaledVector(new T.Vector3().randomDirection(),.016+u*.083)
+      add(point)
+    }
+    if(hit)for(let i=0;i<11;i++){
+      add(end)
+      add(point.randomDirection().multiplyScalar(.1+.35*Math.random()).add(end))
+    }
+    arcGeometry.setDrawRange(0,index)
+    vertices.needsUpdate=true
+    arc.visible=true
+  }
+  function rechargeGun(){
+    if(recharge>0||ammo===capacity)return
+    recharge=reloadTime
+    audio.reload()
+  }
+  function showAmmo(){
+    const readout=recharge>0?'RECHARGING  '+Math.floor(100*(1-recharge/reloadTime))+'%':ammo+' / '+capacity
+    const label='SPARK GUN  '+readout+(powered.size===2?'  ×2':'')
+    if(ammoDisplay.textContent!==label)ammoDisplay.textContent=label
+    ammoDisplay.style.color=recharge>0||ammo<=4?'#ffb85b':powered.size===2?'#8cffe6':'#f2e9ff'
+  }
+  function clearMarker(){
+    aim.style.background='white'
+    aim.style.boxShadow=''
+  }
+  function hitMarker(defeats){
+    audio.hit()
+    if(defeats)audio.defeat()
+    const color=defeats?'#88ffe5':'#ffbf67'
+    aim.style.background=color
+    aim.style.boxShadow=[-1,1].flatMap(x=>[-1,1].flatMap(y=>[9,11,13].map(r=>x*r+'px '+y*r+'px 0 '+color))).join(',')
+    feedback.hidden=false
+    feedback.style.color=color
+    feedback.textContent=defeats?'+'+defeats*100+' PTS · DEFEATED':'HIT'
+    feedbackUntil=clock+(defeats ? .84 : .4)
+  }
   const direction=new T.Vector3()
   function relative(p){
     const dx=p.x-pos.x, dz=p.z-pos.z
@@ -129,7 +184,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     lift.style.animationDelay='0s'
     lift.hidden=false
     audio.lift(decks[ride.to].level>decks[deck].level)
-    hidePulse()
+    hideSpark()
     keys.clear()
     moving=false
     messageUntil=0
@@ -160,7 +215,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     if(ride.elapsed>=liftDuration){
       ride=null
       lift.hidden=true
-      aim.hidden=status.hidden=objective.hidden=false
+      ammoDisplay.hidden=aim.hidden=status.hidden=objective.hidden=false
+      showAmmo()
       audio.arrive()
       updateObjective()
     }
@@ -197,8 +253,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     audio.relay(powered.size===2)
     if(powered.size===2){
       health=100
-      pulse.material.color.setHex(0x85ffdf)
-      hint('Both relays online  ·  Pulse ×2  ·  Health restored')
+      arc.material.color.setHex(0x85ffdf)
+      hint('Both relays online  ·  Spark Gun ×2  ·  Health restored')
     }else hint(panel.label+' relay online  ·  −200 pts')
   }
   function directions(point,costs){
@@ -233,8 +289,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   function updateObjective(){
     objective.textContent=objectiveText()
   }
-  function hidePulse(){
-    pulse.visible=false
+  function hideSpark(){
+    arc.visible=false
+    feedback.hidden=ammoDisplay.hidden=true
+    feedbackUntil=0
+    clearMarker()
     firing=false
     flash.style.opacity='0'
     aim.hidden=status.hidden=objective.hidden=true
@@ -249,6 +308,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     moving=enginesRunning=courseLocked=beaconSent=false
     beaconWave=0
     clock=0
+    ammo=capacity
+    recharge=0
     lastPulse=-Infinity
     pursuit.length=0
     keys.clear()
@@ -258,9 +319,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     powered.clear()
     messageUntil=0
     nextGrowl=1.1
-    pulse.material.color.setHex(0xeac3ff)
-    scene.remove(pulse)
-    hidePulse()
+    arc.material.color.setHex(0xeac3ff)
+    scene.remove(arc)
+    hideSpark()
     play.textContent='Enter hall'
   }
   function spawn(x,z){
@@ -313,14 +374,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       camera.rotation.set(0,0,0,'YXZ')
       yaw=pitch=clock=steps=wave=score=serial=cooldown=invulnerable=glow=0
       health=100
-      scene.add(pulse)
+      scene.add(arc)
       nextWave()
     }
     state='playing'
     audio.deck(deck)
     overlay.hidden=true
     if(ride){lift.hidden=false;return}
-    aim.hidden=status.hidden=objective.hidden=false
+    ammoDisplay.hidden=aim.hidden=status.hidden=objective.hidden=false
+    showAmmo()
     updateObjective()
   }
   function pause(){
@@ -329,7 +391,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     if(ride)lift.hidden=true
     keys.clear()
     audio.pause()
-    hidePulse()
+    hideSpark()
     overlay.hidden=false
     title.textContent='Paused  /  Wave '+wave+'  /  '+score+' pts  ·  Cameras reset run'
     play.textContent='Resume'
@@ -338,7 +400,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     state='dead'
     keys.clear()
     audio.end()
-    hidePulse()
+    hideSpark()
     overlay.hidden=false
     title.textContent=(beaconSent?'Beacon sent':'Signal lost')+'  /  Wave '+wave+'  /  '+score+' pts'
     play.textContent='Try again'
@@ -368,6 +430,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     if(state!=='playing')return
     if(e.code==='Escape'){pause();document.exitPointerLock();return}
     if(ride)return
+    if(e.code==='KeyR'&&!e.repeat){rechargeGun();return}
     if(e.code==='KeyE'&&!e.repeat){interact();return}
     keys.add(e.code)
   })
@@ -382,24 +445,28 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   addEventListener('mousedown',e=>{
     if(state!=='playing'||ride||e.button!==0)return
     firing=true
-    if(cooldown<=0)emitPulse()
+    if(cooldown<=0)emitSpark()
   })
   addEventListener('mouseup',e=>{if(e.button===0)firing=false})
-  function emitPulse(){
+  function emitSpark(){
+    if(recharge>0||!ammo)return
+    ammo--
+    if(!ammo)rechargeGun()
     lastPulse=clock
     cooldown=.27
     audio.pulse()
     camera.getWorldDirection(direction)
-    pulse.quaternion.copy(camera.quaternion)
-    pulse.visible=true
-    glow=.26
-    flash.style.color='#bc88ff'
-    // A forward resonance wave catches aligned crew until blocked by the tower.
+    // Keep damage visible even when the player is holding the attack button.
+    if(glow<.09){
+      glow=.09
+      flash.style.color=powered.size===2?'#85ffdf':'#bc88ff'
+    }
+    // The spark jumps through aligned crew, stopping at the tower or cabinets.
     const ray=new T.Ray(pos,direction)
     const flat=direction.clone().setY(0).normalize()
     const nearCore=pos.clone().setY(0).addScaledVector(flat,Math.max(0,-pos.dot(flat)))
     const blocked=deck==='hall' && nearCore.length()<2.92
-    let hit=false
+    let hit=false, defeats=0, range=Infinity
     const contact=new T.Vector3()
     let limit=Infinity
     if(deck==='hall')for(const box of cabinets){
@@ -414,15 +481,18 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       low.y=.41
       if(ray.distanceSqToSegment(low,center)>.49**2)continue
       hit=true
+      range=Math.min(range,Math.max(.45,center.sub(pos).dot(direction)-.22))
       enemy.stun=.22
       enemy.hp-=powered.size===2?2:1
       if(enemy.hp<=0){
         score+=100
+        defeats++
         fallen.push({body:enemy.body,death:clock})
         enemies.splice(i,1)
       }else enemy.body.userData.flinch()
     }
-    if(hit){audio.hit();aim.style.background='#ffb449'}
+    drawArc(Math.min(limit,range,22),hit)
+    if(hit)hitMarker(defeats)
   }
 
   function update(dt){
@@ -433,17 +503,20 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     cooldown-=dt
     glow=Math.max(0,glow-dt*1.5)
     flash.style.opacity=String(glow)
+    if(recharge>0){
+      recharge=Math.max(0,recharge-dt)
+      if(recharge<1e-6){ammo=capacity;recharge=0}
+    }
     if(cooldown<=0){
-      pulse.visible=false
-      aim.style.background='white'
-      if(firing)emitPulse()
+      clearMarker()
+      if(firing)emitSpark()
     }
-    if(pulse.visible){
-      const age=.27-cooldown
-      pulse.position.copy(pos).addScaledVector(direction,.45+age*26)
-      pulse.material.opacity=cooldown*2.4
-      pulse.scale.setScalar(.045+age*5)
+    if(arc.visible){
+      arc.material.opacity=Math.max(0,1-(clock-lastPulse)/.16)
+      if(!arc.material.opacity)arc.visible=false
     }
+    if(!feedback.hidden&&clock>=feedbackUntil)feedback.hidden=true
+    showAmmo()
     const right=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
     const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))
     const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')
@@ -522,7 +595,10 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     get beaconSent(){return beaconSent},
     get inRun(){return state!=='survey'},
     get equipment(){
-      return {boosted:powered.size===2,moving:moving&&state==='playing',pulseAge:clock-lastPulse,time:clock}
+      return {
+        boosted:powered.size===2,moving:moving&&state==='playing',pulseAge:clock-lastPulse,time:clock,
+        ammo,capacity,reloadProgress:1-recharge/reloadTime,reloading:recharge>0
+      }
     },
     reset,update
   }

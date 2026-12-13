@@ -27,7 +27,7 @@ function dialTexture(){
   c.font='bold 42px Georgia'
   c.fillText('Ω',0,-42)
   c.font='bold 42px Georgia'
-  c.fillText('RESONANZ',0,103)
+  c.fillText('SPARK GUN',0,103)
   c.fillRect(-126,119,252,5)
   c.font='bold 32px monospace'
   c.fillText('LZ • 199',0,158)
@@ -51,9 +51,30 @@ export function createEquipment(){
   key(0x6c92ff,3.5,2,5,-4)
   key(0xff9749,1.8,5,-2,2)
   const spill=new T.PointLight(0xad60ff,1.2,3)
-  spill.position.set(-.81,.86,1.18)
+  spill.position.set(-.515,.861,-2.83)
   arm.add(spill)
-  const metal=(color,specular=0x715d40,shininess=42)=>new T.MeshPhongMaterial({color,specular,shininess})
+  // Fine brushed oxides and worn enamel across the handheld resonator.
+  const texture=document.createElement('canvas')
+  texture.width=texture.height=512
+  const ctx=texture.getContext('2d')
+  let seed=35
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  ctx.fillStyle='#dfdcdb';ctx.fillRect(0,0,512,512)
+  for(let i=0;i<30000;i++){
+    ctx.fillStyle=rand()<.5?'rgba(50,25,19,.22)':'rgba(255,255,255,.44)'
+    ctx.fillRect(rand()*512,rand()*512,.5+rand()*1.5,rand()**8*31+1)
+  }
+  for(let j=0;j<180;j++){
+    const x=rand()*512,y=rand()*512
+    ctx.fillStyle='rgba(91,47,19,.2)'
+    for(let k=0;k<60;k++)ctx.fillRect(x+rand()*18,y+rand()*13,rand()*2,rand()*2)
+  }
+  const patina=new T.CanvasTexture(texture)
+  patina.wrapS=patina.wrapT=T.RepeatWrapping
+  patina.anisotropy=4
+  const metal=(color,specular=0x715d40,shininess=42)=>new T.MeshPhongMaterial({
+    color,specular,shininess,map:patina,bumpMap:patina,bumpScale:.009
+  })
   const brass=metal(0xb2712a,0xffedb0,60), gold=metal(0xe3a64c,0xffedb0,66)
   const nickel=metal(0x424453,0x9d98a2), enamel=metal(0x14212a)
   const glove=metal(0x221d21,0x393037,16), seam=metal(0x594239,0x46352c,15)
@@ -72,69 +93,120 @@ export function createEquipment(){
   const rim=(m,r,t,z)=>part(new T.TorusGeometry(r,t,8,56),m,0,0,z)
   const sphere=(m,x,y,z,w,h,d)=>part(new T.SphereGeometry(1,16,12).scale(w,h,d),m,x,y,z)
 
-  // Tapered coat, rolled cuff, overlapping leather panels and knuckle pads.
-  part(new T.CylinderGeometry(.88,1.37,5,32),sleeve,0,-3.23,0)
-  for(let i=0;i<5;i++)drum(i===1?seam:glove,0,-.85-i*.14,0,.94+i*.018,.105)
-  drum(glove,0,0,0,.76,1.85)
-  box(glove,0,1.42,0,1.64,1.6,.88,.37)
-  box(seam,0,1.47,.29,1.48,1.08,.34,.16)
-  box(glove,0,1.47,.32,1.4,1.04,.35,.16)
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*.38, y=[2.12,2.2,2.14,2.01][i]
-    box(glove,x,y,.01,.385,.98,.67,.175,-.26,0,-x*.11)
-    box(glove,x,y+.46,-.37,.36,.68,.56,.16,-.91)
-    box(glove,x,y+.56,-.78,.35,.47,.48,.15,-1.42)
-    box(seam,x,y-.12,.353,.32,.45,.13,.065,-.26)
-    box(glove,x,y-.115,.38,.27,.39,.14,.065,-.26)
-    box(seam,x,y+.23,.245,.31,.037,.048,.018,-.26)
-    box(seam,x*.88,1.53,.496,.036,.53,.032,.012,0,0,-x*.18)
+  const walnut=metal(0x713329,0x895742,31)
+  const copper=metal(0x92452d,0xc6906c,42)
+  const ebony=metal(0x131318,0x606470,34)
+  const half=Math.PI/2
+  // Leather gauntlet and overlapping, piped uniform cuff.
+  box(sleeve,.17,-2.32,.76,1.28,2.03,1.24,.39,-.36,0,.12)
+  for(let i=0;i<4;i++)box(i===1?seam:glove,.094,-1.58-i*.105,.421+i*.039,
+    1.171,.152,1.124,.07,-.34,0,.12)
+  box(glove,.038,-1.18,.191,1.016,1.073,.944,.28,-.4)
+  box(seam,-.384,-1.118,.351,.208,.596,.653,.081,-.4)
+  box(glove,-.415,-1.118,.372,.191,.561,.608,.079,-.4)
+  for(let i=0;i<3;i++){
+    const y=-.74-i*.216
+    box(glove,-.316,y,-.188+i*.074,.45,.238,.601,.109,-.25)
+    box(seam,-.536,y,-.167+i*.074,.046,.149,.328,.021,-.25)
+    box(glove,-.555,y,-.167+i*.074,.04,.116,.271,.018,-.25)
   }
-  box(glove,-.77,1.5,-.17,.56,1.24,.73,.245,-.33,0,.4)
-  box(glove,-1.01,2.01,-.58,.49,.96,.59,.21,-.97,0,-.14)
-  box(seam,-.86,1.56,.114,.24,.38,.09,.045,-.36,0,.37)
+  box(glove,-.499,-.796,.202,.292,.29,.903,.134,.21,-.12)
+  box(seam,-.644,-.81,.229,.031,.185,.546,.014,.21,-.12)
 
-  // Brass wrist carriage, twin luminous insulators and stepped bezel.
-  for(const y of [-.61,.61]){
-    drum(seam,0,y,0,.827,.32)
-    for(const s of [-1,1])drum(brass,0,y+s*.126,0,.84,.042)
-  }
-  box(brass,0,0,.625,1.72,1.64,.45,.18)
-  box(enamel,0,0,.704,1.64,1.56,.42,.15)
+  // Fluted radio housing and scalloped copper edging.
+  box(walnut,0,-.779,.049,.718,1.097,.956,.21,-.298)
+  box(ebony,0,-.399,-.347,1.038,.553,2.139,.211)
+  box(enamel,0,0,-.39,1.245,1.154,2.09,.276)
   for(const s of [-1,1]){
-    drum(light,s*.849,0,.715,.115,1.13)
-    drum(glass,s*.849,0,.715,.156,1.15)
-    for(const t of [-1,1]){
-      drum(brass,s*.849,.566*t,.715,.178,.24)
-      drum(gold,s*.849,.46*t,.715,.188,.052)
-      drum(nickel,s*.849,.66*t,.715,.154,.085)
-      drum(gold,s*.6,t*.582,.932,.069,.035,Math.PI/2)
-      box(enamel,s*.6,t*.582,.953,.101,.018,.017,.005,0,0,s*t*.55)
+    box(brass,s*.528,.488,-.428,.086,.078,1.726,.034)
+    box(brass,s*.561,-.445,-.451,.086,.068,1.691,.025)
+    box(copper,s*.61,-.039,-.381,.062,.614,1.581,.029)
+    box(ebony,s*.644,-.039,-.381,.047,.515,1.491,.02)
+    for(let i=0;i<9;i++){
+      box(i%2?brass:nickel,s*.67,-.037,-.996+i*.143,.039,.414,.053,.019,-.23)
     }
-    for(let i=-3;i<=3;i++)drum(brass,s*.849,i*.112,.715,.166,.024)
+    for(let i=0;i<3;i++){
+      box(i===1?gold:brass,s*(.19+i*.096),.588,-.257,.045,.035,1.25-i*.13,.014)
+    }
+    for(const z of [-1.153,.35]){
+      box(brass,s*.671,-.038,z,.119,.58,.111,.042)
+      for(const h of [-.19,.124])sphere(gold,s*.737,h,z,.027,.046,.046)
+    }
+    // Bored ceramic insulators flanking the suspended field.
+    drum(enamel,.635*s,.072,-1.96,.168,1.894,half)
+    drum(light,.635*s,.072,-1.95,.179,1.029,half)
+    drum(glass,.635*s,.072,-1.95,.19,1.041,half)
+    for(let k=0;k<7;k++)drum(brass,.635*s,.072,-2.45+k*.165,.21,.06,half)
+    for(const z of [-2.643,-1.261]){
+      drum(copper,.635*s,.072,z,.225,.263,half)
+      drum(gold,.635*s,.072,z-.1,.233,.044,half)
+      drum(nickel,.635*s,.072,z+.108,.23,.05,half)
+    }
+    const conduit=new T.CatmullRomCurve3([
+      new T.Vector3(s*.43,.28,.154),new T.Vector3(s*.759,.398,.022),
+      new T.Vector3(s*.787,.434,-.853),new T.Vector3(s*.655,.399,-1.217),
+      new T.Vector3(s*.633,.253,-1.318)
+    ])
+    part(new T.TubeGeometry(conduit,24,.055,10,false),brass,0,0,0)
+    for(let i=0;i<3;i++)drum(nickel,.778*s,.423,-.198-i*.247,.075,.055,half)
   }
-  drum(brass,0,0,.933,.735,.16,Math.PI/2)
-  rim(gold,.716,.037,1.008)
-  rim(enamel,.647,.056,1.022)
-  rim(light,.639,.034,1.077)
-  rim(brass,.575,.044,1.064)
-  part(new T.CircleGeometry(.56,64),new T.MeshBasicMaterial({map:dialTexture()}),0,0,1.06)
+  // The central crystal hovers between a pair of graduated induction rings.
+  drum(ebony,0,0,-1.791,.486,1.195,half)
+  drum(light,0,0,-1.863,.511,.82,half)
+  for(let i=0;i<7;i++){
+    const z=-1.454-i*.153
+    drum(nickel,0,0,z,.63-.016*i,.072,half)
+    rim(i%2?gold:copper,.61-.016*i,.028,z)
+  }
+  for(const [z,r,h,m] of [[-2.49,.616,.192,brass],[-2.6,.639,.051,gold],[-2.755,.53,.258,enamel],
+    [-2.9,.479,.081,copper],[-3.498,.433,.098,brass],[-3.591,.415,.087,ebony],[-3.651,.424,.045,gold]]){
+    drum(m,0,0,z,r,h,half)
+  }
+  sphere(light,0,0,-3.18,.309,.309,.389)
+  sphere(glass,0,0,-3.18,.354,.354,.41)
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3
+    drum(brass,.41*Math.cos(a),.41*Math.sin(a),-3.192,.036,.67,half)
+  }
+  // Mechanical annunciator facing the player.
+  drum(ebony,0,0,.546,.721,.362,half)
+  drum(brass,0,0,.727,.698,.061,half)
+  rim(gold,.646,.031,.77)
+  rim(enamel,.573,.048,.787)
+  rim(light,.524,.022,.794)
+  rim(brass,.488,.031,.791)
+  part(new T.CircleGeometry(.466,64),new T.MeshBasicMaterial({map:dialTexture()}),0,0,.799)
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    const x=.611*Math.cos(a),y=.611*Math.sin(a)
+    drum(copper,x,y,.795,.026,.036,half)
+    box(ebony,x,y,.816,.036,.009,.01,.004,0,0,a+.32)
+  }
   const pointer=new T.Group()
-  const needle=new T.Mesh(new T.ConeGeometry(.036,.456,8),metal(0xa41512))
-  needle.position.y=.204
-  pointer.position.z=1.106
+  const needle=new T.Mesh(new T.ConeGeometry(.026,.386,8),metal(0xa41512))
+  needle.position.y=.178
+  pointer.position.z=.827
   pointer.add(needle)
   arm.add(pointer)
-  sphere(enamel,0,0,1.129,.096,.096,.048)
-  sphere(gold,0,0,1.156,.053,.053,.036)
-  sphere(glass,0,0,1.082,.545,.545,.148)
+  sphere(enamel,0,0,.842,.079,.079,.039)
+  sphere(gold,0,0,.87,.049,.049,.03)
+  sphere(glass,0,0,.815,.466,.466,.119)
   const shine=new T.MeshBasicMaterial({transparent:true,opacity:.47,depthWrite:false})
-  part(new T.TorusGeometry(.483,.009,6,28,1.19),shine,0,0,1.16,0,0,1.35)
-  part(new T.TorusGeometry(.494,.016,6,20,.55),shine,0,0,1.165,0,0,1.51)
-  for(let i=0;i<5;i++){
-    for(const s of [-1,1]){
-      box(seam,s*.658,1.22+i*.112,.439,.032,.062,.027,.009)
-    }
-  }
+  part(new T.TorusGeometry(.403,.009,6,28,1.19),shine,0,0,.903,0,0,1.35)
+  part(new T.TorusGeometry(.412,.014,6,20,.55),shine,0,0,.902,0,0,1.51)
+  const flashCanvas=document.createElement('canvas')
+  flashCanvas.width=flashCanvas.height=256
+  const f=flashCanvas.getContext('2d')
+  const glow=f.createRadialGradient(128,128,0,128,128,128)
+  for(const [t,a] of [[0,1],[.2,.87],[.45,.32],[.73,.09],[1,0]])glow.addColorStop(t,'rgba(255,255,255,'+a+')')
+  f.fillStyle=glow;f.fillRect(0,0,256,256)
+  const flare=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(flashCanvas),depthWrite:false,blending:T.AdditiveBlending}))
+  flare.position.set(0,0,-3.923)
+  arm.add(flare)
+  const arc=new T.Mesh(new T.TorusGeometry(1,.024,6,62),new T.MeshBasicMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending
+  }))
+  arm.add(arc)
   for(const [mat,parts] of batches){
     arm.add(new T.Mesh(mergeGeometries(parts),mat))
     parts.forEach(p=>p.dispose())
@@ -144,24 +216,39 @@ export function createEquipment(){
   const size=new T.Vector2()
   const white=new T.Color(0xffffff),violet=new T.Color(0xb744ff),cyan=new T.Color(0x15ffcf)
   let stride=0,last=0
-  return function draw(renderer,{boosted=false,moving=false,pulseAge=Infinity,time=0}){
+  return function draw(renderer,{boosted=false,moving=false,pulseAge=Infinity,time=0,ammo=1,capacity=1,reloadProgress=1,reloading=false}){
     renderer.getSize(size)
     const width=5*size.x/size.y
     camera.left=-width
     camera.right=width
     camera.updateProjectionMatrix()
-    const scale=Math.min(1,width/6.6)
+    const scale=Math.min(1.25,width/5.8)
     const kick=Math.exp(-pulseAge*11)
     stride=T.MathUtils.damp(stride,moving?1:0,10,Math.max(0,Math.min(.1,time-last)))
     last=time
     arm.scale.setScalar(scale)
-    arm.rotation.set(-.52+kick*.28,-.12,.72+.045*stride*Math.sin(time*8)+kick*.07,'ZYX')
-    arm.position.set(width-2.99*scale+.16*stride*Math.sin(time*8),
-      -5+1.28*scale+.05*Math.sin(time*2.4)+.105*stride*Math.sin(time*16)+kick*.29,0)
-    pointer.rotation.z=(boosted?-1.12:-.39)+1.6*kick+.038*Math.sin(time*19)
-    light.color.copy(boosted?cyan:violet).lerp(white,kick)
+    const sway=stride*Math.sin(time*8)
+    const back=Math.exp(-pulseAge*9)
+    const dip=reloading?Math.sin(Math.PI*reloadProgress):0
+    const charge=reloading?reloadProgress:T.MathUtils.clamp(ammo/Math.max(1,capacity),0,1)
+    arm.rotation.set(.399+kick*.117-dip*.409,.737+.017*sway-dip*.174,-.086+.019*sway+kick*.042+dip*.341,'YXZ')
+    arm.position.set(.599*width+.108*sway+back*.149-dip*.5,
+      -5+1.415*scale+.04*Math.sin(time*2.4)+.088*stride*Math.sin(time*16)+kick*.131-dip*1.075,.25)
+    const burst=Math.max(0,1-pulseAge/.176)
+    flare.visible=arc.visible=burst>0
+    if(burst>0){
+      flare.material.color.copy(boosted?cyan:violet).lerp(white,burst*.63)
+      flare.material.opacity=burst
+      flare.scale.setScalar(2.84-burst*.46)
+      arc.material.color.copy(flare.material.color)
+      arc.material.opacity=burst*.91
+      arc.scale.setScalar(.49+(1-burst)*.62)
+      arc.position.z=-3.773-(1-burst)*.59
+    }
+    pointer.rotation.z=1.172-2.344*charge+.244*kick+.029*Math.sin(time*19)
+    light.color.copy(boosted?cyan:violet).multiplyScalar(.18+.82*charge).lerp(white,kick)
     spill.color.copy(light.color)
-    spill.intensity=1.85+.26*Math.sin(time*5)+kick*9
+    spill.intensity=.51+.115*Math.sin(time*5)+kick*3.1
     const clear=renderer.autoClear
     try{
       renderer.autoClear=false

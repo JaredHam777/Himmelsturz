@@ -14,17 +14,21 @@ A Three.js survival prototype aboard a fictional 1947 research airship. Explore 
 
 ## Controls
 
-Click Enter hall, move with WASD, sprint with Shift, look with the mouse, click or hold the left button for resonance pulses and press Escape to pause. Choosing a camera resets the run. Use `npm run build` for a production build.
+Click Enter hall, move with WASD, sprint with Shift, look with the mouse, click or hold the left button to fire the Spark Gun and press Escape to pause. In the first wave two hits defeat a zombie. An amber X marks a hit, a mint X and points confirm a defeat. Press R to refill the 18 charges early. An empty gun recharges automatically in 1.2 seconds. Choosing a camera resets the run. Use `npm run build` for a production build.
 
-Earn 100 points for each crew member defeated. Follow the direction arrow to either lift relay and press E within 2 metres to spend 200 points. Restore both to refill health and double pulse damage for this run. Hold Tab for a live deck chart. Take the port lift to the engine room and press E by the fan to start the engines. Return to the starboard lift and ride to the bridge. Set a course at the wheel, then take the port lift to the lounge. The starboard lounge lift loops back to the hall. Each connection works in both directions. Crew follow after a short delay. The wrist meter glows turquoise when the upgrade is active.
+Earn 100 points for each crew member defeated. Follow the direction arrow to either lift relay and press E within 2 metres to spend 200 points. Restore both to refill health and double Spark Gun damage for this run. Hold Tab for a live deck chart. Take the port lift to the engine room and press E by the fan to start the engines. Return to the starboard lift and ride to the bridge. Set a course at the wheel, then take the port lift to the lounge. The starboard lounge lift loops back to the hall. Each connection works in both directions. Crew follow after a short delay. The gun glows turquoise when the upgrade is active.
 
 Stay in the observation lounge from the start of a wave through its end to send the distress signal. Leaving early resets the target to the next full wave after returning. After transmission, play continues indefinitely. The best wave and settings are saved separately in Electron and each browser.
 
 Open Settings before starting or while paused. Native resolution follows the screen pixel ratio up to 8,294,400 pixels. Select 125% or 150% for supersampling or 75% for performance. The menu reports the actual render dimensions. Turning off flashes freezes the electrical effects.
 
+## Sound
+
+See [audio sources and review](AUDIO.md) for the CC0 recordings and the listening test. Run `node tools/audio-test.js` to produce review/Mix.wav.
+
 ## Review cameras
 
-Press 1–9, 0, J, K, L, semicolon, U or I to change views and H to hide the overlay. Append `?cam=2` for Gantry or `?review&cam=2` for a fixed animation frame with controls hidden. C toggles a draggable concept comparison on views 1, 2, 9, J and K. Use `?cam=1&compare=1` for a direct link. Camera 7 inspects the port relay. Camera 8 poses all three crew variants in the browser only. Camera 9 looks along the lounge windows and 0 shows the upgraded meter at the starboard lift. J and K frame the engine room and bridge against art/decks.png at 2:1. L and semicolon inspect the throttle and helm. U and I look back at the lifts. See src/cameras.js. Compare Approach and Gantry at 3:2 with the upper-right and lower-left panels of art/concept.png.
+Press 1–9, 0, J, K, L, semicolon, U or I to change views and H to hide the overlay. Append `?cam=2` for Gantry or `?review&cam=2` for a fixed animation frame with controls hidden. C toggles a draggable concept comparison on views 1, 2, 9, J and K. Use `?cam=1&compare=1` for a direct link. Camera 7 inspects the port relay. Camera 8 poses all three crew variants in the browser only. Camera 9 looks along the lounge windows and 0 shows the upgraded Spark Gun at the starboard lift. J and K frame the engine room and bridge against art/decks.png at 2:1. L and semicolon inspect the throttle and helm. U and I look back at the lifts. See src/cameras.js. Compare Approach and Gantry at 3:2 with the upper-right and lower-left panels of art/concept.png.
 
 Install Chromium with `npx playwright install chromium`. Run `npm test -- --pair` for just those two views or `npm test` for all sixteen PNGs under review/ and a pointer-lock gameplay smoke test.
 
