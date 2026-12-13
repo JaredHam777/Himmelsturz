@@ -1,5 +1,17 @@
 [
   {
+    "id": "quartermaster-08",
+    "date": "2026-12-12",
+    "title": "The quartermaster's stores",
+    "notes": [
+      "Hold right mouse to aim. Headshots deal double damage and award 150 points on a defeat.",
+      "Shop at chalk outlines with E, refill with F and swap with Q. Draw at the hall mystery box for 600 points and press E again to claim.",
+      "Watch for glowing floor hatches and listen for approaching crew. Travel through a moving passage with W to hurry and S to reverse.",
+      "The engine and helm pay 250 points each. Transmitting from the lounge completes Chapter 1, restores reserves and awards 1,000 points before endless survival.",
+      "Look out over the Alps for moving clouds and branching lightning."
+    ]
+  },
+  {
     "id": "service-pistol-071",
     "date": "2026-12-12",
     "title": "Before the storm",

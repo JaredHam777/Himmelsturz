@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: node tools/loadout-test.js
       - run: node tools/game-test.js
       - run: node tools/route-test.js
       - run: npm run build

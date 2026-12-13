@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {loadout} from './loadout.js'
+import {shops} from './shops.js'
+import {makeEntry} from './entry.js'
 import {createCrew} from './crew.js'
 import {setRelay} from './relays.js'
 import {createAudio} from './audio.js'
@@ -88,7 +91,6 @@ connect(1,'hall',V(10,0),'lounge',V(4.15,10))
 connect(-1,'lounge',V(4.15,-10),'bridge',V(-3,7.45))
 connect(1,'engine',V(1.65,12.4),'bridge',V(3,7.45))
 const liftDuration=2.4
-const starterCapacity=8, boostedCapacity=18, reloadTime=1.2
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
 export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=setRelay,getSensitivity=()=>1,onWave=()=>{}}={}){
@@ -102,65 +104,53 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   const play=el('play'), title=el('title'), overlay=el('overlay')
   const aim=el('aim'), status=el('status'), flash=el('flash')
   const ammoDisplay=el('ammo'), feedback=el('feedback')
-  let capacity=starterCapacity, ammo=capacity, recharge=0, feedbackUntil=0
+  const entry=makeEntry(scene)
+  let kit=loadout(), ads=0, aiming=false, feedbackUntil=0, kills=0, criticals=0
+  const notice=el('notice')
+  let noticeUntil=0
+  function announce(title,detail,seconds=3){
+    notice.textContent=title+'\n'+detail
+    notice.hidden=false
+    noticeUntil=clock+seconds
+  }
+  function nearbyShop(){
+    return shops.find(s=>s.deck===deck&&distance(pos,s)<2.35)
+  }
+  function purchase(shop,refill){
+    const [cost,msg]=kit.buy(shop,score,refill)
+    score-=cost
+    if(cost){audio.relay(false);lastPulse=-Infinity}
+    if(msg)hint(msg,1.5)
+    else messageUntil=0
+    showAmmo()
+  }
   const pos=camera.position
   let state='survey', yaw, pitch, clock=0, steps, wave, health, score
   let cooldown, invulnerable, breakTime, glow, remaining, spawnTime, serial
-  // Reuse one branching electrical arc for all Spark Gun flashes.
-  const arcGeometry=new T.BufferGeometry()
-  const vertices=new T.BufferAttribute(new Float32Array(3*2*(21+11)),3)
-  arcGeometry.setAttribute('position',vertices)
-  const arc=new T.LineSegments(arcGeometry,new T.LineBasicMaterial({
-    color:0xeac3ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending
-  }))
-  arc.frustumCulled=false
-  arc.visible=false
-  function drawArc(range,hit){
-    const origin=new T.Vector3(.19,-.13,-.47).applyQuaternion(camera.quaternion).add(pos)
-    const end=pos.clone().addScaledVector(direction,range)
-    const point=new T.Vector3()
-    let index=0
-    const add=p=>vertices.setXYZ(index++,p.x,p.y,p.z)
-    for(let i=1;i<=21;i++){
-      add(i===1?origin:point)
-      const u=i/21
-      point.lerpVectors(origin,end,u*u)
-      if(i<21)point.addScaledVector(new T.Vector3().randomDirection(),.016+u*.083)
-      add(point)
-    }
-    if(hit)for(let i=0;i<11;i++){
-      add(end)
-      add(point.randomDirection().multiplyScalar(.1+.35*Math.random()).add(end))
-    }
-    arcGeometry.setDrawRange(0,index)
-    vertices.needsUpdate=true
-    arc.visible=true
-  }
   function rechargeGun(){
-    if(recharge>0||ammo===capacity)return
-    recharge=reloadTime
-    audio.reload()
+    if(kit.reload())audio.reload()
+    else if(!kit.item.reserve&&!kit.item.ammo)hint('Empty  ·  Q swap or F at a wall for ammo')
   }
   function showAmmo(){
-    const action=powered.size===2?'RECHARGING':'RELOADING'
-    const readout=recharge>0?action+'  '+Math.floor(100*(1-recharge/reloadTime))+'%':ammo+' / '+capacity
-    const label=powered.size===2?'SPARK GUN  '+readout+'  ×2':'SERVICE PISTOL  '+readout
+    const {model,item}=kit
+    const readout=kit.busy?'RELOADING '+Math.floor(100*kit.progress)+'%':item.ammo+' / '+item.reserve
+    const label=model.name.toUpperCase()+'  '+readout+(powered.size===2?'  ×2':'')
     if(ammoDisplay.textContent!==label)ammoDisplay.textContent=label
-    ammoDisplay.style.color=recharge>0||ammo<=4?'#ffb85b':powered.size===2?'#8cffe6':'#f2e9ff'
+    ammoDisplay.style.color=kit.busy||item.ammo<3?'#ffb85b':powered.size===2?'#8cffe6':'#f2e9ff'
   }
   function clearMarker(){
     aim.style.background='white'
     aim.style.boxShadow=''
   }
-  function hitMarker(defeats){
+  function hitMarker(defeats,critical,earned){
     audio.hit()
     if(defeats)audio.defeat()
-    const color=defeats?'#88ffe5':'#ffbf67'
+    const color=critical?'#ffe16a':defeats?'#88ffe5':'#ffbf67'
     aim.style.background=color
     aim.style.boxShadow=[-1,1].flatMap(x=>[-1,1].flatMap(y=>[9,11,13].map(r=>x*r+'px '+y*r+'px 0 '+color))).join(',')
     feedback.hidden=false
     feedback.style.color=color
-    feedback.textContent=defeats?'+'+defeats*100+' PTS · DEFEATED':'HIT'
+    feedback.textContent=(critical?'HEADSHOT  ·  ':'')+(defeats?'+'+earned+' PTS · DEFEATED':'HIT')
     feedbackUntil=clock+(defeats ? .84 : .4)
   }
   const direction=new T.Vector3()
@@ -179,10 +169,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     p.z=clamp(p.z+dz,-end,end)
   }
   function depart(panel){
-    ride={side:panel.side,to:panel.to,elapsed:0}
+    const facing=deck==='hall'?-panel.side*Math.PI/2:deck==='lounge'?-Math.PI/2:Math.PI
+    const turn=Math.atan2(Math.sin(yaw-facing),Math.cos(yaw-facing))
+    ride={side:panel.side,from:deck,to:panel.to,elapsed:0,x:0,turn:0,pitch:0,
+      label:decks[panel.to].name,facing,startTurn:turn,startPitch:pitch,beaconWave}
     lift.textContent=panel.label+'  /  '+decks[panel.to].name
-    lift.style.animationPlayState='paused'
-    lift.style.animationDelay='0s'
     lift.hidden=false
     audio.lift(decks[ride.to].level>decks[deck].level)
     hideSpark()
@@ -193,27 +184,32 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     glow=cooldown=0
   }
   function rideLift(dt){
-    ride.elapsed+=dt
-    // Scrub the CSS fade with simulation time so Escape freezes it exactly.
-    lift.style.animationDelay=-ride.elapsed+'s'
-    if(ride.elapsed>=liftDuration/2 && deck!==ride.to){
-      deck=ride.to
+    const reverse=keys.has('KeyS')
+    const speed=reverse?-1:keys.has('KeyW')?1.4:1
+    ride.elapsed=clamp(ride.elapsed+dt*speed,0,liftDuration)
+    ride.x=clamp(ride.x+(Number(keys.has('KeyD'))-Number(keys.has('KeyA')))*dt*2,-.53,.53)
+    const align=1-T.MathUtils.smoothstep(ride.elapsed,0,.4)
+    const next=ride.elapsed>=liftDuration/2?ride.to:ride.from
+    if(deck!==next){
+      deck=next
       audio.deck(deck)
       // Only a complete wave on this deck powers the distress transmitter.
-      beaconWave=deck==='lounge'&&courseLocked?wave+1:0
+      beaconWave=deck===ride.from?ride.beaconWave:deck==='lounge'&&courseLocked?wave+1:0
       // Requeue active pursuers ahead of unused spawns, retaining their damage.
       for(const enemy of enemies)pursuit.push(enemy.hp)
       remaining+=enemies.length
       enemies.length=fallen.length=0
-      for(const body of pool)scene.remove(body)
-      spawnTime=1
-      const [x,z]=decks[deck].arrival(ride.side)
-      pos.set(x,1.66,z)
-      yaw=Math.atan2(pos.x,pos.z)
-      pitch=steps=0
-      camera.rotation.set(0,yaw,0,'YXZ')
+      for(const body of pool){entry.remove(body);scene.remove(body)}
+      spawnTime=1.55
     }
-    if(ride.elapsed>=liftDuration){
+    const [x,z]=decks[deck].arrival(ride.side)
+    const front=deck===ride.from?ride.facing:Math.atan2(x,z)
+    yaw=front+ride.turn+align*ride.startTurn
+    pitch=ride.pitch+align*ride.startPitch
+    pos.set(x+Math.cos(front)*ride.x,1.66,z-Math.sin(front)*ride.x)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+    if(ride.elapsed>=liftDuration||ride.elapsed<=0){
+      if(reverse){yaw=front+Math.PI;pitch=0;camera.rotation.set(0,yaw,0,'YXZ')}
       ride=null
       lift.hidden=true
       ammoDisplay.hidden=aim.hidden=status.hidden=objective.hidden=false
@@ -227,18 +223,24 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     return distance(pos,port.point)<=distance(pos,starboard.point)?port:starboard
   }
   function interact(){
+    const shop=nearbyShop()
+    if(shop){purchase(shop,false);return}
     const {control}=decks[deck]
     if(control && distance(pos,control)<=2){
       if(deck==='engine'){
         if(enginesRunning){hint('Engines already running');return}
         enginesRunning=true
         audio.engine()
+        score+=250
+        announce('ENGINES ONLINE  ·  +250 PTS','Propulsion restored   /   Next stop: Command Bridge')
         hint('Engines running  ·  Take the starboard lift to the bridge')
       }else{
         if(!enginesRunning){hint('Helm offline  ·  Start the engines first');return}
         if(courseLocked){hint('Course already locked');return}
         courseLocked=true
         audio.course()
+        score+=250
+        announce('COURSE LOCKED  ·  +250 PTS','Transmitter armed   /   Defend the lounge for a full wave',4)
         hint('Course locked  ·  Take the port lift to the lounge')
       }
       return
@@ -254,12 +256,10 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     audio.relay(powered.size===2)
     if(powered.size===2){
       health=100
-      capacity=ammo=boostedCapacity
-      recharge=0
-      lastPulse=-Infinity
+      kit.resupply()
       showAmmo()
-      arc.material.color.setHex(0x85ffdf)
-      hint('Both relays online  ·  Spark Gun ×2  ·  Health restored')
+      announce('POWER RESTORED','Double damage   /   Health and reserves restored')
+      hint('Both relays online  ·  Damage ×2  ·  Health restored')
     }else hint(panel.label+' relay online  ·  −200 pts')
   }
   function directions(point,costs){
@@ -270,6 +270,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   }
   function objectiveText(){
     if(clock<messageUntil)return message
+    const shop=nearbyShop()
+    if(shop)return kit.prompt(shop)
     const {panels,control}=decks[deck]
     const near=nearestLift()
     if(powered.size<2){
@@ -280,7 +282,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     const target=!enginesRunning?'engine':!courseLocked?'bridge':!beaconSent?'lounge':null
     const localLift=distance(pos,near.point)<=2?'  ·  [E] '+decks[near.to].name:''
     if(deck===target){
-      if(deck==='lounge')return 'BEACON  ·  Hold lounge through wave '+beaconWave+localLift
+      if(deck==='lounge')return wave<beaconWave?'BEACON  ·  Finish wave '+wave+' then defend the lounge for wave '+beaconWave:'TRANSMITTING  ·  Stay in lounge  /  '+(remaining+enemies.length)+' remaining'
       const action=deck==='engine'?'Start engines':'Lock course'
       if(distance(pos,control)<=2)return '[E] '+action
       return action+'  '+directions(control)+localLift
@@ -288,6 +290,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     // Opposite decks are two rides apart, so either lift works in that case.
     const next=panels.find(p=>p.to===target)??near
     const goal=target&&next.to!==target?decks[target].name+' via ':''
+    if(!target)return 'MISSION COMPLETE  ·  Endless survival  /  Esc for debrief'+localLift
     if(next===near&&localLift)return goal+next.label+' LIFT'+localLift
     return goal+next.label+' LIFT  ·  '+decks[next.to].name+'  '+directions(next.point,next.costs)+localLift
   }
@@ -295,7 +298,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     objective.textContent=objectiveText()
   }
   function hideSpark(){
-    arc.visible=false
+    aiming=false
+    ads=0
+    notice.hidden=true
     feedback.hidden=ammoDisplay.hidden=true
     feedbackUntil=0
     clearMarker()
@@ -313,31 +318,32 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     moving=enginesRunning=courseLocked=beaconSent=false
     beaconWave=0
     clock=0
-    capacity=starterCapacity
-    ammo=capacity
-    recharge=0
+    kit=loadout()
+    noticeUntil=kills=criticals=0
     lastPulse=-Infinity
     pursuit.length=0
     keys.clear()
-    for(const body of pool)scene.remove(body)
+    for(const body of pool){entry.remove(body);scene.remove(body)}
     enemies.length=fallen.length=0
     for(const side of powered)switchRelay(side,false)
     powered.clear()
     messageUntil=0
     nextGrowl=1.1
-    arc.material.color.setHex(0xeac3ff)
-    scene.remove(arc)
     hideSpark()
     play.textContent='Enter hall'
   }
-  function spawn(x,z){
+  function spawn(x,z,emerging=true){
     const index=pool.findIndex(body=>!body.parent)
     const body=index<0?createCrew(pool.length):pool[index]
     if(index<0)pool.push(body)
     body.position.set(x,0,z)
-    body.rotation.set(0,0,0)
+    body.rotation.set(0,Math.atan2(pos.x-x,pos.z-z),0)
     scene.add(body)
-    enemies.push({body,phase:serial++*1.7,hp:pursuit.shift()??(2+Math.floor((wave-1)/4)),stun:0})
+    if(emerging){
+      entry.begin(body)
+      audio.breach?.(...relative(body.position))
+    }
+    enemies.push({body,emerging,phase:serial++*1.7,hp:pursuit.shift()??(2+Math.floor((wave-1)/4)),stun:0})
   }
   function nextWave(){
     wave++
@@ -347,7 +353,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     spawnTime=0
     breakTime=0
     if(wave===1){
-      spawn(0,15.5)
+      spawn(0,15.5,false)
       remaining--
       spawnTime=1.28
     }
@@ -361,7 +367,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       if(range<7.5)continue
       const occupied=enemies.some(({body})=>Math.hypot(body.position.x-x,body.position.z-z)<1.3)
       if(occupied)continue
-      const rear=wave===1&&relative({x,z})[1]<0
+      const rear=relative({x,z})[1]<0
       choices.push({x,z,cost:range+(rear?22:0)})
     }
     if(!choices.length)return
@@ -371,7 +377,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     remaining--
     spawnTime=Math.max(.48,1.18-wave*.07)
   }
+  let lockTime=0
   function begin(){
+    lockTime=performance.now()
     if(state!=='paused'){
       reset()
       pos.set(0,1.66,24)
@@ -380,7 +388,6 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       camera.rotation.set(0,0,0,'YXZ')
       yaw=pitch=clock=steps=wave=score=serial=cooldown=invulnerable=glow=0
       health=100
-      scene.add(arc)
       nextWave()
     }
     state='playing'
@@ -399,7 +406,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     audio.pause()
     hideSpark()
     overlay.hidden=false
-    title.textContent='Paused  /  Wave '+wave+'  /  '+score+' pts  ·  Cameras reset run'
+    if(beaconSent)title.textContent='Chapter complete  /  '+kills+' defeated  /  '+criticals+' headshots  /  Wave '+wave
+    else title.textContent='Paused  /  Wave '+wave+'  /  '+score+' pts  ·  Cameras reset run'
     play.textContent='Resume'
   }
   function lose(){
@@ -435,70 +443,90 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   addEventListener('keydown',e=>{
     if(state!=='playing')return
     if(e.code==='Escape'){pause();document.exitPointerLock();return}
-    if(ride)return
+    if(ride){keys.add(e.code);return}
+    if(e.code==='KeyF'&&!e.repeat){const shop=nearbyShop();if(shop)purchase(shop,true);return}
+    if(e.code==='KeyQ'&&!e.repeat){
+      if(kit.swap()){lastPulse=-Infinity;showAmmo();audio.reload();if(!kit.item.ammo)kit.reload()}
+      else hint('Buy a second gun at a chalk outline or the mystery box')
+      return
+    }
     if(e.code==='KeyR'&&!e.repeat){rechargeGun();return}
     if(e.code==='KeyE'&&!e.repeat){interact();return}
     keys.add(e.code)
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('mousemove',e=>{
-    if(state!=='playing'||ride)return
-    const sensitivity=.002*getSensitivity()
+    if(state!=='playing'||(ride&&ride.elapsed<.5))return
+    // A cursor warp on lock can arrive as a full desktop-sized movement.
+    if(e.isTrusted&&performance.now()-lockTime<160&&Math.hypot(e.movementX,e.movementY)>120)return
+    const sensitivity=.002*getSensitivity()*(1-.42*ads)
+    if(ride){
+      ride.turn=clamp(ride.turn-e.movementX*sensitivity,-1.12,1.12)
+      ride.pitch=clamp(ride.pitch-e.movementY*sensitivity,-.92,.92)
+      return
+    }
     yaw-=e.movementX*sensitivity
     pitch=clamp(pitch-e.movementY*sensitivity,-1.43,1.43)
     camera.rotation.set(pitch,yaw,0,'YXZ')
   })
   addEventListener('mousedown',e=>{
-    if(state!=='playing'||ride||e.button!==0)return
+    if(state!=='playing'||ride)return
+    if(e.button===2){aiming=true;return}
+    if(e.button!==0)return
     firing=true
     if(cooldown<=0)fireShot()
   })
-  addEventListener('mouseup',e=>{if(e.button===0)firing=false})
+  addEventListener('mouseup',e=>{if(e.button===0)firing=false;if(e.button===2)aiming=false})
   function fireShot(){
-    if(recharge>0||!ammo)return
-    ammo--
-    if(!ammo)rechargeGun()
+    if(kit.busy)return
+    if(!kit.item.ammo){if(kit.item.reserve)rechargeGun();return}
+    kit.item.ammo--
+    if(!kit.item.ammo)rechargeGun()
     lastPulse=clock
-    cooldown=.27
-    audio.pulse(powered.size===2)
+    cooldown=kit.model.interval
+    audio.pulse(powered.size===2,kit.model.kind)
     camera.getWorldDirection(direction)
     // Keep damage visible even when the player is holding the attack button.
     if(glow<.09){
       glow=.09
       flash.style.color=powered.size===2?'#85ffdf':'#ffd29a'
     }
-    // The spark jumps through aligned crew, stopping at the tower or cabinets.
+    // Sort visible actor intersections so feedback belongs to the front actor.
     const ray=new T.Ray(pos,direction)
     const flat=direction.clone().setY(0).normalize()
     const nearCore=pos.clone().setY(0).addScaledVector(flat,Math.max(0,-pos.dot(flat)))
     const blocked=deck==='hall' && nearCore.length()<2.92
-    let hit=false, defeats=0, range=Infinity
+    let closest=null,critical=false
     const contact=new T.Vector3()
     let limit=Infinity
     if(deck==='hall')for(const box of cabinets){
       if(ray.intersectBox(box,contact))limit=Math.min(limit,pos.distanceTo(contact))
     }
-    for(let i=enemies.length-1;i>=0;i--){
-      const enemy=enemies[i], p=enemy.body.position
-      if((blocked && p.dot(flat)>0)||distance(p,pos)>limit)continue
-      const center=p.clone()
-      center.y=1.48
-      const low=p.clone()
-      low.y=.41
-      if(ray.distanceSqToSegment(low,center)>.49**2)continue
-      hit=true
-      range=Math.min(range,Math.max(.45,center.sub(pos).dot(direction)-.22))
-      enemy.stun=.22
-      enemy.hp-=powered.size===2?2:1
-      if(enemy.hp<=0){
-        score+=100
-        defeats++
-        fallen.push({body:enemy.body,death:clock})
-        enemies.splice(i,1)
-      }else enemy.body.userData.flinch()
+    for(const enemy of enemies){
+      const p=enemy.body.position
+      if(enemy.emerging||(blocked&&p.dot(flat)>0)||distance(p,pos)>limit)continue
+      const skull=enemy.body.getObjectByName('skull')
+      const head=skull.localToWorld(new T.Vector3(0,.14,0))
+      const crit=ray.distanceSqToPoint(head)<.155**2
+      const low=p.clone().setY(.36),high=p.clone().setY(1.23)
+      if(!crit&&ray.distanceSqToSegment(low,high)>.38**2)continue
+      closest=enemy
+      limit=distance(p,pos)
+      critical=crit
     }
-    if(powered.size===2)drawArc(Math.min(limit,range,22),hit)
-    if(hit)hitMarker(defeats)
+    if(!closest)return
+    closest.stun=.22
+    closest.hp-=kit.model.damage*(critical?2:1)*(powered.size===2?2:1)
+    const dead=closest.hp<=0
+    const earned=dead?(critical?150:100):0
+    if(dead){
+      score+=earned
+      kills++
+      if(critical)criticals++
+      fallen.push({body:closest.body,death:clock})
+      enemies.splice(enemies.indexOf(closest),1)
+    }else closest.body.userData.flinch()
+    hitMarker(dead,critical,earned)
   }
 
   function update(dt){
@@ -509,33 +537,40 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     cooldown-=dt
     glow=Math.max(0,glow-dt*1.5)
     flash.style.opacity=String(glow)
-    if(recharge>0){
-      recharge=Math.max(0,recharge-dt)
-      if(recharge<1e-6){ammo=capacity;recharge=0}
-    }
+    kit.tick(dt)
+    if(clock>=noticeUntil)notice.hidden=true
+    ads=T.MathUtils.damp(ads,aiming&&!kit.busy?1:0,18,dt)
+    camera.fov=67-24*ads
+    camera.updateProjectionMatrix()
     if(cooldown<=0){
       clearMarker()
       if(firing)fireShot()
-    }
-    if(arc.visible){
-      arc.material.opacity=Math.max(0,1-(clock-lastPulse)/.16)
-      if(!arc.material.opacity)arc.visible=false
     }
     if(!feedback.hidden&&clock>=feedbackUntil)feedback.hidden=true
     showAmmo()
     const right=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
     const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))
-    const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')
+    const sprint=!aiming&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
     const stride=dt*(sprint?7:4.5)/Math.max(1,Math.hypot(right,forward))
     const oldX=pos.x, oldZ=pos.z
     move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
       (-Math.sin(yaw)*right-Math.cos(yaw)*forward)*stride)
+    // Crossing a powered threshold keeps forward motion through the passage.
+    if(powered.size===2&&forward>0){
+      const panel=nearestLift()
+      const [lateral,ahead]=relative(panel.point)
+      if(Math.abs(lateral)<.48&&ahead>0&&ahead<.7){
+        depart(panel)
+        keys.add('KeyW')
+        return
+      }
+    }
     const travelled=Math.hypot(pos.x-oldX,pos.z-oldZ)
     moving=travelled>0
     const oldSteps=steps
     steps+=travelled*(sprint?2.12:2.5)
     if(Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(deck==='lounge'||deck==='bridge',sprint)
-    pos.y=1.66+(sprint ? .035 : .024)*Math.sin(steps)
+    pos.y=1.66+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
     if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14)spawnNext()
     for(let i=fallen.length-1;i>=0;i--){
       const {body,death}=fallen[i]
@@ -547,6 +582,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     let nearest=16, growler
     for(const enemy of enemies){
       const {body,phase}=enemy,p=body.position
+      if(enemy.emerging){enemy.emerging=!entry.update(body,dt);continue}
       const range=distance(p,pos)
       if(range<nearest){nearest=range;growler=p}
       const target=costs?waypoint(p,pos,costs):pos
@@ -567,7 +603,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       }
       for(const other of enemies){
         const q=other.body.position,d=distance(p,q)
-        if(other===enemy||d>=.62)continue
+        if(other===enemy||other.emerging||d>=.62)continue
         const push=Math.min(dt*1.3,(.62-d)*.5)
         move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
       }
@@ -580,10 +616,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       if(!breakTime){
         breakTime=4
         health=Math.min(100,health+30)
+        if(!kit.item.ammo&&!kit.item.reserve)hint('Out of ammo  ·  F at any chalk wall',3)
         if(deck==='lounge'&&courseLocked&&!beaconSent&&wave===beaconWave){
           beaconSent=true
           audio.beacon()
-          hint('Distress beacon sent  ·  Survive as long as you can',5)
+          score+=1000
+          kit.resupply()
+          breakTime=10
+          announce('MISSION COMPLETE  ·  +1,000 PTS','Beacon received   /   Resupplied   /   Endless survival begins in 10s',8)
+          hint('Distress beacon sent  ·  End of chapter 1  /  Esc for debrief',8)
         }
       }
       if((breakTime-=dt)<=0)nextWave()
@@ -593,6 +634,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       (breakTime>0?'   ·   NEXT WAVE IN '+Math.ceil(breakTime):'   ·   '+(remaining+enemies.length)+' LEFT')+(beaconSent?'   ·   BEACON SENT':'')
   }
   return {
+    get passage(){return ride},
+    get offer(){return kit.offer},
     get active(){return state==='playing'},
     get lounge(){return deck==='lounge'},
     get deck(){return deck},
@@ -603,7 +646,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     get equipment(){
       return {
         boosted:powered.size===2,moving:moving&&state==='playing',pulseAge:clock-lastPulse,time:clock,
-        ammo,capacity,reloadProgress:1-recharge/reloadTime,reloading:recharge>0
+        ammo:kit.item.ammo,reserve:kit.item.reserve,gunId:kit.item.id,capacity:kit.model.capacity,ads,reloadProgress:kit.progress,reloading:kit.busy
       }
     },
     reset,update

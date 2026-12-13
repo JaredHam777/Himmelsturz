@@ -90,9 +90,13 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     for(const source of sources)source.stop(t+.035)
     timer=setTimeout(()=>ctx.suspend().catch(()=>{}),60)
   }
-  function pulse(boosted=false){
+  function breach(x,z){
+    const d=Math.hypot(x,z)
+    play('open',.25/(1+d*.08),.78,0,.9*x/Math.max(.5,d))
+  }
+  function pulse(boosted=false,kind='pistol'){
     const n=choose('shot',[1,2,3,4])
-    const rate=.92+Math.random()*.06
+    const rate=({compact:1.08,carbine:.9,scatter:.76,long:.83,heavy:.79,pistol:.94}[kind]??.94)+Math.random()*.05
     play('shot'+n,.75,rate)
     play('thump'+n,boosted ? .59 : .47,.8*rate)
     if(boosted)play('ring',.24,1.42,.036)
@@ -139,5 +143,5 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     playing=false
     timer=setTimeout(pause,3200)
   }
-  return {deck,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
+  return {breach,deck,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
 }

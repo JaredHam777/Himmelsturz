@@ -1,3 +1,4 @@
+import {stormSky} from './storm.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {foundryFinish} from './finish.js'
@@ -62,7 +63,9 @@ export async function buildLounge(root){
   }
   horizon.setAttribute('color',new T.Float32BufferAttribute(gradient,3))
   horizon.computeVertexNormals()
-  root.add(new T.Mesh(horizon,new T.MeshBasicMaterial({map:alps,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false})))
+  const clouds=new T.MeshBasicMaterial({map:alps,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false})
+  const storm=stormSky(clouds)
+  root.add(new T.Mesh(horizon,clouds))
 
   // Curved observation glazing and countersunk rivets.
   const arch=t=>[-5.72+2.46*t*t,.77+3.74*t]
@@ -127,6 +130,7 @@ export async function buildLounge(root){
   const finishWood=parquet.onBeforeCompile
   parquet.onBeforeCompile=shader=>{
     finishWood(shader)
+    storm.bind(shader)
     shader.uniforms.mountainLight={value:alps}
     shader.fragmentShader='uniform sampler2D mountainLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 board=hallPos.xz*vec2(3.4,.38);
@@ -142,7 +146,7 @@ export async function buildLounge(root){
         (1.-smoothstep(13.,14.4,abs(pane.z)))*smoothstep(.05,.32,-ray.x);
       float rib=smoothstep(.016,.1,abs(fract(pane.z/2.4+.5)-.5));
       vec2 skyUV=vec2(.5+ray.z*.31,.52+.35*ray.y)+(grit-.5)*.06;
-      vec3 sheen=texture2D(mountainLight,skyUV,3.).rgb;
+      vec3 sheen=weather(mountainLight,skyUV,3.);
       outgoingLight+=sheen*opening*(.025+.12*rib)*(.65+strand);
       #include <opaque_fragment>`)
   }
@@ -293,8 +297,8 @@ export async function buildLounge(root){
     o.receiveShadow=true
     root.add(o)
   }
-  return time=>{
-    const strike=Math.max(0,Math.sin(time*.43))**220
+  return (time,_state,flashes)=>{
+    const strike=storm.update(time,flashes)
     sky.intensity=1.54+strike*2.5
   }
 }

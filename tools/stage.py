@@ -34,7 +34,7 @@ for data, objects in groups.items():
     discard.extend(objects[1:])
 bpy.data.batch_remove(ids=discard)
 cameras=[o for o in scene.objects if o.type=='CAMERA']
-assert len(cameras)==(dict(Hall=9,Lounge=2,Engine=3,Bridge=3)[model])
+assert len(cameras)==(dict(Hall=12,Lounge=2,Engine=4,Bridge=4)[model])
 scene.camera=next(o for o in cameras if o.name==('Approach' if model=='Hall' else model))
 scene.render.resolution_x=2000 if model in ('Bridge','Engine') else 1500
 scene.render.resolution_y=1000

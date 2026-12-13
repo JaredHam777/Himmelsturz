@@ -38,7 +38,10 @@ nav button,#panel button{font-size:.88em;padding:.64em .86em}
 #settings select{padding:.36em;background:#111522}
 #settings output{color:var(--gold);font: .9em Consolas,monospace}
 #objective,#status{position:absolute;left:3.5vw;max-width:92vw;padding:.76em 1.2em;color:#ffebce;font:600 clamp(12px,1vw,19px)/1.4 Consolas,monospace;letter-spacing:.055em;text-shadow:0 2px 4px black;border-left:3px solid #ecb36c;background:linear-gradient(90deg,#050914e0,#0614259c)}
-#status{bottom:5%}
+#status{bottom:5%;max-width:60vw}
+#notice{position:absolute;pointer-events:none;z-index:2;top:19%;left:50%;transform:translateX(-50%);text-align:center;font:600 clamp(12px,1.2vw,22px)/1.7 Consolas,monospace;background:linear-gradient(90deg,transparent,#071221ec 15%,#071221ec 85%,transparent);padding:.9em 4em;color:#efdebc;white-space:pre-line;width:min(96vw,56em);text-shadow:0 2px 3px black}
+#notice::first-line{font:700 1.36em Georgia;color:#84f2cc;letter-spacing:.1em}
+#objective{max-width:63vw}
 #ammo,#feedback{position:absolute;z-index:2;pointer-events:none;text-shadow:0 2px 5px #000,0 0 6px #000;font:bold clamp(13px,1vw,20px)/1.4 Consolas,monospace;letter-spacing:.065em;white-space:pre}
 #ammo{bottom:5%;right:3.5vw;padding:.76em 1.2em;border-right:3px solid currentColor;background:linear-gradient(90deg,#06142599,#050914eb)}
 #feedback{transform:translateX(-50%);left:50%;top:calc(50% + 32px)}

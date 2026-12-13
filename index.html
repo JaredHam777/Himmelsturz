@@ -11,8 +11,9 @@
 #split::-moz-range-thumb{width:1px;height:1px;border:0}
 #compare label{position:absolute;top:47%;left:var(--split);transform:translateX(-50%);background:#f7ce94;color:#201711;padding:8px 10px;pointer-events:none;font-weight:700;white-space:nowrap;border-radius:1em}
 #compareButton{margin-left:1em}
-#lift:not([hidden]){position:absolute;inset:0;z-index:3;display:grid;place-items:center;text-align:center;font:clamp(16px,2vw,32px) Georgia;letter-spacing:.12em;color:#ffe2a6;background:repeating-linear-gradient(90deg,#130e11,#241d1b 8%,#130e11 9%);animation:ride 2.4s both}
-@keyframes ride{0%,100%{opacity:0;clip-path:inset(0 0 99%)}23%,77%{opacity:1;clip-path:inset(0)}}
+#lift:not([hidden]){position:absolute;bottom:6%;left:50%;transform:translateX(-50%);pointer-events:none;z-index:3;text-align:center;font:600 clamp(12px,1vw,18px) Consolas,monospace;color:#ffe2a6;letter-spacing:.09em;padding:1em 2em;background:#091420ba;border-bottom:2px solid #d5b06d}
+#lift:after{content:"W  Fast     /     S  Reverse     /     A D  Strafe";display:block;font-size:.78em;color:#b5d6d3;margin-top:.6em}
+body[data-aiming="yes"] #aim:before{display:none}
 </style>
 <div id="compare" hidden><div id="reference"></div><input type="range" id="split" min="0" max="100" value="50" aria-label="Concept artwork percentage"><label for="split">‹ &nbsp; ›</label></div>
 <div id="overlay">
@@ -22,10 +23,10 @@
 </header>
 <section id="briefing"><small>LZ 199 &nbsp; / &nbsp; Alps &nbsp; / &nbsp; 1947</small>
 <h1>HIMMELSTURZ</h1>
-<p>Start with a service pistol. Earn 100 points per zombie and restore both relays to unlock the Spark Gun. Start the engines, set a course and hold the lounge for one wave.</p>
+<p>Earn points for wall purchases and the mystery box. Power two relays for double damage, start the engines, set a course and defend the lounge to send the beacon.</p>
 <button id="play" disabled>Enter hall</button><div id="best"></div></section>
-<footer><div id="controls"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Mouse</kbd> Look</span><span><kbd>Hold click</kbd> Fire</span><span><kbd>R</kbd> Reload</span><span><kbd>E</kbd> Interact</span><span><kbd>Tab</kbd> Deck chart</span><span><kbd>Esc</kbd> Pause</span></div></footer>
-<section id="panel" hidden><nav></nav><small>1–9, 0, J K L ; U I B &nbsp; · &nbsp; H hides controls</small></section>
+<footer><div id="controls"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Mouse</kbd> Look</span><span><kbd>Hold click</kbd> Fire</span><span><kbd>RMB</kbd> Aim</span><span><kbd>Q</kbd> Swap</span><span><kbd>F</kbd> Refill</span><span><kbd>R</kbd> Reload</span><span><kbd>E</kbd> Interact</span><span><kbd>Tab</kbd> Deck chart</span><span><kbd>Esc</kbd> Pause</span></div></footer>
+<section id="panel" hidden><nav></nav><small>1–9, 0, J K L ; U I B N M P T V &nbsp; · &nbsp; H hides controls</small></section>
 <section id="settings" hidden><small>Display and controls</small>
 <label>Resolution<select id="resolution"><option value="0.75">75%</option><option value="1" selected>Native</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
 <output id="pixels"></output>
@@ -35,5 +36,5 @@
 <button id="done">Done</button></section>
 </div>
 <div id="location" hidden></div><aside id="chart" hidden><small>Ship directory &nbsp; / &nbsp; Live • survival continues</small></aside>
-<div id="lift" hidden></div><div id="objective" hidden></div><div id="status" hidden></div><div id="aim" hidden></div><div id="ammo" hidden></div><div id="feedback" hidden></div><div id="flash"></div>
+<div id="notice" hidden></div><div id="lift" hidden></div><div id="objective" hidden></div><div id="status" hidden></div><div id="aim" hidden></div><div id="ammo" hidden></div><div id="feedback" hidden></div><div id="flash"></div>
 <script type="module" src="./src/main.js"></script></html>

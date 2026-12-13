@@ -19,7 +19,7 @@ function step(goal){
   assert(play.active&&time<210,trace())
   const [x,z]=goal||[pos.x,pos.z]
   const dx=x-pos.x,dz=z-pos.z
-  const nearest=scene.children.filter(o=>o.userData.animate).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0]
+  const nearest=scene.children.filter(o=>o.userData.animate&&o.visible&&o.position.y===0).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0]
   const target=nearest?.position
   const fight=target&&(!goal||target.distanceTo(pos)<5)
   const yaw=fight?Math.atan2(pos.x-target.x,pos.z-target.z):Math.atan2(-dx,-dz)
@@ -51,11 +51,16 @@ function ride(id){
   assert(!el('lift').hidden,trace())
   while(!el('lift').hidden)step()
   assert.equal(play.deck,id,trace())
+  assert.equal(play.passage,null,'passage should clear on arrival')
   visited.push(id)
 }
 for(const fps of [20,60,120]){
   dt=1/fps;time=0;visited=['hall'];autoRecharged=false
   await el('play').onclick()
+  assert.equal(play.equipment.ammo,8)
+  assert.equal(play.equipment.reserve,48)
+  assert.equal(play.equipment.ads,0)
+  assert(!play.equipment.boosted&&!play.beaconSent&&!play.courseLocked&&!play.enginesRunning)
   step()
   while(!el('status').textContent.includes('NEXT WAVE'))step()
   walk(0,4.25);walk(3.42,3.42);walk(4.28,0);walk(9,0);use()
@@ -70,11 +75,30 @@ for(const fps of [20,60,120]){
   walk(-3,6.4);ride('lounge')
   walk(0,0)
   while(!play.beaconSent)step()
+  assert.match(el('status').textContent,/WAVE 3.*3200 PTS.*NEXT WAVE IN 10.*BEACON SENT/)
+  assert.equal(play.equipment.reserve,48,'beacon should replenish reserves')
   walk(3,10);ride('hall')
   assert(play.beaconSent&&play.courseLocked&&play.enginesRunning)
   assert(autoRecharged,'the route should exercise automatic recharge')
-  assert.match(el('ammo').textContent,/SPARK GUN/)
+  assert.match(el('ammo').textContent,/DIENST 44.*×2/)
   console.log(fps+' Hz',visited.join(' → '),Math.round(time)+' s',el('status').textContent)
+  // Spend the chapter reward using the actual hall fixtures before the next wave.
+  walk(4.24,0);walk(3.42,3.42);walk(0,4.24);walk(0,9)
+  use();step()
+  assert(play.offer>0,trace())
+  assert.match(el('status').textContent,/2600 PTS/)
+  for(let i=0;i<fps*1.9;i++)step()
+  const prize=play.offer
+  use();step()
+  assert.equal(play.equipment.gunId,prize)
+  assert.equal(play.offer,-1)
+  key('KeyQ',true);key('KeyQ',false)
+  assert.equal(play.equipment.gunId,0)
+  walk(0,19);use();step()
+  assert.equal(play.equipment.gunId,1)
+  assert.match(el('status').textContent,prize===1?/2600 PTS/:/2150 PTS/)
   key('Escape',true)
   play.reset()
+  assert(!play.active&&!play.inRun&&play.deck==='hall')
+  assert.equal(scene.children.length,0,'reset removes actors and breaches')
 }

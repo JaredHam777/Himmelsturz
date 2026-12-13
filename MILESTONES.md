@@ -15,9 +15,17 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 ## Repeatable release checks
 
 1. Run `node tools/game-test.js` for movement, combat, invalid actions, pursuit, lift links, pause, death and reset. Run `node tools/route-test.js` to navigate from spawn using movement, mouse and interaction inputs. Both run on every Pages push.
-2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 17 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
+2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 22 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
 3. Run `node tools/desktop.js airship 11,12,13,14`. Compare the PNGs with [the deck concept](art/decks.png) and inspect the lift views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
+
+## 0.8.0 playtest response · 2026-12-12
+
+The chapter ending, equipment economy and arrivals were hard to read. Five shop displays, the mystery box and two inventory slots now provide repeatable uses for points. Test the box timeout and refill behavior with `node tools/loadout-test.js`. Test the sight transition, hit zones, hatch warning, passage reversal and end-of-chapter bonus with `node tools/game-test.js`.
+
+The four-deck route ended on wave 3 with 3,200 points at 20, 60 and 120 simulation updates per second. The connector follows [the layout study](art/passage.svg) and uses a rendered moving passage. Each deck still has local coordinates, with a handoff behind the doors. Pursuers keep their health and re-enter through marked hatches. Free traversal of the entire hull and the first docking sequence remain open.
+
+For the next uncoached session, watch whether a player locates a refill before running out, understands how to claim the box prize and can describe the objective after using the helm. Check if the moving passage feels continuous in both directions. The models are fictional and styled for the setting. Historical reproduction remains outside this release.
 
 ## 0.7.0 playtest response · 2026-12-12
 

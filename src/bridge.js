@@ -1,3 +1,4 @@
+import {stormSky} from './storm.js'
 import * as T from 'three'
 import {foundryFinish} from './finish.js'
 
@@ -82,7 +83,9 @@ export async function buildBridge(root){
     const a=p.getX(i)*3.48+.046
     p.setXYZ(i,100*Math.sin(a),14+134*p.getY(i),-100*Math.cos(a))
   }
-  root.add(new T.Mesh(sky,new T.MeshBasicMaterial({map:alps,side:T.DoubleSide,toneMapped:false,fog:false,color:0x9cc8dc})))
+  const clouds=new T.MeshBasicMaterial({map:alps,side:T.DoubleSide,toneMapped:false,fog:false,color:0x9cc8dc})
+  const storm=stormSky(clouds)
+  root.add(new T.Mesh(sky,clouds))
   // Binnacle and compass rose inlaid in waxed oak.
   const grain=artwork(512,1024,c=>{
     c.fillStyle='#744632';c.fillRect(0,0,512,1024)
@@ -368,11 +371,11 @@ export async function buildBridge(root){
     mesh.receiveShadow=true
     root.add(mesh)
   }
-  return (time,courseLocked)=>{
+  return (time,courseLocked,flashes)=>{
     indicator.color.setHex(courseLocked?0x74ffb8:0xffc56a)
     status.color.setHex(courseLocked?0x47ff9e:0xff9631)
     beacon.material.color.copy(status.color)
     status.intensity=courseLocked?2.3:1.17+.22*Math.cos(time*3)
-    sun.intensity=1.58+Math.max(0,Math.sin(time*.43))**220*2.2
+    sun.intensity=1.58+storm.update(time,flashes)*2.2
   }
 }

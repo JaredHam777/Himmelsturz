@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+<defs><linearGradient id="wall"><stop stop-color="#11232d"/><stop offset="1" stop-color="#4b5352"/></linearGradient>
+<g id="side"><path fill="url(#wall)" d="M0 0H165L398 175V370L165 540H0Z"/>
+<path d="M155 0V540M255 67V480M320 115V425M365 151V391" fill="none" stroke="#0d171b" stroke-width="18"/>
+<path d="M0 390L398 313M0 453L398 344" stroke="#c38d46" stroke-width="10"/>
+<path d="M170 540L401 370" stroke="#ffb337" stroke-width="9" stroke-dasharray="16 10"/>
+<path d="M2 120L389 208" stroke="#75ffcb" stroke-width="5"/></g></defs>
+<rect width="960" height="540" fill="#19191e"/><use href="#side"/><use href="#side" transform="translate(960) scale(-1 1)"/>
+<path d="M165 540L398 370H562L795 540" fill="#514139"/>
+<path d="M210 505H750M265 464H695M317 428H643M360 398H600" stroke="#131a23" stroke-width="7"/>
+<rect x="396" y="175" width="168" height="195" fill="#283743" stroke="#cf975a" stroke-width="7"/>
+<path d="M480 200V370" stroke="#0b1016" stroke-width="6"/>
+<g fill="#ffdf91"><rect x="390" y="30" width="180" height="15"/><rect x="424" y="93" width="112" height="10"/><rect x="444" y="136" width="72" height="7"/></g>
+<rect x="393" y="171" width="174" height="35" fill="#08161c"/><text x="480" y="195" font-family="monospace" font-size="18" text-anchor="middle" fill="#a2f7cb">ENGINE ROOM</text></svg>

@@ -8,6 +8,8 @@ import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
 import {createEquipment} from './equipment.js'
 import {setVolume,loadAudio} from './audio.js'
+import {passage} from './passage.js'
+import {buildShops} from './shops.js'
 import {game} from './game.js'
 
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
@@ -97,7 +99,10 @@ scene.add(rooms.engine,rooms.bridge)
 const [storm,motors,helm]=await Promise.all([buildLounge(salon),buildEngine(rooms.engine),buildBridge(rooms.bridge)])
 const fog={hall:hallFog,lounge:loungeFog,engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
 const ticks={hall:animate,lounge:storm,engine:motors,bridge:helm}
+const drawPassage=passage()
+const updateShops=buildShops(rooms)
 const drawGun=createEquipment()
+canvas.addEventListener('contextmenu',event=>event.preventDefault())
 let surveyIndex=0
 const run=game(scene,camera,canvas,el,{getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
 const updateChart=guide(run,el)
@@ -193,13 +198,17 @@ function frame(t){
     const id=run.inRun?run.deck:deckAt(surveyIndex)
     for(const name in rooms)rooms[name].visible=name===id
     scene.fog=fog[id]
-    const time=review?1:t*.001
-    const effectTime=!el('lightning').checked&&['lounge','hall','bridge'].includes(id)?1:time
-    ticks[id](effectTime,run.inRun?(id==='engine'?run.enginesRunning:run.courseLocked):surveyIndex>=12)
+    const time=review?(surveyIndex===20?3.3:1):t*.001
+    const effectTime=!el('lightning').checked&&id==='hall'?1:time
+    ticks[id](effectTime,run.inRun?(id==='engine'?run.enginesRunning:run.courseLocked):surveyIndex>=12,el('lightning').checked)
+    updateShops(time,!run.inRun&&surveyIndex===18?8:run.offer)
     document.body.dataset.deck=id
     renderer.render(scene,camera)
+    const transit=!run.inRun&&surveyIndex===19?{label:'Engine Room',x:0,elapsed:1.24,turn:0,pitch:0,startPitch:0,startTurn:0}:run.passage
+    if(transit)drawPassage(renderer,camera,transit)
+    document.body.dataset.aiming=run.equipment.ads>.65?'yes':'no'
     if(run.active)drawGun(renderer,run.equipment)
-    else if(!run.inRun&&(surveyIndex===9||surveyIndex===16))drawGun(renderer,{boosted:surveyIndex===9,time:1})
+    else if(!run.inRun&&[9,16,21].includes(surveyIndex))drawGun(renderer,{gunId:surveyIndex===9?7:0,ads:surveyIndex===21?1:0,time:1})
     if(dirty)document.body.dataset.render=params.get('cam')
     dirty=false
   }
