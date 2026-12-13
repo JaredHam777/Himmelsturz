@@ -17,7 +17,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const describe = ({x, z}) => '(' + x.toFixed(3) + ', ' + z.toFixed(3) + ')'
 const centers = {
   hall: point(0, 24),
-  engine: point(-13, 5),
+  port: point(-11, 5),
   lounge: point(11, -5),
   lab: point(2.2, 39),
   radio: point(-2.2, -18),
@@ -25,7 +25,7 @@ const centers = {
 }
 const rooms = {
   hall: [-1.08, 1.08, 6, 29],
-  engine: [-15.5, -10.5, -6.3, 18.3],
+  port: [-13.7, -7.1, -6.3, 18.3],
   lounge: [7, 13.7, -7.3, 19.3],
   lab: [-2.9, 2.9, 32.6, 41.4],
   radio: [-2.9, 2.9, -21.4, -12.6],
@@ -87,38 +87,41 @@ function allOpen(nav) {
 // The perpendicular offset covers both jambs as well as the center of each
 // shutter. Reuse one instance to exercise incremental door-state changes.
 const doors = navigation()
+const lowerDoors = navigation('lower')
 const doorStates = 1 << gates.length
 let longestChase = 0
 for (let mask = 0; mask < doorStates; mask++) {
   // Visit states in Gray code order so all but the initial state flip one gate.
   const state = mask ^ (mask >> 1)
-  for (const [index, {id}] of gates.entries()) {
-    if (state & (1 << index)) doors.open.add(id)
-    else doors.open.delete(id)
+  for (const [index, {id,level}] of gates.entries()) {
+    const open = (level==='lower'?lowerDoors:doors).open
+    if (state & (1 << index)) open.add(id)
+    else open.delete(id)
   }
   for (const gate of portals) {
     test('Door-state apertures', state.toString(2).padStart(gates.length, '0') + ' ' + gate.id, () => {
+      const paths = gate.level==='lower'?lowerDoors:doors
       const normalX = Math.round(Math.sin(gate.angle))
       const normalZ = Math.round(Math.cos(gate.angle))
-      const canCross = doors.open.has(gate.id) && (gate.id !== 'bridge' || doors.open.has('radio'))
+      const canCross = paths.open.has(gate.id) && (gate.id !== 'bridge' || paths.open.has('radio'))
       for (const offset of [-.96, 0, .96]) {
         const center = point(gate.x + normalZ * offset, gate.z - normalX * offset)
         const from = point(center.x + normalX, center.z + normalZ)
         const to = point(center.x - normalX, center.z - normalZ)
-        require(doors.walk(center.x, center.z) === canCross, 'wrong collision at ' + describe(center))
-        require(doors.clear(from, to) === canCross, 'wrong sightline at ' + describe(center))
-        if (gate.id === 'bridge' && !doors.open.has('radio') && !canCross) continue
+        require(paths.walk(center.x, center.z) === canCross, 'wrong collision at ' + describe(center))
+        require(paths.clear(from, to) === canCross, 'wrong sightline at ' + describe(center))
+        if (gate.id === 'bridge' && !paths.open.has('radio') && !canCross) continue
         const player = {...from}
-        for (let frame = 0; frame < 12; frame++) walkToward(doors, player, to, 7 * .05)
+        for (let frame = 0; frame < 12; frame++) walkToward(paths, player, to, 7 * .05)
         if (canCross) {
           require(distance(player, to) < .01, 'open door blocked sprint at ' + describe(player))
-          for (let frame = 0; frame < 12; frame++) walkToward(doors, player, from, 7 * .05)
+          for (let frame = 0; frame < 12; frame++) walkToward(paths, player, from, 7 * .05)
           require(distance(player, from) < .01, 'open door blocked return at ' + describe(player))
         } else {
           const side = (player.x - center.x) * normalX + (player.z - center.z) * normalZ
           require(side >= .4 - 1e-9, 'crossed the locked door at ' + describe(player))
         }
-        require(doors.walk(player.x, player.z), 'player ended outside the walkable deck')
+        require(paths.walk(player.x, player.z), 'player ended outside the walkable deck')
       }
     })
   }
@@ -176,12 +179,12 @@ for (const id of Object.keys(rooms)) {
 
 // The blocker approach and far room are separated by the same door. In the
 // closed phase the target marker represents a destination beyond the shutter.
-const doorChase = navigation()
-for (const {id, angle, x, z} of gates) {
+for (const {id, angle, x, z, level} of portals) {
+  const doorChase = navigation(level)
   const normalX = Math.round(Math.sin(angle))
   const normalZ = Math.round(Math.cos(angle))
   for (const hz of rates) {
-    test('Pursuit across purchase and reset', id + ' at ' + hz + ' Hz', () => {
+    test('Pursuit across purchase and reset', id + ' ' + describe({x,z}) + ' at ' + hz + ' Hz', () => {
       allOpen(doorChase)
       const from = point(x + 1.7 * normalX, z + 1.7 * normalZ)
       const target = point(x - 5 * normalX, z - 5 * normalZ)
@@ -206,11 +209,11 @@ for (const {id, angle, x, z} of gates) {
 // A centerline route arranged independently of routes() moves a player through
 // every room. A crew of six persists and uses the game's spacing behavior.
 const circuit = [
-  [-2.4, 38], [0, 38], [0, 22], [-13, 22], [-13, -10], [0, -10],
+  [-2.4, 38], [0, 38], [0, 22], [-11, 22], [-11, -10], [0, -10],
   [0, -17], [-2.35, -17], [0, -17], [0, -35], [2.4, -35], [0, -35],
   [0, -10], [11, -10], [11, 0], [4.25, 0], [11, 0], [11, 22], [0, 22]
 ].map(([x, z]) => point(x, z))
-const expectedCircuit = ['lab', 'hall', 'engine', 'hall', 'radio', 'bridge', 'radio', 'hall', 'lounge', 'hall', 'lounge', 'hall']
+const expectedCircuit = ['lab', 'hall', 'port', 'hall', 'radio', 'bridge', 'radio', 'hall', 'lounge', 'hall', 'lounge', 'hall']
 for (const hz of rates) {
   test('Moving player circuits', hz + ' Hz', () => {
     const player = {...circuit[0]}
@@ -246,6 +249,7 @@ for (const hz of rates) {
 
 for(const level of ['roof','lower']){
   const paths=navigation(level)
+  allOpen(paths)
   const targets=level==='roof'?[[0,-18],[0,30],[-6,22],[6,6]]:[[0,-2],[0,14],[6,-10],[-6,22]]
   for(const [x,z] of targets)for(const [u,v] of targets){
     if(x===u&&z===v)continue

@@ -1,10 +1,20 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.4 at 2d29748. The current layout has three levels, eight paid shutters sharing five room purchases and four free lifts.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.5 at 1151ff4. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.9.6 continuous stairs and exterior
+
+The stairs at each cross gallery lead to the roof on port and machinery on starboard. Stair footprints overlap the flat decks at their thresholds. Both player and crew use the same altitude function. The forward machinery room has the engine controls, with four linked 300-point shutters. Port lounge is free, with the former engine shop. The paid starboard lounge still hosts the beacon defense. Press E at the port roof drum to start the five-second guided rappel. The glass resets on a new run.
+
+Use art/three-decks.svg for the layout. Compare S and J against art/hull.svg and art/engine-lower.svg with C. The first side view was too flat and the cabins looked disconnected. The new envelope uses a rounded nose and tapered tail over a connected keel. The roof stairs are taller than in the concept to accommodate two walkable flights. tools/levels-test.js checks both outer landings against the skin and exercises ascent, descent, crew pursuit, pause and shattering at 20, 60 and 120 Hz. The interior approach and reverse view show the machinery fan and paired tanks. The aft-flowing fog and overhead cloud layers share the same velocity. The Alps are still a panorama.
+
+Local evidence is in review/flight, review/Blueprint.png and review/096-*.log. Listen for the pane breaking at 8.3 seconds in review/Mix.wav. Remaining visual checks for a player are the length of the roof climb under pressure, the forced camera turn on the rope and the visual transition between lighting zones. Hits are still evaluated on one navigation floor at a time at a stair threshold.
+
+The stable Windows shortcut is current at 0.9.6. The packaged app.asar matches the hidden candidate (SHA-256 5E590E1B5915487A9F0E9FCC375568D9263F3857D51190216A20F8433A65E997). The full regression passed, including 35 browser views, comparison controls, pointer lock, headshot, pause and reset. All three shop strategies completed under pressure without shortages. See review/096-win-final.log for offline checks. Interactive Windows fullscreen was not exercised in the unattended run.
 
 ## 0.9.5 three-deck revision
 

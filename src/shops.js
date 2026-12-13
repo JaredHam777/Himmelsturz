@@ -4,7 +4,7 @@ import {guns} from './arsenal.js'
 // Interaction positions and physical mounting points share the same coordinates.
 export const shops=[
   {deck:'hall',x:-1.62,z:19,gunId:1},
-  {deck:'engine',x:-2.9,z:3.75,gunId:3},
+  {deck:'port',x:4.1,z:3.2,gunId:3},
   {deck:'bridge',x:4.35,z:-.76,gunId:5},
   {deck:'lounge',x:4.1,z:3.2,gunId:7},
   {deck:'hall',x:1.83,z:9,gunId:-1},
@@ -133,10 +133,12 @@ export function buildShops(rooms){
     root.name=gunId<0?'Lost consignment':'Catalogue • '+guns[gunId].name
     root.position.set(x,0,z)
     root.rotation.y=-Math.sign(x)*Math.PI/2
+    // Counter the mirrored port room so the catalogue lettering reads left to right.
+    if(deck==='port')root.scale.x=-1
     rooms[deck].add(root)
     if(gunId>=0){
-      const h=deck==='engine'?2.14:deck==='bridge'?1.82:1.73
-      const mount=deck==='bridge'?1.14:deck==='lounge'?1.14:.1
+      const h=deck==='bridge'?1.82:1.73
+      const mount=deck==='bridge'?1.14:deck==='lounge'||deck==='port'?1.14:.1
       for(const sign of [-1,1]){
         const u=sign*.685
         place(root,black,u,(mount+h)/2,-.045,.062,h-mount,.072)

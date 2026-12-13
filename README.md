@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.9.5** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.9.6** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -33,9 +33,9 @@ A defeat earns 100 points. Headshots deal double damage and earn 150 points on a
 
 ### Three decks
 
-[Open the deck plans and side elevation](art/three-decks.svg). Hold Tab for your current level and location. On the main deck, the forward and aft galleries each have two lifts. Step onto an orange R pad and press E for the roof, or use a green L pad for the machinery deck. Use either matching pad to return. Lifts preserve your wave and crew can follow you through the hatches.
+[Open the deck plans and side elevation](art/three-decks.svg). Hold Tab for your current level and location. At either cross gallery, walk up the port stairs (R) to the roof or down the starboard stairs (B) to machinery. Turn at the landing and follow the second flight. Crew can pursue you on all four routes. Press E at the brass drum halfway along the port roof walk to rappel through the port lounge window.
 
-The roof has a pair of lookouts and a central crossing between the side walks. Below, the pump room and ballast control each connect to four passages. Cameras X and Z show the roof, D and F the machinery deck. Run `node tools/deck-plan.js` to regenerate the SVG plans.
+The roof has a pair of lookouts and a central crossing between the side walks. Below, the engine room and ballast control each connect to four passages. Cameras X and Z show the roof, D and F the machinery deck. Run `node tools/deck-plan.js` to regenerate the SVG plans.
 
 ### Chapter 1 route
 
@@ -43,7 +43,7 @@ Start in **Resonance Hall** facing forward along the central catwalk. Hold Tab f
 
 | Destination | Route from the hall | Door price | What to do inside |
 | --- | --- | ---: | --- |
-| Engine room | Port end of either cross gallery | 300 | Start the engines by the fan for double damage, restored reserves and 250 points. |
+| Engine room | Machinery deck, forward compartment | 300 | Start the engines by the fan for double damage, restored reserves and 250 points. |
 | Radio room | Forward past the tower | 250 | Watch the moving marker and press E inside the band three times to decode flight clearance for 250 points. If you miss, retry on the next sweep. |
 | Command bridge | Continue through the radio room | 400 | Once the engines are running and clearance is decoded, set the course at the helm for 250 points. |
 | Observation lounge | Starboard via either gallery or the central crossing | 350 | After setting the course, finish the current wave here and stay for the entire next wave to send the beacon. |
@@ -60,7 +60,7 @@ At any chalk outline, **G** refills the selected slot for 100 points for the sta
 | Room | Stock |
 | --- | --- |
 | Hall | Dienst 44 behind the starting position, Kurier ahead on the left and the mystery box farther down the right rail |
-| Engine room | Donnerpaar |
+| Port lounge | Donnerpaar |
 | Bridge | Luchs |
 | Lounge | Wachhund |
 
@@ -93,11 +93,12 @@ Open **Cameras** from the menu or use the shortcuts below. Press H to hide the o
 | 11–16 | J, K, L, semicolon, U, I | Engine, Bridge, Throttle, Helm, Engine exit, Bridge exit |
 | 17–22 | B, N, M, P, T, V | Service Pistol, Chalk, Mystery, Passage, Strike, Aim |
 | 23–24 | Y, O | Radio, Lab |
-| 25–28 | X, Z, D, F | Roof, Lookout, Machinery, Pumps |
+| 25–28 | X, Z, D, F | Roof, Lookout, Machinery, Engine approach |
+| 29–35 | A, S, E, G, R, W, Q | Bow, broadside, stern, port lounge, roof stairs, lower stairs, rappel |
 
-Use the camera number in the URL. For example, `?cam=2` opens Gantry and `?review&cam=2` freezes the scene with the controls hidden. Press C to drag a divider between the reference art and the live render, or append `&compare=1` to a camera URL. The [hall and lounge sheet](art/concept.png) covers 1, 2 and 9 at 3:2. The [engine and bridge sheet](art/decks.png) covers J and K at 2:1. The [radio and lab sheet](art/cabins.png) covers Y and O at 1:1.
+Use the camera number in the URL. For example, `?cam=2` opens Gantry and `?review&cam=2` freezes the scene with the controls hidden. Press C to drag a divider between the reference art and the live render, or append `&compare=1` to a camera URL. The [hall and lounge sheet](art/concept.png) covers 1, 2 and 9 at 3:2. Use J for the [machinery concept](art/engine-lower.svg), S for the [hull study](art/hull.svg) and K for the [bridge sheet](art/decks.png). The [radio and lab sheet](art/cabins.png) covers Y and O at 1:1.
 
-Install Chromium with `npx playwright install chromium`. Run `npm test` for the gameplay and audio checks, all 28 PNGs under `review/`, and a pointer-lock smoke test. To capture fewer views, use `node tools/review.js --pair` for Approach and Gantry, or use a room flag such as `--radio` or `--lab`.
+Install Chromium with `npx playwright install chromium`. Run `npm test` for the gameplay and audio checks, all 35 PNGs under `review/`, and a pointer-lock smoke test. To capture fewer views, use `node tools/review.js --pair` for Approach and Gantry, or use a room flag such as `--radio` or `--lab`.
 
 Run `node tools/poses.js` to compare four frames per model in `review/Poses.png` and check that every reload returns to idle.
 

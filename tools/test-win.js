@@ -32,7 +32,7 @@ try{
   console.log('Packaged menu ready',await page.locator('canvas').evaluate(c=>[c.width,c.height]))
   if(candidate){
     assert(!await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isVisible()))
-    for(const [key,id] of [['1',1],['j',11],['y',23],['k',12],['9',9],['o',24],['x',25],['z',26],['d',27],['f',28]]){
+    for(const [key,id] of [['1',1],['j',11],['y',23],['k',12],['9',9],['o',24],['x',25],['z',26],['d',27],['f',28],['a',29],['s',30],['e',31],['g',32],['r',33],['w',34],['q',35]]){
       await page.keyboard.press(key)
       await page.waitForSelector('body[data-render="'+id+'"]',{state:'attached'})
       const bytes=await page.screenshot({path:'review/Candidate-'+id+'.png'})

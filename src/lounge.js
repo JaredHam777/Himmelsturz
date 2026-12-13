@@ -3,13 +3,13 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {foundryFinish} from './finish.js'
 
 const V=(...p)=>new T.Vector3(...p)
-export async function buildLounge(root,weather){
+export async function buildLounge(root,weather,port=false){
   const finish=foundryFinish()
   const surface=(color,metalness=.15,roughness=.39)=>finish(new T.MeshStandardMaterial({color,metalness,roughness}))
   const brass=surface(0xcf9043,.62,.25), bronze=surface(0x824628,.54)
   const frame=surface(0x20191b,.48),wood=surface(0x50221a,.19,.28),ebony=surface(0x21161b,.24,.24)
-  const red=surface(0x6e151e,.03,.81),wine=surface(0x4f1117,.03,.68)
-  const goldThread=surface(0xe5b364,.1,.72),rug=surface(0x5a111c,.03,.88)
+  const red=surface(port?0x124247:0x6e151e,.03,.81),wine=surface(port?0x0e3038:0x4f1117,.03,.68)
+  const goldThread=surface(0xe5b364,.1,.72),rug=surface(port?0x15505a:0x5a111c,.03,.88)
   const ivory=new T.MeshStandardMaterial({color:0xffda9e,emissive:0xff8b32,emissiveIntensity:1.8})
   const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,32)
   const sphere=new T.SphereGeometry(1,12,8),pad=new RoundedBoxGeometry(1,1,1,3,.16)
@@ -59,6 +59,10 @@ export async function buildLounge(root,weather){
   }
   for(const t of [0,.39,.77,1]){
     const [x,y]=arch(t)
+    if(port&&t===.39){
+      for(const [a,b] of [[-14.4,-2.4],[0,14.4]])box(frame,x,y,(a+b)/2,.105,.08,b-a)
+      continue
+    }
     box(frame,x,y,0,.105,.08,28.8)
     box(brass,x+.06,y,0,.023,.022,28.8)
   }
@@ -189,6 +193,7 @@ export async function buildLounge(root,weather){
   // Fluted banquettes with rolled ends and small reading lamps.
   const shade=new T.CylinderGeometry(.107,.22,.226,24)
   for(let i=-3;i<=3;i++){
+    if(port&&i===0)continue
     const z=4*i
     box(ebony,-4.83,.2,z,1.19,.38,3.48,pad)
     box(brass,-4.22,.24,z,.036,.05,3.44)

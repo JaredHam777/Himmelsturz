@@ -1,19 +1,38 @@
 import * as T from 'three'
 
-// Clone a nearby clear patch of the same cloud deck over the photographed
-// strike. Narrow the sample near the valley so the distant ridge stays put.
-const weatherShader = `
-  uniform float weatherTime, lightning;
+const cloudSpan=768
+const cloudShader = `
+  uniform float flightDistance, lightning;
+  uniform highp sampler3D cloudMap;
+
+  vec4 cloudFog(vec3 ray,float range,int samples){
+    float stepSize=range/float(samples);
+    float depth=0.;
+    float highCloud=0.;
+    vec3 origin=cameraPosition-vec3(0.,0.,flightDistance);
+    for(int i=0;i<8;i++){
+      if(i>=samples)break;
+      vec3 p=origin+ray*(float(i)+.5)*stepSize;
+      vec3 uv=p/vec3(480.,144.,${cloudSpan}.);
+      float field=textureLod(cloudMap,uv,0.).r;
+      float edge=smoothstep(-115.,-25.,p.y)*(1.-smoothstep(42.,135.,p.y));
+      float density=edge*smoothstep(.35,.70,field);
+      depth+=density;
+      highCloud+=density*smoothstep(-45.,100.,p.y);
+    }
+    float opacity=1.-exp(-stepSize*depth*.0042);
+    float altitude=highCloud/max(depth,.001);
+    vec3 color=mix(vec3(.045,.066,.103),vec3(.105,.143,.204),altitude);
+    return vec4(color+lightning*vec3(.08,.13,.24),opacity);
+  }
+`
+
+const weatherShader = cloudShader+`
   uniform vec2 strikeCenter;
   uniform sampler2D channelMap, mountainLight;
 
+  // Patch over the photographed strike while keeping the ridge stationary.
   vec3 alpineSky(vec2 uv,float bias){
-    // Drift the upper cloud layers while leaving the ridgeline in place.
-    float peak=1.-smoothstep(.005,.064,abs(uv.x-.616));
-    float height=smoothstep(.547+.089*peak,.69+.058*peak,uv.y);
-    float t=weatherTime;
-    uv+=height*vec2(.037*sin(.111*t)+.012*sin(.215*t+8.*uv.y),
-                   .009*sin(t*.23+uv.x*22.));
     float upper=smoothstep(.485,.557,uv.y);
     float centre=mix(.288,.303,upper);
     float width=mix(.004,.042,upper);
@@ -39,7 +58,18 @@ const weatherShader = `
       vec3 east=alpineSky(vec2(.05+.9*seam,height),bias);
       c=mix(west,east,smoothstep(-.09,.09,seam));
     }
-    c=mix(c,vec3(.018,.038,.065),smoothstep(.87,1.15,height));
+    float peak=1.-smoothstep(.005,.064,abs(.05+.9*azimuth-.616));
+    // A high cloud deck intersects the view ray on a horizontal plane.
+    // Smaller eddies share the fog's world-space velocity, even directly overhead.
+    if(height>.62){
+      vec2 skyPoint=cameraPosition.xz+ray.xz*(164.-cameraPosition.y)/max(ray.y,.08);
+      skyPoint.y-=flightDistance;
+      vec2 uv=skyPoint/vec2(480.,${cloudSpan}.);
+      float field=textureLod(cloudMap,vec3(uv.x,.65,uv.y),0.).r;
+      field+=.26*(textureLod(cloudMap,vec3(uv.x*5.,.1,uv.y*5.),0.).r-.5);
+      vec3 overcast=mix(vec3(.012,.022,.043),vec3(.091,.13,.196),smoothstep(.31,.77,field));
+      c=mix(c,overcast,smoothstep(.62+.08*peak,.91,height));
+    }
     c=mix(c,vec3(.027,.051,.079),1.-smoothstep(-.2,.085,height));
     if(lightning>0.){
       float offset=fract(azimuth-strikeCenter.x+.5)-.5;
@@ -54,9 +84,42 @@ const weatherShader = `
       c+=lightning*(c*(.24+1.32*haze)+vec3(.11,.23,.48)*(.85*haze+1.6*cloud)
          +stroke.rgb*stroke.a*3.45*smoothstep(.02,.087,p.y));
     }
-    return c;
+    vec4 fog=cloudFog(ray,bias>0.?220.:360.,bias>0.?3:8);
+    return mix(c,fog.rgb,fog.a);
   }
 `
+
+function buildCloudMap(){
+  const size=64
+  const data=new Uint8Array(size**3)
+  let seed=192237
+  const layers=[4,8,16,32].map((width,index)=>({width,weight:[.48,.27,.16,.09][index],
+    values:Float32Array.from({length:width**3},()=>{
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      return seed/4294967296
+    })}))
+  const lerp=(a,b,k)=>a+(b-a)*k
+  for(let z=0;z<size;z++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    let density=0
+    for(const {width,weight,values} of layers){
+      const scale=width/size
+      const ix=Math.floor(x*scale),iy=Math.floor(y*scale),iz=Math.floor(z*scale)
+      const smooth=t=>t*t*(3-2*t)
+      const tx=smooth(x*scale-ix),ty=smooth(y*scale-iy),tz=smooth(z*scale-iz)
+      const voxel=(dx,dy,dz)=>values[((iz+dz)%width*width+(iy+dy)%width)*width+(ix+dx)%width]
+      const lower=lerp(lerp(voxel(0,0,0),voxel(1,0,0),tx),lerp(voxel(0,1,0),voxel(1,1,0),tx),ty)
+      const upper=lerp(lerp(voxel(0,0,1),voxel(1,0,1),tx),lerp(voxel(0,1,1),voxel(1,1,1),tx),ty)
+      density+=weight*lerp(lower,upper,tz)
+    }
+    data[(z*size+y)*size+x]=Math.round(255*density)
+  }
+  const texture=new T.Data3DTexture(data,size,size,size)
+  texture.format=T.RedFormat
+  texture.minFilter=texture.magFilter=T.LinearFilter
+  texture.wrapS=texture.wrapT=texture.wrapR=T.RepeatWrapping
+  texture.needsUpdate=true
+  return texture
+}
 
 // A new fractal channel is rasterized only at the start of a strike.
 // Every window sees the same channel for the lifetime of the strike.
@@ -103,12 +166,40 @@ export async function createStorm(scene){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
   const channel=new T.CanvasTexture(canvas)
-  const clock={value:1}, flash={value:0}, strike={value:new T.Vector2()}
-  const uniforms={weatherTime:clock,lightning:flash,strikeCenter:strike,
+  const distance={value:0}, flash={value:0}, strike={value:new T.Vector2()}
+  const volume={flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()}}
+  const uniforms={...volume,strikeCenter:strike,
     channelMap:{value:channel},mountainLight:{value:panorama}}
   function bind(shader){
     Object.assign(shader.uniforms,uniforms)
     shader.fragmentShader=weatherShader+shader.fragmentShader
+  }
+  const foggedMaterials=new WeakSet()
+  function applyFog(root){
+    root.traverse(node=>{
+      const materials=Array.isArray(node.material)?node.material:[node.material]
+      for(const material of materials){
+        if(!material?.fog || material.isShaderMaterial || foggedMaterials.has(material))continue
+        foggedMaterials.add(material)
+        const compile=material.onBeforeCompile
+        const cacheKey=material.customProgramCacheKey()
+        material.customProgramCacheKey=()=>cacheKey+'|stormFog'
+        material.onBeforeCompile=function(shader,renderer){
+          compile.call(this,shader,renderer)
+          Object.assign(shader.uniforms,volume)
+          shader.vertexShader='varying vec3 stormViewPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+            #include <project_vertex>
+            stormViewPosition=mvPosition.xyz;`)
+          shader.fragmentShader=cloudShader+'\nvarying vec3 stormViewPosition;\n'+shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+            float stormRange=length(stormViewPosition);
+            vec3 stormRay=transpose(mat3(viewMatrix))*stormViewPosition/max(stormRange,.001);
+            vec4 surfaceFog=cloudFog(stormRay,min(stormRange,360.),3);
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,surfaceFog.rgb,surfaceFog.a);
+            #include <tonemapping_fragment>`)
+        }
+        material.needsUpdate=true
+      }
+    })
   }
   const material=new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,toneMapped:false,
     vertexShader:`
@@ -137,7 +228,8 @@ export async function createStorm(scene){
   const strikeHeadings=[.50,.73,.18,.36,.91]
   let boltCycle=-1, previousTime=0
   function update(time,flashes=true,thunder){
-    clock.value=time
+    // The ship flies along -Z, so cloud features move past it along +Z.
+    distance.value=(time*24)%cloudSpan
     const cycle=Math.floor(time/8)
     const variant=cycle%strikeTimes.length
     const strikeTime=cycle*8+strikeTimes[variant]
@@ -155,5 +247,5 @@ export async function createStorm(scene){
     }
     return flash.value
   }
-  return {update,bind}
+  return {update,bind,applyFog}
 }

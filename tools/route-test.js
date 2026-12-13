@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {game} from '../src/game.js'
 import {guns} from '../src/arsenal.js'
-import {portals,navigation,zone} from '../src/world.js'
+import {portals,navigation,roomAt,heights} from '../src/world.js'
 
 const input={},ui={}
 const el=id=>ui[id]??={style:{},hidden:true}
@@ -22,7 +22,16 @@ const wave=()=>Number(status().match(/^WAVE (\d+)/)[1])
 const crewLeft=()=>Number(status().match(/(\d+) LEFT/)?.[1])
 const points=()=>Number(status().match(/(\d+) PTS/)[1])
 const trace=()=>[time.toFixed(2)+'s',play.deck,pos.x.toFixed(1),pos.z.toFixed(1),status(),objective()].join(' ')
-let time,dt,visited,autoRecharged,nav
+let time,dt,visited,autoRecharged
+const routes=new Map()
+function currentNav(){
+  if(!routes.has(play.level)){
+    const nav=navigation(play.level)
+    for(const id of play.opened)nav.open.add(id)
+    routes.set(play.level,nav)
+  }
+  return routes.get(play.level)
+}
 
 // Follow the route even while tracking nearby crew. Use the same walkable
 // footprint as the game to avoid attempting to shoot through closed doors.
@@ -30,13 +39,14 @@ function step(goal,defend=true){
   assert(play.active&&!play.dying&&time<240,trace())
   const [x,z]=goal||[pos.x,pos.z]
   const dx=x-pos.x,dz=z-pos.z
+  const nav=currentNav(),floor=heights[play.level]
   let target,range=goal?6:24
   if(defend)for(const actor of scene.children){
-    if(!actor.userData.animate||!actor.visible||actor.position.y!==0)continue
+    if(!actor.userData.animate||!actor.visible||actor.position.y!==floor)continue
     const p=actor.position,d=Math.hypot(p.x-pos.x,p.z-pos.z)
     if(d>=range||!nav.clear(pos,p))continue
     const head=actor.getObjectByName('skull').localToWorld(new T.Vector3(0,.14,0))
-    if(head.y<1.3)continue
+    if(head.y<floor+1.3)continue
     target=head
     range=d
   }
@@ -54,8 +64,8 @@ function step(goal,defend=true){
   time+=dt
   assert(play.active,'Died on route: '+trace()+' reserve '+play.equipment.reserve)
   assert(Math.hypot(pos.x-oldX,pos.z-oldZ)<=7*dt+.0001,'Unexpected displacement: '+trace())
-  assert(nav.walk(pos.x,pos.z),'Outside open deck: '+trace())
-  assert.equal(play.deck,zone(pos.x,pos.z),trace())
+  assert(currentNav().walk(pos.x,pos.z),'Outside open deck: '+trace())
+  assert.equal(play.deck,roomAt(play.level,pos),trace())
   if(visited.at(-1)!==play.deck)visited.push(play.deck)
   const {ammo,capacity,reserve,reloading,reloadProgress}=play.equipment
   assert(ammo>=0&&ammo<=capacity&&reserve>=0&&reloadProgress>=0&&reloadProgress<=1)
@@ -87,8 +97,10 @@ function unlock(id){
   use()
   assert(play.opened.has(id),'Failed to open '+id+' '+trace())
   assert.equal(points(),before-cost,trace())
-  nav.open.add(id)
-  assert.deepEqual(play.opened,nav.open)
+  for(const nav of routes.values()){
+    nav.open.add(id)
+    assert.deepEqual(play.opened,nav.open)
+  }
 }
 function restore(){
   const before=points()
@@ -99,7 +111,7 @@ function restore(){
 }
 
 for(const fps of [20,60,120]){
-  dt=1/fps;time=0;visited=['hall'];autoRecharged=false;nav=navigation()
+  dt=1/fps;time=0;visited=['hall'];autoRecharged=false;routes.clear()
   await el('play').onclick()
   assert.deepEqual([pos.x,pos.z],[0,24])
   assert.equal(play.equipment.ammo,8)
@@ -110,15 +122,19 @@ for(const fps of [20,60,120]){
   assert(!play.equipment.boosted&&!play.beaconSent&&!play.courseLocked&&!play.enginesRunning)
   step()
   until(()=>status().includes('NEXT WAVE'),50,'Opening wave stalled')
-  walk(0,22);walk(-13,22);walk(-13,20.3)
+  walk(0,22);walk(9.6,22);walk(9.6,29.8);walk(6.6,29.8);walk(6.6,22)
+  assert.equal(play.level,'lower',trace())
+  walk(6,-2)
   // A closed gate must physically stop a sprint before it is purchased.
-  for(let i=0;i<Math.ceil(.32/dt);i++)step([-13,17])
-  assert(pos.z>=19.4&&pos.z<19.8,trace())
+  for(let i=0;i<Math.ceil(.39/dt);i++)step([2,-2])
+  assert(pos.x>=4.4&&pos.x<4.8,trace())
   unlock('engine')
-  walk(-13,-5);walk(-11.3,-5);restore()
+  walk(.92,-2);walk(.92,-4.85);restore()
   assert(play.enginesRunning&&play.equipment.boosted,trace())
   assert.equal(play.equipment.reserve,48)
-  walk(-13,-5);walk(-13,-10);walk(0,-10);unlock('radio')
+  walk(.92,-2);walk(6.6,-2);walk(6.6,-10);walk(6.6,-17.8);walk(9.6,-17.8);walk(9.6,-10)
+  assert.equal(play.level,'hall',trace())
+  walk(0,-10);unlock('radio')
   walk(0,-17);walk(-2.5,-19)
   const meter=()=>objective().match(/[◆█·]{15}/)?.[0]
   until(()=>meter()?.indexOf('◆')===4,4,'No radio sweep just before the band')
@@ -207,7 +223,7 @@ for(const fps of [20,60,120]){
   use()
   assert(play.serum,trace())
   assert.match(status(),/150 HP/)
-  assert.deepEqual(visited,['hall','engine','hall','radio','bridge','radio','hall','lounge','hall','lounge','hall','lab'])
+  assert.deepEqual(visited,['hall','stairs','lower','engine','lower','stairs','hall','radio','bridge','radio','hall','lounge','hall','lounge','hall','lab'])
   console.log(fps+' Hz',visited.join(' → '),Math.round(time)+' s',status())
   press('Escape')
   play.reset()

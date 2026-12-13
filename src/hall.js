@@ -52,7 +52,7 @@ export async function hall(scene){
     return s
   }
   // Riveted portal frames with diagonal webbing
-  for(let z=-24;z<=32;z+=8){
+  for(let z=-8;z<=16;z+=8){
     for(const s of [-1,1]){
       const ring=d=>[[s*(8+d),-20,z],[s*(8+d),10,z],[s*(5+d*.5),15+d,z],[0,17+d,z]]
       if(z>=-8&&z<=16){
@@ -85,7 +85,7 @@ export async function hall(scene){
   }
   // Curved inner ribs link the straight lattice frames. Keep a clear middle
   // bay around the crown and enough headroom over the upper walkways.
-  for(let z=-24;z<=32;z+=8){
+  for(let z=-8;z<=16;z+=8){
     if(!z)continue
     const span=24
     const node=(i,r)=>[r*Math.cos(i*Math.PI/span),7.6+r*Math.sin(i*Math.PI/span),z]
@@ -134,6 +134,7 @@ export async function hall(scene){
       beam(steel,[s*4,-10,z],[s*12,-10,z],.25,cube)
     }
     for(const s of [-1,1]){
+      if(s<0&&(z< -10||z>=20))continue
       beam(steel,[s*8,10,z],[s*4.9,15,z+4],.13,cube)
       beam(steel,[s*4.9,15,z],[0,17,z+4],.145,cube)
       beam(steel,[s*4.9,15,z],[s*8,10,z+4],.14,cube)
@@ -143,7 +144,7 @@ export async function hall(scene){
     }
   }
   for(const s of [-1,1]){
-    for(const z of [-24,-16,-8,8,16,24]){
+    for(const z of [-8,8]){
       for(const y of [-12,-5,12]){
         beam(steel,[s*8,y,z],[s*8,y+3,z+8],.17,cube)
         beam(steel,[s*8,y+3,z],[s*8,y,z+8],.17,cube)
@@ -216,15 +217,13 @@ export async function hall(scene){
     }
   }
   for(const s of [-1,1]){
-    if(s<0)beam(gold,[-6,.55,-1.5],[-6,.55,1.5],.05)
-    if(s<0)beam(gold,[-6,1.05,-1.5],[-6,1.05,1.5],.05)
     box(black,s*18,-10,0,.7,18,115)
     for(let k=-48;k<=48;k+=4){
       beam(steel,[s*16,-18,k],[s*16,-1,k],.33,cube)
       beam(steel,[s*16,-14,k],[s*16,-2,k+4],.23,cube)
       for(const h of [-13,-5])beam(steel,[s*16,h,k],[s*16,h,k+4],.25,cube)
     }
-    if(s>0)bridge(s*10,6,0,60)
+    bridge(s*10,6,6,28)
     bridge(s*10,-9,0,72)
     bridge(0,-10.3,20*s,32)
     for(const t of [-1,1]){
@@ -261,7 +260,7 @@ export async function hall(scene){
   // Continuous upper envelope. Its arched skin stops above the waist
   // windows so the same horizon is visible down both galleries.
   const skin=metal(0x293952,.18)
-  const lining=new T.CylinderGeometry(9,9,58,40,1,true,-Math.PI/2,Math.PI)
+  const lining=new T.CylinderGeometry(9,9,30,40,1,true,-Math.PI/2,Math.PI)
   lining.rotateX(Math.PI/2)
   lining.rotateZ(Math.PI)
   skin.side=T.DoubleSide
@@ -269,9 +268,9 @@ export async function hall(scene){
   canopy.position.set(0,8.8,4)
   scene.add(canopy)
   // Frame the two inboard bulkheads along the keel.
-  for(const [x,height] of [[-6,8.4],[6.25,4.5]]){
+  for(const [x,height] of [[-6.25,4.5],[6.25,4.5]]){
     for(let z=-6;z<=18;z+=3){
-      if(x>0&&!z)continue
+      if(!z)continue
       box(edge,x,height/2,z,.16,height,.17)
       for(let y=.4;y<height;y+=.65)box(gold,x-Math.sign(x)*.09,y,z,.04,.05,.05)
       if(z%6===0){
@@ -287,25 +286,25 @@ export async function hall(scene){
   bridge(0,0,-7.25,2.5)
   bridge(0,0,13.25,14.5)
   bridge(0,0,27.75,8.5)
-  box(steel,6.27,-.1,0,.56,.2,3)
+  for(const s of [-1,1])box(steel,s*6.27,-.1,0,.56,.2,3)
   for(const z of [-10,22]){
     const inward=z<0?1:-1
-    box(steel,-1,-.13,z,27,.24,3)
-    for(let x=-14;x<=12;x++){
+    box(steel,0,-.13,z,25,.24,3)
+    for(let x=-12;x<=12;x++){
       box(edge,x,-.005,z,.036,.025,3)
       for(const s of [-1,1])box(gold,x,.009,z+s*.91,1,.018,.045)
     }
-    for(const x of [-13,11]){
-      const length=x<0?1.5:.5
+    for(const x of [-11,11]){
+      const length=.5
       box(steel,x,-.11,z+inward*(1.5+length/2),3,.21,length)
-      const end=x<0?-14.5:12.5
+      const end=x<0?-12.5:12.5
       for(const h of [.53,1.05])beam(gold,[end,h,z-1.5],[end,h,z+1.5],.048)
       light(x,2.95,z,0xffbc72,14,6)
     }
     for(const s of [-1,1]){
       const y=z+s*1.5
-      for(const [a,b] of [[-14.5,-11.5],[-11.5,-1.5],[1.5,9.5],[9.5,12.5]]){
-        if(s===inward&&(a===-14.5||b===12.5))continue
+      const rails=s===inward?[[-9.5,-1.5],[1.5,9.5]]:[[-12.5,-10.85],[-8.35,-1.5],[1.5,8.35],[10.85,12.5]]
+      for(const [a,b] of rails){
         for(const h of [.53,1.05])beam(gold,[a,h,y],[b,h,y],.048)
         for(const x of [a,(a+b)/2,b])beam(edge,[x,0,y],[x,1.12,y],.076)
       }
@@ -315,7 +314,7 @@ export async function hall(scene){
       }
     }
     // Curved pressure frames and overhead lamps span the promenade.
-    for(const x of [-10,-6,-2,2,6,9]){
+    for(const x of [-11.3,-6,-2,2,6,11.3]){
       for(const s of [-1,1]){
         beam(steel,[x,0,z+s*1.53],[x,2.75,z+s*1.53],.12,cube)
         beam(steel,[x,2.75,z+s*1.53],[x,3.6,z+s*.7],.12,cube)
@@ -323,7 +322,7 @@ export async function hall(scene){
       box(edge,x,3.6,z,.14,.15,1.5)
       box(bulb,x,3.49,z,.09,.06,.98)
     }
-    box(black,-1,3.8,z,27,.14,3.2)
+    box(black,0,3.8,z,25,.14,3.2)
   }
   box(steel,0,-.12,-11.75,3,.22,.5)
   for(let i=-6;i<6;i++)for(let j=-6;j<6;j++)box(steel,i+.5,-.16,j+.5,.98,.32,.98)

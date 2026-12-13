@@ -174,8 +174,8 @@ export function makeEntry(scene){
     }
     return false
   }
-  function showFloor(height){
-    for(const item of active.values())item.hole.visible=item.base===height
+  function showFloor(height,all=false){
+    for(const item of active.values())item.hole.visible=all||item.base===height
   }
   return {remove,update,begin,showFloor}
 }

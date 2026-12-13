@@ -1,10 +1,11 @@
 import {gates} from './world.js'
 export const names={
+  port:'02  /  Port Lounge',stairs:'ST  /  Stairwell',outside:'EX  /  Exterior',
   lower:'01  /  Machinery',roof:'03  /  Roof walk',
   radio:'02  /  Radio Room',
   lab:'02  /  Research Lab',
   hall:'02  /  Resonance Hall',
-  engine:'02  /  Engine Room',
+  engine:'01  /  Engine Room',
   bridge:'02  /  Command Bridge',
   lounge:'02  /  Observation Lounge'
 }
@@ -16,8 +17,8 @@ export const rewards={
   lounge:'Supplies, +1,000 pts'
 }
 export const stops=[
-  ['hall','Collect points to open doors','Port → Engine  /  Starboard → Lounge'],
-  ['engine','Start engines','Port end of either gallery'],
+  ['hall','Collect points to open doors','Port lounge  /  Starboard observation'],
+  ['engine','Start engines','Down starboard stairs'],
   ['radio','Tune three signals','Forward gallery'],
   ['lab','Take serum','Aft walk'],
   ['bridge','Set course','Through Radio'],
@@ -55,13 +56,13 @@ export function guide(run,el){
     el('location').hidden=!visible
     if(!visible){close();return}
     if(!chart.hidden){
-      const id=run.deck==='roof'||run.deck==='lower'?run.deck:'main'
+      const id=run.level==='roof'||run.level==='lower'?run.level:'main'
       const plan=el('deckPlan')
       if(plan.dataset.level!==id){
         plan.dataset.level=id
         plan.querySelector('img').src=import.meta.env.BASE_URL+(id==='main'?'deck':id)+'-plan.svg'
       }
-      const scale=id==='main'?1:id==='roof'?1.5:2.1
+      const scale=id==='main'?.96:id==='roof'?1:1.75
       marker.style.left=(run.position.x*scale+23)/46*100+'%'
       marker.style.top=((run.position.z-(id==='main'?0:6))*scale+47)/92*100+'%'
     }

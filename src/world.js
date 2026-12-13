@@ -1,25 +1,44 @@
 import * as T from 'three'
 
 export const layout={
-  lower:[0,0,0],roof:[0,0,0],hall:[0,0,0],engine:[-13,6,0],lounge:[11,6,Math.PI],
+  lower:[0,0,0],roof:[0,0,0],hall:[0,0,0],port:[-11,6,Math.PI],engine:[0,0,0],outside:[0,0,0],stairs:[0,0,0],lounge:[11,6,Math.PI],
   radio:[0,-17,0],lab:[0,37,Math.PI],bridge:[0,-35,0]
 }
-export const heights={hall:0,roof:19,lower:-6}
-export const lifts=[-10,22].flatMap(z=>[{x:-6,z,to:'roof'},{x:6,z,to:'lower'}])
+export const heights={hall:0,roof:31,lower:-6,engine:-6}
+// Each stair has a separate footprint because its two ends overlap existing decks.
+export const stairs=[-1,1].flatMap(dir=>['roof','lower'].map(to=>{
+  const side=to==='roof'?-1:1, z=6+16*dir, end=to==='roof'?23.8:6.6
+  return {id:to+dir,to,dir,z,end,outer:9.6*side,inner:6.6*side}
+}))
+export const flight=id=>stairs.find(s=>s.id===id)
+export function altitude(level,p){
+  const stair=flight(level)
+  if(!stair)return heights[level]??0
+  const u=(p.z-stair.z)*stair.dir
+  const t=T.MathUtils.clamp((u-2)/(stair.end-2),0,1)
+  return heights[stair.to]*(Math.abs(p.x)>8.1?t:2-t)/2
+}
+export function roomAt(level,p){
+  if(flight(level))return 'stairs'
+  if(level==='lower'&&Math.abs(p.x)<4&&Math.abs(p.z+2)<4)return 'engine'
+  return level==='hall'?zone(p.x,p.z):level
+}
 export function world(id,x,y,z){
   const [u,v,a]=layout[id]
-  return new T.Vector3(u+x*Math.cos(a)+z*Math.sin(a),y+(heights[id]??0),v+z*Math.cos(a)-x*Math.sin(a))
+  return new T.Vector3(u+(id==='port'?-x:x)*Math.cos(a)+z*Math.sin(a),y+(heights[id]??0),v+z*Math.cos(a)-x*Math.sin(a))
 }
 // A room purchase releases every shutter on that compartment.
 export const gates=[
-  {id:'engine',name:'Engine room',x:-13,z:19,angle:0,cost:300},
+  {id:'engine',name:'Engine room',x:4,z:-2,angle:Math.PI/2,cost:300,level:'lower'},
   {id:'lounge',name:'Observation lounge',x:11,z:-8.3,angle:Math.PI,cost:350},
   {id:'lab',name:'Research lab',x:0,z:30,angle:Math.PI,cost:250},
   {id:'radio',name:'Radio room',x:0,z:-12,angle:0,cost:250},
   {id:'bridge',name:'Command bridge',x:0,z:-25,angle:0,cost:400}
 ]
 export const portals=[...gates,
-  {...gates[0],z:-7,angle:Math.PI},
+  {...gates[0],x:-4,angle:-Math.PI/2},
+  {...gates[0],x:0,z:-6,angle:Math.PI},
+  {...gates[0],x:0,z:2,angle:0},
   {...gates[1],z:20.3,angle:0},
   {...gates[1],x:6.5,z:0,angle:-Math.PI/2}
 ]
@@ -27,16 +46,31 @@ export function zone(x,z){
   if(z>=32)return 'lab'
   if(z<=-27)return 'bridge'
   if(z<=-12)return 'radio'
-  if(x< -9&&z> -7&&z<19)return 'engine'
+  if(x<=-6.5&&z> -8.3&&z<20.3)return 'port'
   if(x>=6.5&&z> -8.3&&z<20.3)return 'lounge'
   return 'hall'
 }
 export function navigation(level='hall'){
-  if(level==='hall')return paths(mainWalk,mainNodes)
+  const stair=flight(level)
+  if(stair){
+    const {outer,inner,z,dir,end}=stair
+    const walk=(x,v)=>{
+      const u=(v-z)*dir
+      return u>.1&&u<end+2.2&&(Math.min(Math.abs(x-outer),Math.abs(x-inner))<.88||
+        u>end+.27&&Math.abs(x-(outer+inner)/2)<2.38)
+    }
+    return paths(walk,[outer,inner].flatMap(x=>[[x,z+dir],[x,z+dir*(end+1.2)]]))
+  }
+  const landing=(x,z)=>stairs.some(s=>(level==='hall'||level===s.to)&&
+    Math.abs(x-(level==='hall'?s.outer:s.inner))<.88&&Math.abs(z-s.z-s.dir*1.65)<1.1)
+  if(level==='hall')return paths((x,z,open)=>landing(x,z)||mainWalk(x,z,open),mainNodes)
   const nodes=[-10,6,22].flatMap(z=>[[-6,z],[0,z],[6,z]])
   if(level==='lower')for(const z of [-2,14])nodes.push([-6,z],[6,z],[0,z],[0,z-3],[0,z+3],[-3,z],[3,z])
   else nodes.push([0,-11],[0,23])
-  return paths((x,z)=>{
+  for(const z of [-10,22])nodes.push([level==='roof'?-6.6:6.6,z])
+  return paths((x,z,open)=>{
+    if(landing(x,z))return true
+    if(level==='lower'&&!open.has('engine')&&Math.abs(x)<4.4&&Math.abs(z+2)<4.4)return false
     const a=Math.abs(x)
     if(level==='roof'&&a<3.65&&(z> -19.65&&z< -10||z>22&&z<31.65))return true
     if(a>=7.65||z<=-11.65||z>=23.65)return false
@@ -46,20 +80,45 @@ export function navigation(level='hall'){
     return a<1.15||b<1.15||a<3.65&&b<3.65&&Math.min(a,b)<1.5
   },nodes)
 }
+// Cross a landing on foot. The two nav footprints overlap by a stride.
+export function floorAfter(level,p){
+  const current=flight(level)
+  if(current){
+    if((p.z-current.z)*current.dir<1.55)return Math.abs(p.x)>8.1?'hall':current.to
+  }else for(const stair of stairs){
+    if(level!=='hall'&&level!==stair.to)continue
+    const u=(p.z-stair.z)*stair.dir
+    if(u>=1.55&&u<2.75&&Math.abs(p.x-(level==='hall'?stair.outer:stair.inner))<.89)return stair.id
+  }
+  return level
+}
+export function nextLanding(level,p,targetLevel,target){
+  const current=flight(level),destination=flight(targetLevel)
+  if(current){
+    const returning=targetLevel!==current.to
+    return {x:returning?current.outer:current.inner,z:current.z+current.dir*.7}
+  }
+  const to=level==='hall'?(destination?.to??targetLevel):level
+  const options=stairs.filter(s=>s.to===to)
+  const stair=destination?.to===to?destination:options.reduce((a,b)=>
+    Math.abs(a.z-p.z)+.5*Math.abs(a.z-target.z)<Math.abs(b.z-p.z)+.5*Math.abs(b.z-target.z)?a:b)
+  return {x:level==='hall'?stair.outer:stair.inner,z:stair.z+stair.dir*2.4}
+}
 function mainWalk(x,z,open){
   const a=Math.abs(x), b=Math.abs(z)
   if(a<5.69&&b<5.69&&Math.min(a,b)<3.55&&a*a+b*b>10.5)return true
   // The two cross galleries meet the keel at right angles.
-  if(x> -14.17&&x<12.17&&(Math.abs(z+10)<1.17||Math.abs(z-22)<1.17))return true
+  if(x> -12.17&&x<12.17&&(Math.abs(z+10)<1.17||Math.abs(z-22)<1.17))return true
   if(a<1.17&&b>3.24&&z<41&&z> -42){
     if(z>29.6&&!open.has('lab')||z< -11.6&&!open.has('radio')||z< -24.6&&!open.has('bridge'))return false
     return true
   }
   if(z> -10&&z<22){
-    const port=Math.abs(x+13),starboard=Math.abs(x-11)
-    if(port<1.17&&(z< -7.4||z>19.4||open.has('engine')))return true
+    const port=Math.abs(x+11),starboard=Math.abs(x-11)
+    if(port<1.17)return true
     if(starboard<1.17&&(z< -8.7||z>20.7||open.has('lounge')))return true
-    if(port<2.56&&z> -6.4&&z<18.4&&open.has('engine'))return true
+    if(x< -6.95&&x> -13.76&&z> -7.45&&z<19.45)return true
+    if(b<1.17&&x< -3.24&&x> -11)return true
     if(x>6.95&&x<13.76&&z> -7.45&&z<19.45&&open.has('lounge'))return true
     if(b<1.17&&x>3.24&&x<11&&(x<6.1||open.has('lounge')))return true
   }
@@ -68,8 +127,8 @@ function mainWalk(x,z,open){
   return z< -27.7&&z> -42&&a<3.92&&open.has('bridge')&&open.has('radio')
 }
 const mainNodes=[[0,4],[3.45,3.45],[4,0],[3.45,-3.45],[0,-4],[-3.45,-3.45],[-4,0],[-3.45,3.45],
-    [-13,22],[0,22],[11,22],[-13,-10],[0,-10],[11,-10],
-    [-13,17.8],[-13,-5.8],[11,18.8],[11,-6.8],[8,0],
+    [-11,22],[-9.6,22],[9.6,22],[0,22],[11,22],[-11,-10],[-9.6,-10],[9.6,-10],[0,-10],[11,-10],
+    [-11,18.8],[-11,-6.8],[-8,0],[11,18.8],[11,-6.8],[8,0],
     [0,33.5],[0,-13.5],[0,-20.4],[0,-28.5]]
 function paths(footprint,points){
   const open=new Set()
@@ -117,7 +176,7 @@ function paths(footprint,points){
   return {open,walk,move,clear,routes}
 }
 
-export function buildDoors(scene){
+export function buildDoors(scene,lower){
   const paint=new T.MeshStandardMaterial({color:0x203640,roughness:.39,metalness:.42})
   const brass=new T.MeshStandardMaterial({color:0xb27c39,metalness:.55,roughness:.31})
   const edge=new T.MeshStandardMaterial({color:0x455160,metalness:.56})
@@ -134,7 +193,8 @@ export function buildDoors(scene){
     const root=new T.Group()
     root.position.set(door.x,0,door.z)
     root.rotation.y=door.angle
-    group.add(root)
+    if(door.level)lower.add(root)
+    else group.add(root)
     const sheet=document.createElement('canvas')
     sheet.width=1024;sheet.height=136
     const c=sheet.getContext('2d')
@@ -149,7 +209,7 @@ export function buildDoors(scene){
     reverse.drawImage(sheet,0,0)
     reverse.fillStyle='#071923';reverse.fillRect(15,15,994,106)
     reverse.font=c.font;reverse.textAlign='center';reverse.fillStyle='#ffde96'
-    reverse.fillText(door.id==='bridge'?'RADIO ROOM':door.x&&door.z?(door.z<0?'FORWARD GALLERY':'AFT GALLERY'):'RESONANCE HALL',512,90,955)
+    reverse.fillText(door.level?'MACHINERY':door.id==='bridge'?'RADIO ROOM':door.x&&door.z?(door.z<0?'FORWARD GALLERY':'AFT GALLERY'):'RESONANCE HALL',512,90,955)
     const returnMap=new T.CanvasTexture(back);returnMap.colorSpace=T.SRGBColorSpace
     const exitSign=new T.MeshBasicMaterial({map:returnMap})
     box(root,paint,0,3.12,0,3.6,.65,.42)

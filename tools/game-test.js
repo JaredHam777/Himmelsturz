@@ -10,19 +10,21 @@ import {guns} from '../src/arsenal.js'
 import {shops} from '../src/shops.js'
 
 const nav=navigation()
+const lowerNav=navigation('lower')
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 for(const door of gates){
+  const paths=door.level==='lower'?lowerNav:nav
   const dx=Math.sin(door.angle)*.97,dz=Math.cos(door.angle)*.97
   const from={x:door.x+dx,z:door.z+dz},to={x:door.x-dx,z:door.z-dz}
-  assert(nav.walk(from.x,from.z),door.id+' approach')
-  assert(!nav.walk(door.x,door.z),door.id+' closed')
-  assert(!nav.clear(from,to),door.id+' blocks line of sight')
-  nav.open.add(door.id)
-  assert(nav.clear(from,to),door.id+' opens')
+  assert(paths.walk(from.x,from.z),door.id+' approach')
+  assert(!paths.walk(door.x,door.z),door.id+' closed')
+  assert(!paths.clear(from,to),door.id+' blocks line of sight')
+  paths.open.add(door.id)
+  assert(paths.clear(from,to),door.id+' opens')
 }
 // Exercise the cached routes across several room centers and around the core.
 for(const [x,z,tx,tz,deck] of [
-  [0,24,0,-35,'bridge'],[0,37,-13,6,'engine'],[-13,6,11,10,'lounge'],
+  [0,24,0,-35,'bridge'],[0,37,-11,6,'port'],[-11,6,11,10,'lounge'],
   [11,-5,0,37,'lab'],[0,37,0,-17,'radio']
 ]){
   const p={x,z},target={x:tx,z:tz},next=nav.routes(target)

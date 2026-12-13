@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {foundryFinish} from './finish.js'
+import {buildEngine} from './engine.js'
 
 export function buildLower(root){
   const finish=foundryFinish()
@@ -58,16 +59,21 @@ export function buildLower(root){
   put(hull,0,4.11,6,16.6,.22,36.6)
   for(const side of [-1,1]){
     put(hull,side*8.13,2,6,.26,4.1,36)
-    put(hull,0,2,6+side*18.13,16.52,4.1,.26)
+    const end=6+side*18
+    put(hull,-1.43,2,end+side*.13,13.66,4.1,.26)
+    put(hull,8.03,2,end+side*.13,.46,4.1,.26)
+    put(hull,6.6,3.625,end+side*.13,2.4,.85,.26)
+    put(frame,6.6,3.29,end+side*.028,2.64,.18,.16)
+    for(const x of [5.31,7.89])put(frame,x,1.6,end+side*.028,.18,3.2,.16)
     for(const y of [.26,1.21,3.02]){
       put(frame,side*8.025,y,6,.07,.09,36)
-      put(frame,0,y,6+side*18.025,16,.09,.07)
+      put(frame,-1.3,y,end+side*.025,13.4,.09,.07)
     }
     for(let z=-11;z<24;z+=2){
       put(iron,side*8.008,2,z,.055,3.98,.049)
       for(const y of [.23,1.18,2.99,3.61])put(brass,side*7.979,y,z,.033,.033,.033,rivet)
     }
-    for(let x=-7;x<8;x+=2)put(iron,x,2,6+side*18.008,.049,3.98,.055)
+    for(let x=-7;x<=5;x+=2)put(iron,x,2,end+side*.008,.049,3.98,.055)
     put(copper,side*7.71,3.65,6,.087,35.8,.087,cylinder,alongZ)
     put(brass,side*7.52,3.72,6,.055,35.8,.055,cylinder,alongZ)
   }
@@ -90,7 +96,7 @@ export function buildLower(root){
         put(brass,wing*2.75,1.03,center+side*3.86,2.35,.064,.09)
       }
     }
-    for(const x of [-2.71,2.71]){
+    for(const x of center>0?[-2.71,2.71]:[]){
       for(const side of [-1,1]){
         const z=center+side*2.72
         put(iron,x,.14,z,1.79,.28,1.79)
@@ -103,9 +109,10 @@ export function buildLower(root){
       }
       put(copper,x,3.28,center,.12,7.48,.12,cylinder,alongZ)
     }
-    const label=center<0?'PUMP ROOM':'BALLAST CONTROL'
+    const label=center<0?'ENGINE ROOM':'BALLAST CONTROL'
     sign(label,0,center-4.031,Math.PI,3.43)
     sign(label,0,center+4.031,0,3.43)
+    for(const side of [-1,1])sign(label,side*4.031,center,side*Math.PI/2,3.43)
     lamp(0,center)
   }
 
@@ -126,7 +133,7 @@ export function buildLower(root){
     lamp(0,z)
     for(const side of [-1,1])put(brass,0,.005,z+side*1.72,7.89,.009,.053)
   }
-  sign('PUMP GALLERY',0,-11.94,0)
+  sign('ENGINE GALLERY',0,-11.94,0)
   sign('BALLAST GALLERY',0,23.94,Math.PI)
   sign('CROSS LINK',-7.94,6,Math.PI/2)
   sign('CROSS LINK',7.94,6,-Math.PI/2)
@@ -136,5 +143,5 @@ export function buildLower(root){
     for(const [index,matrix] of matrices.entries())mesh.setMatrixAt(index,matrix)
     root.add(mesh)
   }
-  return root
+  return buildEngine(root,finish)
 }

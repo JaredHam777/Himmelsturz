@@ -5,15 +5,15 @@ export const cameras = [
   ['Crossing', [5.4,1.7,-.68], [0,4.4,1], 81],
   ['Keel', [7,-6,12], [0,1,0], 71],
   ['Crown', [-4,13,-6], [0,6,3], 73],
-  ['Bulkhead',[-12.8,1.69,22.5],[-13,1.68,19],61],
+  ['Bulkhead',[10.9,1.69,23],[11,1.68,20.3],61],
   ['Crew',[0,1.44,20.3],[0,1,17.3],41],
   ['Lounge',[-1.96,1.54,10.12],[-6.71,1.77,.2],69],
   ['Wachhund',[.25,1.66,6],[3.85,1.53,10],67],
-  ['Engine',[0,1.65,6],[0,2.6,-12],55],
+  ['Engine',[0,1.65,1.65],[-1.25,1.84,-5.7],55],
   ['Bridge',[0,1.67,.5],[0,1.86,-7.5],62],
-  ['Throttle',[-1.85,1.63,-8.7],[2.35,1.7,-12.4],66],
+  ['Throttle',[.1,1.63,-2.5],[2,1.6,-5.6],66],
   ['Helm',[2.45,1.66,-4.6],[0,1.42,-7.46],62],
-  ['Engine exit',[0,1.7,7],[0,1.65,12.4],65],
+  ['Engine exit',[0,1.7,-4],[0,1.65,3],65],
   ['Bridge exit',[0,1.7,0],[0,1.65,7.45],65],
   ['Service Pistol',[0,1.66,24],[0,1.66,15.5],67],
   ['Chalk',[.56,1.6,19],[-1.62,1.66,19],65],
@@ -26,8 +26,15 @@ export const cameras = [
   ['Roof',[0,1.66,29],[-2,1,-12],72],
   ['Lookout',[-6,1.66,-8],[0,1.4,-17],78],
   ['Machinery',[6,1.66,21],[5,1.58,-4],74],
-  ['Pumps',[0,1.66,3],[0,1.54,-6],78]
+  ['Engine approach',[0,1.66,4.6],[0,1.54,-6],78],
+  ['Bow quarter',[-85,32,-110],[0,7,-4],53],
+  ['Broadside',[-131,8,-2],[0,7,-4],49],
+  ['Stern quarter',[81,33,108],[0,7,-2],54],
+  ['Port lounge',[-1.96,1.54,10.12],[-6.71,1.77,.2],69],
+  ['Roof stairs',[-9.6,3.7,27],[-9.6,9,36],77],
+  ['Lower stairs',[9.6,1.6,22],[9.6,-2,29],73],
+  ['Rappel',[-22,4,7.2],[-13,1.7,7.2],72]
 ]
-export const deckAt=i=>i>=16?['hall','hall','hall','bridge','bridge','hall','radio','lab','roof','roof','lower','lower'][i-16]:i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
-export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B','N','M','P','T','V','Y','O','X','Z','D','F']
-export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top',22:'left center',23:'right center'}
+export const deckAt=i=>i>=16?['hall','hall','hall','bridge','bridge','hall','radio','lab','roof','roof','lower','lower','outside','outside','outside','port','stairs','stairs','outside'][i-16]:i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
+export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B','N','M','P','T','V','Y','O','X','Z','D','F','A','S','E','G','R','W','Q']
+export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top',22:'left center',23:'right center',29:'center center'}

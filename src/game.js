@@ -6,7 +6,7 @@ import {makeBlood} from './blood.js'
 import {createCrew} from './crew.js'
 import {createAudio} from './audio.js'
 import {meleeContact,meleeRecovery} from './melee.js'
-import {heights,lifts,portals,world,zone,navigation} from './world.js'
+import {heights,stairs,flight,altitude,roomAt,floorAfter,nextLanding,portals,world,navigation} from './world.js'
 
 const clamp=T.MathUtils.clamp
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -14,11 +14,11 @@ export const strikeDuration=.42
 const strikeRange=.86, strikeReach=1.08
 const stock=shops.map(s=>({...s,...world(s.deck,s.x,s.gunId<0?1.55:1.8,s.z)}))
 const controls={
-  engine:world('engine',2.35,1.32,-12.2),radio:world('radio',-3.4,1.45,-2),
+  engine:world('engine',1.95,1.32,-5.6),radio:world('radio',-3.4,1.45,-2),
   lab:world('lab',3.4,1.5,-2),bridge:world('bridge',0,1.5,-7.45)
 }
 const spawns=[[0,7],[0,-7],[9,22],[-9,22],[.74,14],[-10,-10],[-.68,23],[9,-10],[0,28],[0,-10],
-  [-14,16],[-12,-4],[10,-5],[12,17],[2,40],[-2,34],[2,-20],[-2,-14],[3,-40],[-3,-29]]
+  [-11,16],[-12,-4],[10,-5],[12,17],[2,40],[-2,34],[2,-20],[-2,-14],[3,-40],[-3,-29]]
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
 export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=()=>1,onWave=()=>{}}={}){
@@ -27,7 +27,33 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   const {open}=nav
   const decks={hall:nav,roof:navigation('roof'),lower:navigation('lower')}
   let level='hall'
-  const landing=(at,to)=>lifts.filter(l=>l.to===to).sort((a,b)=>distance(at,a)-distance(at,b))[0]
+  for(const s of stairs)decks[s.id]=navigation(s.id)
+  let rappel=null,shattered=false
+  const anchor={x:-7,z:7.2,y:heights.roof+1}
+  const onRope=()=>level==='roof'&&distance(pos,anchor)<2
+  function hook(){
+    rappel={time:0,start:pos.clone(),yaw,pitch}
+    firing=aiming=meleePending=false
+    jumpHeight=verticalSpeed=0
+    audio.lift(false)
+  }
+  function descend(dt){
+    const r=rappel
+    r.time+=dt
+    const smooth=(a,b)=>T.MathUtils.smoothstep(r.time,a,b)
+    const out=smooth(0,1.45),drop=smooth(1.1,4.4),swing=smooth(3.84,5.04)
+    pos.set(T.MathUtils.lerp(r.start.x,-22.5,out)+swing*10.55,
+      T.MathUtils.lerp(r.start.y,heights.roof+1.8,out)-(heights.roof-.35)*drop-.49*swing,T.MathUtils.lerp(r.start.z,7.2,out))
+    const turn=T.MathUtils.euclideanModulo(-Math.PI/2-r.yaw+Math.PI,2*Math.PI)-Math.PI
+    yaw=r.yaw+turn*smooth(.35,1.86)
+    pitch=T.MathUtils.lerp(r.pitch,-.86,smooth(0,1.25))*(1-smooth(2.1,3.55))
+    camera.rotation.set(pitch,yaw,.075*Math.sin(out*Math.PI)-.11*Math.sin(swing*Math.PI),'YXZ')
+    if(pos.x>-16.45&&swing>.4&&!shattered){shattered=true;audio.shatter?.()}
+    if(r.time>=5.04){
+      level='hall'
+      rappel=null
+    }
+  }
   let deck='hall', enginesRunning=false,courseLocked=false,clearance=false,serum=false
   let tuned=0,sweepStart=0,radioMissUntil=0
   function signal(){
@@ -102,16 +128,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     message=msg
     messageUntil=clock+duration
   }
-  const nearbyLift=()=>lifts.find(l=>(level==='hall'||level===l.to)&&distance(pos,l)<1.14)
   function action(){
-    const lift=nearbyLift()
-    if(lift){
-      const to=level==='hall'?lift.to:'hall'
-      return {lift,to,point:{...lift,y:heights[level]+.45},text:'[E] Lift to '+({lower:'machinery',roof:'roof',hall:'main deck'})[to]}
-    }
-    if(level!=='hall')return null
-    const gate=portals.find(d=>!open.has(d.id)&&distance(pos,d)<2.65)
-    if(gate)return {gate,cost:gate.cost,point:{...gate,y:1.68},text:'[E] Open '+gate.name+'  ·  '+gate.cost+' pts'}
+    if(rappel||flight(level))return null
+    if(onRope())return {rope:true,point:anchor,text:'[E] Rappel through port window'}
+    const gate=portals.find(d=>(d.level??'hall')===level&&!open.has(d.id)&&distance(pos,d)<2.65)
+    if(gate)return {gate,cost:gate.cost,point:{...gate,y:heights[level]+1.68},text:'[E] Open '+gate.name+'  ·  '+gate.cost+' pts'}
     const shop=stock.find(s=>s.deck===deck&&distance(pos,s)<2.4)
     if(shop)return {shop,cost:kit.price(shop),point:shop,text:kit.prompt(shop)}
     const point=controls[deck]
@@ -123,22 +144,14 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   function interact(){
     const item=action()
     if(!item)return
-    if(item.lift){
-      level=deck=item.to
-      jumpHeight=verticalSpeed=0
-      pos.y=heights[level]+1.66
-      audio.lift(true)
-      audio.deck(level)
-      announce(({hall:'MAIN DECK',roof:'ROOF WALK',lower:'MACHINERY DECK'})[level],level==='hall'?'Follow the objective arrow':'Use either matching lift to return',1.6)
-      messageUntil=0
-      return
-    }
+    if(item.rope){hook();return}
     if(item.shop){purchase(item.shop,false);return}
     if(item.gate){
       const {id,cost,name}=item.gate
       if(score<cost){hint('Need '+(cost-score)+' more points');return}
       score-=cost
       open.add(id)
+      if(id==='engine')decks.lower.open.add(id)
       audio.lift(true)
       hint(name+' open  ·  −'+cost+' pts',1.3)
       return
@@ -173,19 +186,21 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     messageUntil=0
   }
   function objectiveText(){
-    if(level!=='hall'){
-      const near=landing(pos,level)
+    if(rappel)return 'RAPPEL  /  Port lounge'
+    if(onRope())return '[E] Rappel through port window'
+    if(clock<messageUntil)return message
+    const destination=enginesRunning?'hall':'lower'
+    if(level!==destination){
+      const near=nextLanding(level,pos,destination,{z:enginesRunning?-17:-2})
       const [x,z]=relative(decks[level].routes(near)(pos))
-      const label=level==='roof'?'Roof walk':Math.abs(pos.x)<4&&Math.abs(Math.abs(pos.z-6)-8)<4?(pos.z<6?'Pump room':'Ballast control'):'Machinery deck'
-      return label+'  /  '+(distance(pos,near)<1.14?'[E] Return to main deck':'Main lift  '+arrows[(8+Math.round(Math.atan2(x,z)*4/Math.PI))%8]+'  '+Math.ceil(distance(pos,near))+' m')
+      const label=flight(level)?'Follow the stairs':level==='hall'?'Engine room  /  Downstairs':'Main deck stairs'
+      return label+'  '+arrows[(8+Math.round(Math.atan2(x,z)*4/Math.PI))%8]
     }
     if(deck==='radio'&&!clearance&&distance(pos,controls.radio)<=2.3){
       const {locked,meter}=signal()
       const timing=locked?'PRESS E NOW':clock<radioMissUntil?'Missed  ·  Try the next band':'Press E when ◆ reaches the band'
       return 'RADIO  '+tuned+'/3 locked   '+meter+'   '+timing
     }
-    if(clock<messageUntil)return message
-    if(nearbyLift())return action().text+'  /  Free passage'
     const draw=kit.drawStatus
     if(draw&&action()?.shop?.gunId!==-1){
       const box=stock.find(s=>s.gunId===-1)
@@ -204,10 +219,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const task=({engine:'Start engines',radio:'Decode clearance',bridge:'Set course',lounge:beaconInterrupted?'Hold reset  ·  Return to lounge':'Lounge hold  ·  1 full wave'})[id]
     const goal=open.has(id)?task:gate.name+'  ·  '+gate.cost+' pts'
     let via=target
-    if(!nav.clear(pos,target)){
+    if(!decks[level].clear(pos,target)){
       const approach=open.has(id)?{x:target.x,z:clamp(target.z,-41.7,41)}:{x:gate.x+Math.sin(gate.angle)*.8,z:gate.z+Math.cos(gate.angle)*.8}
+      if(id==='engine'&&open.has(id))Object.assign(approach,{x:1,z:-4.8})
       if(id==='radio'&&open.has(id))approach.x=-2.95
-      via=nav.routes(approach)(pos)
+      via=decks[level].routes(approach)(pos)
     }
     const [x,z]=relative(via)
     return goal+'  '+arrows[(8+Math.round(Math.atan2(x,z)*4/Math.PI))%8]+'  '+Math.ceil(distance(pos,target))+' m'
@@ -238,6 +254,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     noticeUntil=kills=criticals=0
     lastPulse=-Infinity
     open.clear()
+    decks.lower.open.clear()
+    rappel=null
+    shattered=false
     blood.reset()
     tuned=sweepStart=radioMissUntil=0
     serum=clearance=sprinting=false
@@ -281,6 +300,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     }
   }
   function spawnNext(){
+    if(flight(level)||rappel)return
     // Rotate between nearby entrances. Keep the approach readable before
     // introducing threats from behind, and never spawn on another actor.
     const choices=[]
@@ -315,7 +335,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       nextWave()
     }
     state='playing'
-    audio.deck(deck)
+    audio.deck(deck==='port'?'lounge':deck==='stairs'?'hall':deck)
     overlay.hidden=true
     ammoDisplay.hidden=aim.hidden=status.hidden=objective.hidden=false
     showAmmo()
@@ -345,7 +365,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     deathTime+=dt
     const u=clamp(deathTime/1.16,0,1)
     const t=1-(1-u*u)**2
-    pos.y=T.MathUtils.lerp(deathHeight,heights[level]+.23,t)+Math.sin(Math.PI*u)*.07
+    pos.y=T.MathUtils.lerp(deathHeight,altitude(level,pos)+.23,t)+Math.sin(Math.PI*u)*.07
     camera.rotation.set(T.MathUtils.lerp(pitch,.13,t)-.35*Math.sin(Math.PI*u),yaw+.13*t,1.28*t,'YXZ')
     flash.style.color='#570608'
     flash.style.opacity=String(.54+.43*Math.min(1,deathTime/2))
@@ -382,13 +402,14 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     else hint('Find a chalk wall or the mystery box for a second gun')
   }
   addEventListener('wheel',e=>{
-    if(state!=='playing'||!e.deltaY)return
+    if(state!=='playing'||rappel||!e.deltaY)return
     e.preventDefault?.()
     if(clock-lastScroll>.18){cycle();lastScroll=clock}
   },{passive:false})
   addEventListener('keydown',e=>{
     if(state!=='playing')return
     if(e.code==='Escape'){pause();document.exitPointerLock();return}
+    if(rappel)return
     if(e.code==='Space'){
       e.preventDefault?.()
       if(!e.repeat&&jumpHeight===0&&verticalSpeed===0)verticalSpeed=5.65
@@ -403,7 +424,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('mousemove',e=>{
-    if(state!=='playing')return
+    if(state!=='playing'||rappel)return
     // A cursor warp on lock can arrive as a full desktop-sized movement.
     if(e.isTrusted&&performance.now()-lockTime<160&&Math.hypot(e.movementX,e.movementY)>120)return
     const sensitivity=.002*getSensitivity()*(1-.42*ads)
@@ -413,6 +434,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   })
   addEventListener('mousedown',e=>{
     if(state!=='playing')return
+    if(rappel)return
     if(e.button===2){aiming=true;return}
     if(e.button!==0)return
     firing=true
@@ -475,7 +497,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     closest.hp-=amount
     const point=closest.body.position.clone()
     point.y+=critical?1.63:ranged?clamp(pos.y-point.y+direction.y*pos.distanceTo(point),.32,1.43):1.2
-    blood.hit(point,direction,critical,heights[level])
+    blood.hit(point,direction,critical,altitude(level,pos))
     const dead=closest.hp<=0
     const earned=dead?(critical?150:100):0
     if(dead){
@@ -513,13 +535,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const sprint=!aiming&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
     const stride=dt*(sprint?7:4.5)/Math.max(1,Math.hypot(right,forward))
     const oldX=pos.x, oldZ=pos.z
-    decks[level].move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
+    if(rappel)descend(dt)
+    else decks[level].move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
       (-Math.sin(yaw)*right-Math.cos(yaw)*forward)*stride)
-    const next=level==='hall'?zone(pos.x,pos.z):level
+    level=floorAfter(level,pos)
+    const next=roomAt(level,pos)
     if(next!==deck){
       if(deck==='lounge'&&wave===beaconWave&&!beaconSent)beaconInterrupted=true
       deck=next
-      audio.deck(deck)
+      audio.deck(deck==='port'?'lounge':deck==='stairs'?'hall':deck)
       beaconWave=deck==='lounge'&&courseLocked?wave+1:0
       if(beaconWave)beaconInterrupted=false
     }
@@ -528,7 +552,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     moving=travelled>0
     const oldSteps=steps
     steps+=travelled*(sprint?2.12:2.5)
-    if(!jumpHeight&&Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(deck==='lounge'||deck==='bridge',sprint)
+    if(!rappel&&!jumpHeight&&Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(deck==='lounge'||deck==='port'||deck==='bridge',sprint)
     if(verticalSpeed||jumpHeight){
       // Integrate the whole arc using the average speed during the frame.
       const nextSpeed=verticalSpeed-16*dt
@@ -536,7 +560,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       verticalSpeed=nextSpeed
       if(!jumpHeight){verticalSpeed=0;audio.step(false,true)}
     }
-    pos.y=heights[level]+1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
+    if(!rappel)pos.y=altitude(level,pos)+1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
     if(meleePending&&clock-lastMelee>=meleeContact)landMelee()
     if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14)spawnNext()
     for(let i=fallen.length-1;i>=0;i--){
@@ -545,7 +569,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       body.userData.collapse(Math.min(1,progress),fallen[i].direction,fallen[i].critical)
       if(progress>=1){scene.remove(body);fallen.splice(i,1)}
     }
-    const route=decks[level].routes(pos)
+    const pursuit=rappel?anchor:pos
+    const route=decks[level].routes(pursuit)
     const transfers=new Map()
     let nearest=16, growler
     for(const enemy of enemies){
@@ -559,22 +584,18 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       const following=enemy.level!==level
       let guide=route
       if(following){
-        const lift=landing(p,enemy.level==='hall'?level:enemy.level)
+        const next=nextLanding(enemy.level,p,level,pursuit)
         enemy.strikeStart=null
-        if(distance(p,lift)<.45){
-          enemy.level=enemy.level==='hall'?level:'hall'
-          p.set(lift.x,heights[enemy.level],lift.z)
-          enemy.emerging=true
-          enemy.hatchAge=0
-          entry.begin(body)
-          if(enemy.level===level)audio.breach?.(...relative(p))
-          continue
-        }
-        const key=enemy.level+lift.z
-        if(!transfers.has(key))transfers.set(key,here.routes(lift))
+        const key=enemy.level+':'+next.x+':'+next.z
+        if(!transfers.has(key))transfers.set(key,here.routes(next))
         guide=transfers.get(key)
+        // A pursuer approaching along a jamb must center on the threshold
+        // before crossing the overlap shared with the stair footprint.
+        if(!flight(enemy.level)&&Math.abs(p.z-next.z)<2.2&&Math.abs(p.x-next.x)<2){
+          guide=()=>Math.abs(p.x-next.x)>.55?{x:next.x,z:next.z-Math.sign(next.z)*2.4}:next
+        }
       }
-      const range=following?Infinity:distance(p,pos)
+      const range=following||rappel?Infinity:distance(p,pos)
       if(range<nearest){nearest=range;growler=p}
       enemy.stun=Math.max(0,enemy.stun-dt)
       const reach=enemy.strikeStart===null?strikeRange:strikeReach
@@ -611,12 +632,15 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
         const push=Math.min(dt*1.3,(.62-d)*.5)
         here.move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
       }
+      enemy.level=floorAfter(enemy.level,p)
+      p.y=altitude(enemy.level,p)
     }
-    entry.showFloor(heights[level])
+    // Keep pursuers visible across both ends of a flight.
+    entry.showFloor(heights[level],!!flight(level))
     for(const enemy of enemies){
-      if(!enemy.emerging||enemy.level!==level)enemy.body.visible=enemy.level===level
+      const visible=enemy.level===level||flight(enemy.level)||flight(level)||rappel
+      if(!enemy.emerging||!visible)enemy.body.visible=!!visible
     }
-    for(const {body} of fallen)body.visible=body.position.y===heights[level]
     if(growler&&clock>=nextGrowl){
       audio.crew(...relative(growler))
       nextGrowl=clock+3.6+.9*Math.sin(clock)
@@ -654,6 +678,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     get lounge(){return deck==='lounge'},
     get position(){return pos},
     get deck(){return deck},
+    get level(){return level},
+    get rappel(){return rappel?.time??null},
+    get shattered(){return shattered},
     get threats(){
       if(state!=='playing')return []
       const threats=[]

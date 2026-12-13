@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 552" role="img" aria-labelledby="title desc">
+  <title id="title">Himmelsturz exterior side profile</title>
+  <desc id="desc">A cold, ribbed steel-blue airship over the Alps, with a slender gondola and amber windows, paired engine nacelles, roof walks and steep tail fins.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#162133"/><stop offset="1" stop-color="#607588"/></linearGradient>
+    <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#9aaabd"/><stop offset=".42" stop-color="#4b6075"/><stop offset="1" stop-color="#222f40"/></linearGradient>
+    <linearGradient id="glass"><stop stop-color="#644330"/><stop offset=".5" stop-color="#ffe1a6"/><stop offset="1" stop-color="#855936"/></linearGradient>
+    <clipPath id="hull"><path d="M82 252C109 174 239 158 405 167S760 210 944 257C747 291 719 314 386 333S123 310 82 252Z"/></clipPath>
+    <pattern id="lights" width="13" height="12" patternUnits="userSpaceOnUse"><path fill="url(#glass)" d="M2 2h9v8H2z"/></pattern>
+  </defs>
+  <path d="M0 0h1024v552H0z" fill="url(#sky)"/>
+  <path d="m0 449 111-107 45 42 56-65 82 90 65-38 57 54 84-99 38 25 64-48 102 117 70-57 52 33 55-76 143 111v121H0Z" fill="#394e61"/>
+  <path d="m0 482 76-68 34 21 67-55 58 37 49 14 44 47 62-37 63 35 69-101 26 31 53-26 67 62 40-25 39 54 92-50 32 28 64-44 57 38v107H0Z" fill="#243445"/>
+  <path d="m724 228 69-83 54 7 10 95 84 15-85 16-8 65-50 2-52-61Z" fill="#415166" stroke="#213041" stroke-width="4"/>
+  <path d="m803 153 5 71m18-71 10 88m-39 49 25 50" fill="none" stroke="#65788c" stroke-width="3"/>
+  <path d="M82 252C109 174 239 158 405 167S760 210 944 257C747 291 719 314 386 333S123 310 82 252Z" fill="url(#skin)" stroke="#9aa8ba" stroke-width="2"/>
+  <g clip-path="url(#hull)" fill="none" stroke="#213146">
+    <path d="M77 249Q479 158 947 254M81 252Q492 197 944 257M81 255Q483 243 947 259M81 258Q488 302 947 258M81 257Q489 355 947 260" opacity=".8"/>
+    <path d="M118 186Q151 242 120 318M144 178Q187 242 150 321M185 172Q225 242 184 332M226 170Q265 242 225 333M274 167Q312 239 270 339M324 162Q357 236 317 337M374 162Q404 237 372 339M429 165Q459 239 433 337M486 168Q508 239 489 334M545 176Q570 241 548 334M600 182Q622 242 604 328M654 192Q677 242 663 325M709 206Q728 250 720 305M760 216Q782 250 775 302M807 223Q818 255 818 291M851 232Q868 253 866 280" opacity=".58" stroke-width="2"/>
+  </g>
+  <path d="M351 174h285m-246 0v-43m-5 43 5-43 8 43m-8-43 95 36m36 14v-24m-4 24 4-24 5 24m28-7v-8m30 9v-8" fill="none" stroke="#263648" stroke-width="3"/>
+  <path d="m260 306 25 30 23 28 52 3 40-36 148-3 53-29 50 53-352 27-40-11-19-14Z" fill="#1e2b39" stroke="#566679" stroke-width="2"/>
+  <path d="m250 340 48-7 221-6 79 4 29 12-10 18-313 19-35-4-28-20Z" fill="#3a4756" stroke="#1c2733" stroke-width="3"/>
+  <path d="m254 346 31-5 85-5 1 13-113 8Zm144-10 144-5 4 13-148 8Z" fill="url(#lights)"/>
+  <path d="m279 365 335-24m-316 31 313-19" fill="none" stroke="#b18354" stroke-width="2"/>
+  <path d="m598 303-21 42 23 9 41-53m-4 5-26 39 25 8 40-51" fill="#344455" stroke="#1e2b39" stroke-width="3"/>
+  <path d="M574 349Q583 334 609 336l52 4 23 11-20 12-56 9q-26-1-34-13Z" fill="url(#skin)" stroke="#1a2735" stroke-width="3"/>
+  <path d="m590 342 3 24m9-28 3 32m50-29 1 21m26-12 14-1m0-21v43" fill="none" stroke="#94724b" stroke-width="3"/>
+  <circle cx="280" cy="336" r="3" fill="#ffbf71"/><circle cx="539" cy="325" r="3" fill="#ffbf71"/>
+  <circle cx="390" cy="131" r="3" fill="#ed675a"/><circle cx="696" cy="349" r="3" fill="#ed675a"/>
+</svg>

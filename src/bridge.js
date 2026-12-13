@@ -291,20 +291,8 @@ export async function buildBridge(root){
     bloom(0,4.49,z+.227,0xffaa55,1.8)
     light(0,4.23,z,0xffb565,35,8.6)
   }
-  // Suspended belly of the carrier and its red navigation beacons.
-  const hull=new T.SphereGeometry(1,52,34),rib=new T.TorusGeometry(1,.008,6,48)
-  box(steel,0,13.5,-18,6.6,6,18,hull)
-  for(let j=0;j<10;j++){
-    const z=-11-j*2.45
-    const radius=Math.sqrt(1-((z+18)/18)**2)
-    const y=13.5-radius*6
-    box(black,0,13.5,z,6.65*radius,6.07*radius,.09,rib)
-    bar(bronze,[0,y+.1,z],[0,y-.41,z],.101)
-    box(scarlet,0,y-.48,z,.093,.129,.093,ball)
-    bloom(0,y-.48,z+.11,0xff230a,1.36)
-  }
   for(const s of [-1,1]){
-    for(let j=0;j<3;j++)bar(black,[s*(2+j*.72),5.6,-8],[s*1.1,8.23+j*.55,-23-j*3],.021)
+    for(let j=0;j<3;j++)bar(black,[s*(2+j*.72),5.6,-8],[s*1.1,12.23+j*.55,-19-j*2],.021)
     const x=4.51*s
     box(steel,x,3.55,-5.34,.116,3.49,.124)
     for(let j=0;j<15;j++)box(brass,x,2.041+j*.209,-5.265,.022,.022,.013,ball)
@@ -346,7 +334,7 @@ export async function buildBridge(root){
   for(const {geo,mat,items} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,items.length)
     items.forEach((m,i)=>mesh.setMatrixAt(i,m))
-    mesh.castShadow=mat.isMeshStandardMaterial&&!mat.transparent&&geo!==hull
+    mesh.castShadow=mat.isMeshStandardMaterial&&!mat.transparent
     mesh.receiveShadow=true
     root.add(mesh)
   }

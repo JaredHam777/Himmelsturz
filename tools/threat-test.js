@@ -259,14 +259,14 @@ for (hz of [20, 60, 120]) {
   await interrupt()
   const hatch = await backtrack()
   const lab = await newlyOpened('lab', [{x: 0, z: 28.5}], {x: 0, z: 37}, p => p.z > 32)
-  const engine = await newlyOpened('engine',
-    [{x: 0, z: 22}, {x: -13, z: 22}, {x: -13, z: 20.3}],
-    {x: -13, z: 13}, p => p.x < -11 && p.z < 19)
+  const lounge = await newlyOpened('lounge',
+    [{x: 0, z: 22}, {x: 11, z: 22}, {x: 11, z: 21.2}],
+    {x: 11, z: 13}, p => p.x > 7 && p.z < 19)
   console.log([
     hz + ' Hz',
     'exploration first damage ' + exploration.time.toFixed(2) + 's (strike warning ' + exploration.delay.toFixed(2) + 's)',
     'hatch to visible ' + hatch.visible.toFixed(2) + 's, emerged ' + hatch.emerged.toFixed(2) + 's, damage ' + hatch.damage.toFixed(2) + 's',
     'retreat dodge avoided damage',
-    'two followers through lab in ' + lab.toFixed(2) + 's and engine in ' + engine.toFixed(2) + 's'
+    'two followers through lab in ' + lab.toFixed(2) + 's and lounge in ' + lounge.toFixed(2) + 's'
   ].join(' | '))
 }

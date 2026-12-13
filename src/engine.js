@@ -1,15 +1,13 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { foundryFinish } from './finish.js'
 
 const V=(...args)=>new T.Vector3(...args)
 const pi=Math.PI
-export async function buildEngine(root) {
-  const finish=foundryFinish()
+export function buildEngine(root,finish) {
   const metal=(color,metalness=.43,roughness=.33)=>finish(new T.MeshStandardMaterial({color,metalness,roughness}))
   const steel=metal(0x696667,.44,.25), iron=metal(0x332e2d), dark=metal(0x161413,.17)
   const teal=metal(0x385857,.27), red=metal(0x852116,.37), brass=metal(0xd6974c,.56,.23)
-  const copper=metal(0x974429), yellow=metal(0xf8ab29,.16), chalk=metal(0xffdeac,.04)
+  const copper=metal(0x974429), chalk=metal(0xffdeac,.04)
   const luminous=color=>new T.MeshBasicMaterial({color,toneMapped:false})
   const lamp=luminous(0xffedb8), status=luminous(0xff3821), amber=luminous(0xffa23c)
   const boxGeo=new T.BoxGeometry(), round=new RoundedBoxGeometry(1,1,1,2,.105)
@@ -74,276 +72,123 @@ export async function buildEngine(root) {
     sign.position.set(x,y,z)
     root.add(sign)
   }
-  root.add(new T.HemisphereLight(0xb3cfee,0x8f6b54,1.03))
-  const fill=new T.DirectionalLight(0xffe3c6,1.45)
-  fill.position.set(-2,6,3)
-  root.add(fill,fill.target)
-  // A continuous lower deck beneath three open grates and yellow safety paint.
-  box(dark,0,-.2,0,14,.22,26)
-  box(iron,0,8.4,0,14,.2,26)
-  box(iron,0,5.85,-12.95,14,5.3,.22)
-  for(const s of [-1,1])box(iron,4.2*s,1.6,-12.95,5.6,3.2,.22)
-  // Aft bulkhead. The inside faces of the jambs sit at x ±1.4.
-  box(iron,0,5.85,12.89,14,5.3,.22)
-  box(steel,0,3.34,12.746,3.44,.28,.46)
-  box(brass,0,3.26,12.493,3.44,.041,.047)
-  for(const s of [-1,1]){
-    box(iron,s*4.2,1.6,12.89,5.6,3.2,.22)
-    box(steel,s*1.56,1.6,12.746,.32,3.2,.46)
-    box(brass,s*1.46,1.6,12.493,.041,3.2,.047)
-    for(let i=0;i<12;i++)along(brass,s*1.625,.163+i*.258,12.506,.036,.057)
-    if(s>0)box(iron,6.8,4.2,0,.25,8.5,26)
-    else{
-      box(iron,-6.8,.65,0,.25,1.3,26)
-      box(iron,-6.8,6.4,0,.25,4.2,26)
-      for(let i=-12;i<=12;i+=2)box(steel,-6.8,2.8,i,.28,3,.14)
-      for(const h of [1.3,4.3])box(brass,-6.8,h,0,.29,.08,26)
+  // Condenser banks flank the aft approach. The crossing remains open at floor level.
+  for(const side of [-1,1]){
+    const x=3.02*side
+    pad(iron,x,.18,.77,1.68,.36,2.17)
+    along(teal,x,1.02,.79,.69,1.9)
+    for(const z of [-.13,1.72]){
+      along(steel,x,1.02,z,.73,.13)
+      along(brass,x,1.02,z,.74,.049)
     }
-    box(steel,4.27*s,-.055,0,4.85,.1,26)
-    for(let i=-35;i<=35;i++)box(yellow,2.12*s,.002,i*.36,.24,.008,.174,rot(0,-.56*s,0))
-    for(const x of [.61,1.84,1.94,2.33]){
-      box(steel,x*s,-.022,0,.097,.055,26)
-      for(let z=-12;z<=12;z+=.5)post(iron,x*s,.012,z,.021,.02)
+    for(const z of [.15,.79,1.43]){
+      pad(teal,x,1.85,z,1.23,.57,.54)
+      pad(steel,x-.57*side,1.85,z,.14,.47,.42)
+      for(const y of [1.7,2])for(const dz of [-.14,.14])across(brass,x-.65*side,y,z+dz,.036,.061)
+      post(iron,x,2.27,z,.14,.34)
+      post(brass,x,2.42,z,.19,.087)
     }
-    for(let j=0;j<36;j++)box(steel,s*(.025+j*.051),-.032,0,.015,.055,26)
-    for(const x of [1.4,2.65,3,4.6]){
-      along(x===3?copper:steel,x*s,7.8,0,.14,25.7)
+    const wheel=new T.Group()
+    wheel.position.set(x-.74*side,1.03,.62)
+    root.add(wheel)
+    wheels.push(wheel)
+    put(ring,red,0,0,0,.47,.47,.47,rot(0,pi/2,0),wheel)
+    for(let i=0;i<4;i++)box(red,0,0,0,.065,.91,.049,rot(i*pi/4,0,0),wheel)
+    across(steel,x-.74*side,1.03,.62,.134,.18)
+    across(brass,x-.85*side,1.03,.62,.084,.049)
+    for(const offset of [-.21,.2]){
+      const px=x+offset
+      const y=offset<0?3.57:3.76
+      const material=offset<0?copper:steel
+      pipe(material,[px,2.27,1.15],[px,y,1.15],.095)
+      pipe(material,[px,y,-5.48],[px,y,1.15],.095)
+      for(const z of [-4.68,-3.08,-.9,.79])along(brass,px,y,z,.132,.089)
     }
-    box(steel,5.56*s,5.32,0,2.4,.18,25)
-    for(const h of [5.77,6.21])along(brass,4.42*s,h,0,.034,25)
-    for(let z=-12;z<=12;z+=1.2)post(brass,4.42*s,5.78,z,.039,.94)
+    for(const z of [-4.37,1.22]){
+      post(steel,3.64*side,1.72,z,.138,3.44)
+      for(const y of [.27,1.21,2.69])post(brass,3.64*side,y,z,.17,.081)
+    }
+    put(bulb,lamp,side*3.55,3.15,1.22,.089,.116,.089)
+    point(side*3.3,2.99,.48,14,4.2)
   }
-  for(let i=-180;i<=180;i++)box(steel,0,-.036,i*.07,3.75,.06,.016)
-  for(let i=-12;i<=12;i++)box(steel,0,-.032,i,3.8,.07,.066)
-  for(const z of [-10,-6,-2,2,6,10]){
-    box(steel,0,6.42,z,9.5,.62,.23)
-    for(const y of [6.1,6.73])box(steel,0,y,z,9.6,.081,.38)
-    for(let x=-4;x<=4;x+=.8){
-      along(dark,x,6.4,z,.187,.26)
-      for(const y of [6.18,6.64])along(brass,x+.26,y,z,.028,.27)
-    }
-    for(const s of [-1,1]){
-      box(steel,4.15*s,3.2,z,.28,6.4,.3)
-      pipe(steel,[4.13*s,4.92,z],[2.62*s,6.17,z],.21,boxGeo)
-      pipe(steel,[2.62*s,6.71,z],[0,8.3,z],.115,boxGeo)
-      post(steel,3.95*s,4,z,.18,7)
-      for(let y=1;y<7;y++)post(copper,3.95*s,y,z,.217,.09)
-      box(lamp,6*s,5.22,z,.16,.06,1.57)
-      put(bulb,status,s*4,5.49,z,.11,.15,.11)
-      glow(s*3.92,5.49,z,.91,0xff240c)
-    }
-    post(iron,0,5.56,z,.038,1.2)
-    put(bulb,lamp,0,4.96,z,.274,.19,.274)
-    put(bulb,iron,0,5.12,z,.376,.187,.376)
-    put(ring,brass,0,4.973,z,.355,.355,.355,rot(pi/2,0,0))
-    for(let i=0;i<4;i++)put(ring,iron,0,4.99,z,.299,.213,.207,rot(0,i*pi/4,0))
-    glow(0,4.89,z,2.14)
-    point(0,4.63,z,43,7)
-  }
-  // Condensers, pressure chests, rocker shafts and brass feed lines.
-  const vents=[]
-  for(const z of [-.94,2.81,-4.86])for(const s of [-1,1]){
-    post(iron,3.68*s,3.61,z,.087,1.26)
-    vents.push([3.68*s,z])
-  }
-  for(const s of [-1,1]){
-    const X=x=>x*s
-    for(const z of [-5.36,5.36]){
-      along(teal,X(4.62),1.45,z,1.44,7.48)
-      along(iron,X(4.18),2.75,z,.25,7.75)
-      box(iron,X(4.48),.48,z,2.79,.96,7.55)
-      box(steel,X(3.06),.13,z,.26,.26,7.6)
-      for(const y of [.59,1.05])along(brass,X(2.82),y,z,.033,7.6)
-      for(const y of [2.43,2.68,3.77])along(y===2.43?copper:brass,X(3.48),y,z,.054,7.63)
-      for(let k=0;k<7;k++){
-        const a=z+(k-3)*1.063
-        pad(teal,X(4.2),3.24,a,1.53,.96,1.033)
-        pad(iron,X(3.2),1.26,a,.27,1.75,.932)
-        pad(teal,X(3.118),1.28,a,.217,1.56,.84)
-        for(const dy of [-.65,.65])for(const dz of [-.319,.319]){
-          across(brass,X(2.998),1.27+dy,a+dz,.035,.053)
-          across(brass,X(3.427),3.24+dy*.5,a+dz,.03,.065)
-        }
-        post(steel,X(3.74),3.84,a,.152,.29)
-        post(brass,X(3.74),3.982,a,.187,.066)
-        post(iron,X(3.74),4.06,a,.128,.102)
-        if(k===1)vents.push([X(3.74),a])
-        post(brass,X(2.82),.546,a,.042,1.1)
-        for(const y of [.12,.58,1.04])post(brass,X(2.82),y,a,.058,.11)
-        along(steel,X(3.48),2.68,a,.133,.16)
-        pipe(steel,[X(3.48),2.68,a],[X(3.21),2.11,a+.39],.074)
-        along(copper,X(3.48),2.43,a,.105,.104)
-        for(const dx of [3.43,3.63]){
-          post(brass,X(dx),3.725,a-.34,.038,.47)
-          across(brass,X((dx+3.92)/2),3.96,a-.34,.04,3.92-dx)
-        }
-      }
-      const valveZ=z-.54
-      across(brass,X(2.92),1.35,valveZ,.065,.5)
-      put(ring,red,X(2.71),1.35,valveZ,.254,.254,.254,rot(0,pi/2,0))
-      for(let i=0;i<3;i++)box(red,X(2.71),1.35,valveZ,.04,.484,.023,rot(i*pi/3,0,0))
-    }
-    for(const z of [-10.52,10.52]){
-      post(teal,X(3.91),2,z,.779,4)
-      put(bulb,teal,X(3.91),4,z,.77,.47,.77)
-      post(steel,X(3.91),4.53,z,.17,.53)
-      for(const y of [.25,1.62,3.72,3.91])post(brass,X(3.91),y,z,.821,.085)
-      for(const dx of [3.13,3.38])post(copper,X(dx),1.92,z+.52,.061,3.8)
-      point(X(2.98),3.24,z,13,5)
-      put(bulb,lamp,X(3.04),3.28,z,.14,.15,.14)
-      glow(X(2.93),3.26,z,1.14)
-    }
-    for(const z of [1.08,8.88,-8.88]){
-      const wheel=new T.Group()
-      wheel.position.set(X(3.41),1.49,z)
-      root.add(wheel)
-      wheels.push(wheel)
-      for(let i=0;i<4;i++)box(red,0,0,0,.273,2.58,.159,rot(i*pi/4,0,0),wheel)
-      for(const dx of [-.104,0,.104])put(ring,red,dx,0,0,1.253,1.253,1.253,rot(0,pi/2,0),wheel)
-      put(ring,steel,0,0,0,1.32,1.32,1.7,rot(0,pi/2,0),wheel)
-      across(red,X(3.41),1.49,z,.41,.53)
-      across(steel,X(3.01),1.49,z,.252,.51)
-      across(brass,X(2.924),1.49,z,.272,.084)
-      pad(teal,X(2.892),.689,z,.505,1.36,.745)
-      pad(steel,X(2.889),1.348,z,.508,.118,.763)
-      pad(brass,X(2.872),1.811,z,.173,.202,.205)
-      post(amber,X(2.872),1.96,z,.06,.15)
-      post(brass,X(2.872),2.049,z,.084,.054)
-      for(let j=0;j<5;j++)box(yellow,X(2.613),.16,z+(j-2)*.145,.015,.205,.074,rot(.51,0,0))
-      for(let i=0;i<8;i++)across(brass,X(3.132),1.49+.337*Math.sin(i*pi/4),z+.337*Math.cos(i*pi/4),.035,.061)
-    }
-    // Overhead feed pipes and the cooler highlights on the engine casing.
-    for(const z of [-5.9,0,5.9]){
-      point(X(2.14),4.5,z,13,5,0xbddcff)
-      for(const offset of [-.75,0,.75]){
-        const x=X(6.12+offset*.3)
-        post(steel,x,3.96,z+offset,.18,7.86)
-        for(let h=1;h<=7;h+=1.35)post(brass,x,h,z+offset,.212,.094)
-      }
-    }
-    for(const z of [-.85,2.3,-8,8]){
-      across(brass,X(3.25),1.33,z,.056,.46)
-      along(brass,X(3.06),1.33,z,.059,.74)
-      for(const t of [-1,1]){
-        put(ring,red,X(3.06),1.33,z+t*.322,.263,.263,.247)
-        along(red,X(3.06),1.33,z+t*.322,.067,.086)
-        for(let j=0;j<4;j++)box(red,X(3.06),1.33,z+t*.322,.032,.52,.032,rot(0,0,j*pi/4))
-      }
-      post(brass,X(3.06),2.49,z,.04,2.42)
-      across(brass,X(3.33),3.706,z,.053,.567)
-      put(bulb,brass,X(3.06),3.694,z,.062,.062,.062)
-      for(const y of [1.48,2.61,3.31])post(brass,X(3.06),y,z,.076,.082)
-    }
-    for(const z of [1.08,8.88,-8.88]){
-      pad(iron,X(2.877),.14,z,.521,.28,.814)
-      pad(steel,X(2.877),.912,z,.507,.36,.551)
-      for(const y of [.389,.795,1.03,1.221])for(const a of [-.219,.219]){
-        across(brass,X(2.621),y,z+a,.024,.029)
-      }
-      across(iron,X(2.722),1.493,z,.237,.079)
-      across(brass,X(2.679),1.493,z,.097,.042)
-      for(const dy of [-1,1]){
-        const h=dy===1?2.07:1.86
-        post(brass,X(2.87),h,z,.113,.047)
-        for(const dz of [-.082,.082])post(brass,X(2.87),1.987,z+dz,.009,.24)
-      }
-      post(brass,X(2.87),2.135,z,.035,.132)
-    }
-    for(const z of [2.67,-2.67,7.93,-7.93]){
-      post(copper,X(3.22),2.78,z,.082,2.43)
-      along(iron,X(3.22),3.975,z,.067,1.21)
-      for(const [x,y,r] of [[3.24,3.6,.205],[3.12,3.18,.155]]){
-        along(brass,X(x),y,z,r,.218)
-        for(const u of [-1,1]){
-          along(chalk,X(x),y,z+u*.113,r*.82,.012)
-          for(let j=-5;j<=5;j++)box(iron,X(x)+r*.659*Math.sin(j*.414),y+r*.659*Math.cos(j*.414),z+u*.124,.007,j%2?.023:.036,.011,rot(0,0,-j*.414))
-          box(dark,X(x),y+.025,z+u*.124,.018,r,.009,rot(0,0,x>3.2?.6:-.56))
-        }
-      }
-    }
-  }
-  // Extraction fan behind the steel safety screen.
+  across(copper,0,3.72,1.38,.093,5.92)
+
+  // The fan occupies the port bulkhead beside the forward doorway.
+  const fanX=-2.73, fanY=1.95, fanZ=-5.72
   const fan=new T.Group()
-  fan.position.set(0,5.9,-12.61)
+  fan.position.set(fanX,fanY,fanZ)
   root.add(fan)
-  along(amber,0,5.9,-12.79,2.27,.055)
+  pad(iron,fanX,fanY,-5.85,2.31,2.37,.19)
+  along(amber,fanX,fanY,fanZ-.049,1.01,.06)
   for(let i=0;i<7;i++){
-    const a=i*2*pi/7
-    box(iron,Math.sin(a)*1.19,Math.cos(a)*1.19,0,.65,1.94,.102,rot(.04,.31,-a),fan)
+    const angle=i*2*pi/7
+    box(iron,Math.sin(angle)*.53,Math.cos(angle)*.53,0,.29,.88,.051,rot(.04,.31,-angle),fan)
   }
-  for(const r of [2.29,2.52])put(ring,steel,0,5.9,-12.578,r,r,r)
-  along(steel,0,5.9,-12.456,.44,.34)
-  along(brass,0,5.9,-12.25,.232,.115)
-  for(let i=-24;i<=24;i++){
-    const v=i*.091,l=2*Math.sqrt(5.15-v*v)
-    box(iron,v,5.9,-12.421,.015,l,.019)
-    box(iron,0,5.9+v,-12.418,l,.015,.019)
+  for(const radius of [1.02,1.12])put(ring,steel,fanX,fanY,fanZ+.084,radius,radius,radius)
+  along(steel,fanX,fanY,fanZ+.12,.2,.12)
+  along(brass,fanX,fanY,fanZ+.19,.108,.063)
+  for(let i=-10;i<=10;i++){
+    const v=i*.092, span=2*Math.sqrt(1.02-v*v)
+    box(iron,fanX+v,fanY,fanZ+.152,.014,span,.018)
+    box(iron,fanX,fanY+v,fanZ+.157,span,.014,.018)
   }
-  for(let i=0;i<24;i++){
-    const a=pi*i/12
-    along(brass,2.48*Math.sin(a),5.9+2.48*Math.cos(a),-12.381,.055,.145)
-    if(i%4===0)box(iron,0,5.9,-12.406,4.46,.067,.051,rot(0,0,a))
+  for(let i=0;i<16;i++){
+    const angle=i*pi/8
+    along(brass,fanX+1.128*Math.sin(angle),fanY+1.128*Math.cos(angle),fanZ+.171,.037,.053)
   }
-  for(const z of [-8,0,8])point(0,1.69,z,4.6,4.1,0xffaf58)
-  const furnace=point(0,2.7,-11.81,35,7,0xff7524)
-  glow(0,5.9,-12.25,7.6,0xff821d,.21)
-  for(const s of [-1,1]){
-    put(bulb,status,s*2.96,4.1,-12.38,.115,.145,.115)
-    glow(s*2.96,4.1,-12.23,1.04,0xff4020)
-    post(steel,s*2.96,3,-12.57,.076,6)
-    point(s*1.65,2.8,11.58,11,4)
-  }
-  for(const h of [3.71,4.12,4.49]){
-    across(h===4.12?copper:steel,0,h,12.44,.126,10)
-    for(const x of [-2.9,-.38,.38,2.9])across(brass,x,h,12.44,.174,.085)
-  }
-  for(const s of [-1,1]){
-    post(steel,3.184*s,3.34,12.326,.147,6.68)
-    for(let y=.4;y<6.5;y+=1.2)post(brass,3.184*s,y,12.326,.191,.089)
-    put(bulb,amber,1.65*s,3.49,12.321,.085,.085,.085)
-    glow(1.65*s,3.49,12.22,.801)
-  }
+  pipe(copper,[-2.73,3.11,-5.7],[-2.73,3.76,-5.7],.158)
+  const furnace=point(fanX,1.97,-5.28,17,4.5,0xff7524)
+  glow(fanX,fanY,-5.49,2.6,0xff821d,.18)
+
+  // The amber drive light turns green and the red handle drops when the engine starts.
+  const controlX=1.95, controlZ=-5.6
   const ready=luminous(0xff8c25)
-  pad(teal,2.35,.727,-12.398,1.58,1.45,.52)
-  pad(brass,2.35,1.44,-12.398,1.62,.081,.58)
-  label('ANTRIEB',2.35,1.215,-12.119,1.24,.215)
-  box(ready,2.35,1.057,-12.109,1.174,.047,.049)
+  pad(iron,2.62,.13,-5.12,2.04,.26,1.4)
+  pad(teal,controlX,.76,controlZ,.8,1.46,.62)
+  pad(brass,controlX,1.5,controlZ,.88,.081,.66)
+  label('ANTRIEB',controlX,1.29,controlZ+.322,.7,.151)
+  box(ready,controlX,1.09,controlZ+.321,.66,.043,.04)
   const lever=new T.Group()
-  lever.position.set(2.35,.65,-12.093)
+  lever.position.set(controlX,.77,controlZ+.34)
   root.add(lever)
-  for(const s of [-1,1]){
-    across(steel,2.35+s*.352,.661,-12.117,.146,.19)
-    box(brass,s*.34,0,.187,.079,.068,.39,null,lever)
+  for(const side of [-1,1]){
+    across(steel,controlX+side*.24,.77,controlZ+.317,.101,.115)
+    box(brass,side*.232,0,.112,.051,.05,.24,null,lever)
   }
-  put(rod,red,0,0,.38,.071,.876,.071,rot(0,0,pi/2),lever)
-  const indicator=point(2.35,1.04,-11.61,1.4,1.9,0xff8424)
+  put(rod,red,0,0,.235,.047,.6,.047,rot(0,0,pi/2),lever)
+  const indicator=point(controlX,1.1,-5.1,2.7,1.8,0xff8424)
+  const gaugeX=2.92
+  pad(teal,gaugeX,1.16,-5.56,.95,1.67,.61)
+  for(const x of [2.69,3.15]){
+    along(brass,x,1.65,-5.22,.187,.112)
+    along(chalk,x,1.65,-5.155,.146,.025)
+    for(let i=-3;i<=3;i++){
+      const angle=i*.55
+      box(dark,x+.117*Math.sin(angle),1.65+.117*Math.cos(angle),-5.135,.01,.032,.012,rot(0,0,-angle))
+    }
+    box(red,x+.016,1.68,-5.13,.016,.141,.012,rot(0,0,-.44))
+    pipe(copper,[x,1.98,-5.56],[x,3.57,-5.56],.073)
+    for(const y of [2.14,2.7,3.28])post(brass,x,y,-5.56,.102,.077)
+    put(bulb,status,x,1.19,-5.21,.068,.08,.044)
+  }
+
   for(const {g,m,items,parent} of batches.values()){
     const mesh=new T.InstancedMesh(g,m,items.length)
-    items.forEach((a,i)=>mesh.setMatrixAt(i,a))
+    items.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix))
     parent.add(mesh)
   }
-  batches.clear()
-  const plumes=[]
-  for(const [x,z] of vents){
-    for(let i=0;i<5;i++){
-      const sprite=glow(x,4,z,.51,0xf2dac6,.26)
-      sprite.material.blending=T.NormalBlending
-      plumes.push({sprite,x,z,i})
-    }
-  }
+
+  let fanAngle=0
+  let lastTime=0
   return function tick(time,running){
-    fan.rotation.z=time*(running?2.53:.085)
-    for(const wheel of wheels)wheel.rotation.x=running?time*2.81:0
-    lever.rotation.x=running?-.89:.72
+    fanAngle=(fanAngle+Math.max(0,time-lastTime)*(running?2.53:.085))%(2*pi)
+    lastTime=time
+    fan.rotation.z=fanAngle
+    for(const wheel of wheels)wheel.rotation.x=running?fanAngle*1.11:0
+    lever.rotation.x=running?-.86:.68
     ready.color.setHex(running?0x54ffd1:0xff8833)
     status.color.setHex(running?0x51e7ac:0xff3219)
     indicator.color.copy(ready.color)
-    furnace.intensity=(running?62:38)+Math.sin(time*3)*2
-    for(const {sprite,x,z,i} of plumes){
-      const k=(time*(running?.51:.31)+i/5+Math.abs(z)*.522)%1
-      sprite.position.set(x+.17*Math.sin(time*2+i)+k*.27,4.09+k*1.85,z+.15*Math.sin(i*time*.25))
-      sprite.scale.setScalar(.45+k*1.66)
-      sprite.material.opacity=Math.sin(k*pi)*.67
-    }
+    furnace.intensity=(running?27:17)+Math.sin(time*3)*1.3
   }
 }

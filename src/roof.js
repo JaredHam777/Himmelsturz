@@ -1,3 +1,4 @@
+import {envelopePoint,stations} from './envelope.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -22,12 +23,8 @@ export function buildRoof(root){
   const box=(material,x,y,z,w,h,d)=>place(cube,material,x,y,z,w,h,d)
 
   // The upper envelope remains below the walks and above the cabin windows.
-  const hullPoint=(theta,t,lift=0)=>{
-    const profile=Math.pow(Math.max(0,Math.sin(Math.PI*t)),.62)
-    const width=profile*(19.6+3.2*(t-.5))
-    return new T.Vector3(Math.sin(theta)*width,-8+profile*(1.1+5.35*Math.cos(theta))+lift,-78+145*t)
-  }
-  const vertices=[],uvs=[],indices=[],across=36,along=80
+  const hullPoint=(angle,t,lift)=>envelopePoint(angle,t,true,lift)
+  const vertices=[],uvs=[],indices=[],across=36,along=stations
   for(let j=0;j<=along;j++)for(let i=0;i<=across;i++){
     vertices.push(...hullPoint((i/across-.5)*Math.PI,j/along).toArray())
     uvs.push(i/across*24,j/along*52)
@@ -59,13 +56,14 @@ export function buildRoof(root){
   const skin=new T.MeshStandardMaterial({color:0x64758e,map:weave,bumpMap:weave,bumpScale:.065,roughness:.87})
   const fabric=new T.Mesh(envelope,skin)
   fabric.receiveShadow=true
+  fabric.name='Upper envelope'
   root.add(fabric)
 
   const bindings=[]
-  for(let index=0;index<23;index++){
-    const t=.06+index*.04
+  for(let index=1;index<29;index++){
+    const t=index/29
     const points=Array.from({length:23},(_,i)=>hullPoint((i/22-.5)*Math.PI,t,.018))
-    bindings.push(new T.TubeGeometry(new T.CatmullRomCurve3(points),24,.045,4,false))
+    bindings.push(new T.TubeGeometry(new T.CatmullRomCurve3(points),24,.079,4,false))
   }
   for(const theta of [-1.18,-.81,-.35,.35,.81,1.18]){
     const points=Array.from({length:41},(_,i)=>hullPoint(theta,.016+.968*i/40,.015))
@@ -73,14 +71,25 @@ export function buildRoof(root){
   }
   const seams=mergeGeometries(bindings)
   bindings.forEach(geometry=>geometry.dispose())
-  root.add(new T.Mesh(seams,new T.MeshStandardMaterial({color:0x4a586d,roughness:.81})))
+  const ribs=new T.Mesh(seams,new T.MeshStandardMaterial({color:0x354257,roughness:.81}))
+  ribs.name='Upper seams'
+  root.add(ribs)
+  // Two cutouts in the fabric let the return flights emerge above the crown.
+  for(const m of [skin,ribs.material]){
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 skinPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skinPoint=position;')
+      shader.fragmentShader='varying vec3 skinPoint;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+        float run=abs(skinPoint.z-6.);
+        if(abs(skinPoint.x+6.6)<1.43 && run>17.8 && run<40.1)discard;`)
+    }
+  }
 
   for(const x of [-6,6]){
     box(grating,x,-.108,6,4,.216,36)
     box(structure,x,-.282,6,3.8,.15,36)
     for(let z=-11.75;z<=23.8;z+=.5)box(grooves,x,.002,z,3.76,.004,.023)
     for(let z=-10;z<=22;z+=4){
-      for(const s of [-1,1])box(structure,x+s*1.2,-1.49,z,.22,2.32,.30)
+      for(const s of [-1,1])box(structure,x+s*1.2,-2.8,z,.22,5.25,.30)
       if(x<0&&(z===-10||z===22))continue
       for(const s of [-1,1])box(paint,x+s*1.72,.006,z,.16,.01,.76)
     }
@@ -95,7 +104,7 @@ export function buildRoof(root){
     box(grating,0,-.108,z,8,.216,8)
     box(structure,0,-.282,z,7.8,.15,8)
     for(let offset=-3.75;offset<4;offset+=.5)box(grooves,0,.002,z+offset,7.76,.004,.023)
-    for(const x of [-2.7,2.7])for(const dz of [-2,2])box(structure,x,-1.49,z+dz,.24,2.32,.34)
+    for(const x of [-2.7,2.7])for(const dz of [-2,2])box(structure,x,-3.15,z+dz,.24,6,.34)
     for(const x of [-3.68,3.68])for(const dz of [-2.75,0,2.75])box(paint,x,.006,z+dz,.15,.01,1.35)
   }
 
@@ -113,7 +122,7 @@ export function buildRoof(root){
   }
   for(const x of [-7.91,7.91])rail(x,-11.91,x,23.91)
   for(const z of [-11.91,23.91]){
-    rail(-7.91,z,-3.91,z)
+    rail(-5.35,z,-3.91,z)
     rail(3.91,z,7.91,z)
   }
   for(const x of [-3.91,3.91]){

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {hall} from './hall.js'
-import {buildEngine} from './engine.js'
+import {buildExterior} from './exterior.js'
 import {buildBridge} from './bridge.js'
 import {names,guide,rewards,balance} from './itinerary.js'
 import {cameras,deckAt,cameraKeys,artwork} from './cameras.js'
@@ -10,7 +10,8 @@ import {createEquipment} from './equipment.js'
 import {createAudio,setVolume,loadAudio} from './audio.js'
 import {buildRoof} from './roof.js'
 import {buildLower} from './lower.js'
-import {buildLifts} from './lifts.js'
+import {buildStairs} from './stairs.js'
+import {buildRappel} from './rappel.js'
 import {buildDoors,layout,world,heights} from './world.js'
 import {cabins} from './cabins.js'
 import {buildShops} from './shops.js'
@@ -69,10 +70,14 @@ function compareArt(show){
   else params.delete('compare')
   history.replaceState(null,'','?'+params)
   if(show){
-    const wide=surveyIndex>=10&&surveyIndex<22
-    compare.classList.toggle('square',surveyIndex>=22)
+    const single=surveyIndex===10||surveyIndex===29
+    const wide=single||surveyIndex>=10&&surveyIndex<22
+    compare.classList.toggle('square',!single&&surveyIndex>=22)
     el('compare').classList.toggle('wide',wide)
-    const url=surveyIndex>=22?new URL('../art/cabins.png',import.meta.url):wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
+    el('reference').style.backgroundSize=single?'100% 100%':''
+    const url=surveyIndex===10?new URL('../art/engine-lower.svg',import.meta.url):
+      surveyIndex===29?new URL('../art/hull.svg',import.meta.url):
+      surveyIndex>=22?new URL('../art/cabins.png',import.meta.url):wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
     el('reference').style.backgroundImage='url("'+url.href+'")'
   }
   toggle.textContent=show?'Concept  /  Live   ·   Close C':'Compare art · C'
@@ -100,17 +105,22 @@ const animate=await hall(scene)
 const deck=new T.Group(),salon=new T.Group()
 deck.add(...scene.children.slice())
 scene.add(deck,salon)
-const rooms={hall:deck,lounge:salon,engine:new T.Group(),bridge:new T.Group(),radio:new T.Group(),lab:new T.Group()}
-scene.add(rooms.engine,rooms.bridge,rooms.radio,rooms.lab)
+const rooms={hall:deck,lounge:salon,port:new T.Group(),stairs:new T.Group(),bridge:new T.Group(),radio:new T.Group(),lab:new T.Group()}
+rooms.port.scale.x=-1
+scene.add(rooms.port,rooms.stairs,rooms.bridge,rooms.radio,rooms.lab)
 const weather=await createStorm(scene)
-const [updateLounge,motors,helm]=await Promise.all([buildLounge(salon,weather),buildEngine(rooms.engine),buildBridge(rooms.bridge),cabins(rooms)])
+const [updateLounge,updatePort,helm]=await Promise.all([buildLounge(salon,weather),buildLounge(rooms.port,weather,true),buildBridge(rooms.bridge),cabins(rooms)])
 rooms.roof=new T.Group()
 rooms.lower=new T.Group()
 scene.add(rooms.roof,rooms.lower)
 buildRoof(rooms.roof)
-buildLower(rooms.lower)
-buildLifts(rooms)
-const doors=buildDoors(deck)
+const motors=buildLower(rooms.lower)
+buildStairs(rooms.stairs)
+const exterior=buildExterior(scene)
+weather.applyFog(rooms.roof)
+weather.applyFog(exterior)
+const rope=buildRappel(scene)
+const doors=buildDoors(deck,rooms.lower)
 const updateShops=buildShops(rooms)
 const lamps=[],sunlight=[]
 for(const [id,room] of Object.entries(rooms)){
@@ -125,18 +135,25 @@ for(const [id,room] of Object.entries(rooms)){
 }
 const baseFog=scene.fog
 scene.fog=new T.FogExp2(baseFog.color,baseFog.density)
-const fogTargets={roof:new T.FogExp2(0x506580,.009),lower:new T.FogExp2(0x3d312a,.022),hall:baseFog,radio:new T.FogExp2(0x33251c,.019),lab:new T.FogExp2(0x233944,.016),
+const fogTargets={outside:new T.FogExp2(0x536780,.001),stairs:new T.FogExp2(0x32445c,.013),port:new T.FogExp2(0x22383a,.012),roof:new T.FogExp2(0x506580,.009),lower:new T.FogExp2(0x3d312a,.022),hall:baseFog,radio:new T.FogExp2(0x33251c,.019),lab:new T.FogExp2(0x233944,.016),
   lounge:new T.FogExp2(0x362837,.012),engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
 function lighting(id,dt){
   // Keep a fixed-size pool of local lights as the camera crosses room boundaries.
-  const outside=id==='roof'||id==='lower'
+  const outside=id==='outside'||run.rappel!==null
+  const upper=id==='roof'||outside||id==='stairs'&&camera.position.y>7
+  const below=id==='lower'||id==='engine'
+  exterior.visible=outside||id==='roof'
   for(const [name,room] of Object.entries(rooms)){
-    room.visible=outside?name===id:name!=='roof'&&name!=='lower'
+    if(name==='stairs')room.visible=true
+    else if(name==='roof')room.visible=upper
+    else if(name==='lower')room.visible=below||id==='stairs'||id==='hall'
+    else if(name==='hall')room.visible=!outside&&!below&&!upper
+    else room.visible=!below&&(id!=='roof'||outside)
   }
   for(const l of lamps)l.cost=rooms[l.id].visible?l.p.distanceToSquared(camera.position):Infinity
   lamps.sort((a,b)=>a.cost-b.cost)
   lamps.forEach(({o},i)=>o.visible=i<16)
-  const source=id==='lab'||id==='radio'?'hall':id
+  const source=upper?'roof':below?'lower':['lab','radio','stairs'].includes(id)?'hall':id
   for(const light of sunlight)light.o.visible=light.id===source
   const blend=run.inRun?1-Math.exp(-dt*3):1
   scene.fog.color.lerp(fogTargets[id].color,blend)
@@ -271,6 +288,9 @@ function frame(t){
     animate(flashes?time:1)
     const flash=weather.update(time,flashes,run.active?audio.thunder:undefined)
     updateLounge(flash)
+    updatePort(flash)
+    exterior.userData.update(time)
+    rope(run,dt,id)
     motors(time,run.inRun?run.enginesRunning:surveyIndex>=12)
     helm(time,run.inRun?run.courseLocked:surveyIndex>=12,flash)
     lighting(id,dt)
@@ -280,7 +300,7 @@ function frame(t){
     renderer.render(scene,camera)
     projectInteraction()
     document.body.dataset.aiming=run.equipment.ads>.65?'yes':'no'
-    if(run.active)drawGun(renderer,run.equipment)
+    if(run.active&&run.rappel===null)drawGun(renderer,run.equipment)
     else if(!run.inRun&&[9,16,21].includes(surveyIndex))drawGun(renderer,{gunId:surveyIndex===9?7:0,ads:surveyIndex===21?1:0,time:1})
     if(dirty)document.body.dataset.render=params.get('cam')
     dirty=false
@@ -293,7 +313,7 @@ requestAnimationFrame(frame)
 if(review)window.exportHall=async(id="hall")=>{
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   const group=new T.Group()
-  for(const o of rooms[id].children){
+  for(const o of (id==='engine'?rooms.lower:rooms[id]).children){
     if(o!==lineup && (o.isMesh || o.isGroup || o.isPointLight))group.add(o.clone())
   }
   for(const [name,p,t,f] of cameras.filter((_,i)=>deckAt(i)===id)){

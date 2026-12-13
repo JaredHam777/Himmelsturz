@@ -51,11 +51,11 @@ try {
       const split=await page.locator('#compare').evaluate(o=>o.style.getPropertyValue('--split'))
       if(split!=='51%')throw Error('Comparison slider failed')
     }
-    if(i===10||i===11){
+    if(i===10||i===11||i===29){
       await page.keyboard.press('c')
       await page.waitForSelector('#compare.wide')
       const crop=await page.locator('#reference').evaluate(o=>getComputedStyle(o).backgroundPosition)
-      if(crop!==(i===10?'50% 100%':'50% 0%'))throw Error('Deck crop '+crop)
+      if(crop!==(i===10?'50% 100%':i===29?'50% 50%':'50% 0%'))throw Error('Deck crop '+crop)
       await page.keyboard.press('c')
     }
     if(i===22||i===23){

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {guns} from '../src/arsenal.js'
 import {game} from '../src/game.js'
-import {gates,navigation,zone} from '../src/world.js'
+import {gates,navigation,roomAt,heights} from '../src/world.js'
 
 // Optional stress profile uses torso aim with every fourth shot sent above
 // the target. It exercises shortages without modeling a particular player.
@@ -24,8 +24,16 @@ async function run(name){
   const canvas={requestPointerLock(){document.pointerLockElement=this;input.pointerlockchange()}}
   let shots=0,hitsTaken=0
   const audio=new Proxy({pulse:()=>shots++,hurt:()=>hitsTaken++},{get:(events,event)=>events[event]??(()=>{})})
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),nav=navigation()
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),routes=new Map()
   const play=game(scene,camera,canvas,el,{audio}),pos=camera.position
+  function currentNav(){
+    if(!routes.has(play.level)){
+      const nav=navigation(play.level)
+      for(const id of play.opened)nav.open.add(id)
+      routes.set(play.level,nav)
+    }
+    return routes.get(play.level)
+  }
   const key=(code,down)=>input[down?'keydown':'keyup']({code})
   const press=code=>{key(code,true);key(code,false)}
   const status=()=>el('status').textContent
@@ -71,14 +79,15 @@ async function run(name){
     assert(play.active,trace())
     const [x,z]=goal??[pos.x,pos.z]
     const dx=x-pos.x,dz=z-pos.z
+    const nav=currentNav(),floor=heights[play.level]
     let target,range=goal?6:24
     if(defend)for(const actor of scene.children){
-      if(!actor.userData.animate||!actor.visible||actor.position.y!==0)continue
+      if(!actor.userData.animate||!actor.visible||actor.position.y!==floor)continue
       const p=actor.position,d=Math.hypot(p.x-pos.x,p.z-pos.z)
       if(d>=range||!nav.clear(pos,p))continue
       const head=actor.getObjectByName('skull').localToWorld(new T.Vector3(0,.14,0))
-      if(head.y<1.3)continue
-      target=pressure?p.clone().setY(shots%4===3?pos.y+d*2:1):head
+      if(head.y<floor+1.3)continue
+      target=pressure?p.clone().setY(shots%4===3?pos.y+d*2:floor+1):head
       range=d
     }
     const yaw=target?Math.atan2(pos.x-target.x,pos.z-target.z):Math.atan2(-dx,-dz)
@@ -95,7 +104,7 @@ async function run(name){
     frame++
     if(play.dying)throw new RouteStopped('died')
     assert(Math.hypot(pos.x-oldX,pos.z-oldZ)<=7*dt+.0001,trace())
-    assert(nav.walk(pos.x,pos.z)&&zone(pos.x,pos.z)===play.deck,trace())
+    assert(currentNav().walk(pos.x,pos.z)&&roomAt(play.level,pos)===play.deck,trace())
     observe()
   }
 
@@ -111,7 +120,7 @@ async function run(name){
 
   function use(code='KeyE',gate){
     press(code)
-    if(gate&&play.opened.has(gate))nav.open.add(gate)
+    if(gate&&play.opened.has(gate))for(const nav of routes.values())nav.open.add(gate)
     step(null,false)
   }
 
@@ -142,7 +151,7 @@ async function run(name){
     assert.equal(play.interaction?.gate?.id,id,trace())
     buy(id,gates.find(gate=>gate.id===id).cost,id)
     assert(play.opened.has(id),trace())
-    assert.deepEqual(play.opened,nav.open,trace())
+    for(const nav of routes.values())assert.deepEqual(play.opened,nav.open,trace())
   }
 
   function buyKurier(){
@@ -166,17 +175,23 @@ async function run(name){
     step()
     walk(0,19)
     if(name==='shop-first')buyKurier()
-    walk(0,22);walk(-13,22);walk(-13,20.3)
+    walk(0,22);walk(9.6,22);walk(9.6,29.8);walk(6.6,29.8);walk(6.6,22)
+    assert.equal(play.level,'lower',trace())
+    walk(6,-2)
     unlock('engine')
-    walk(-13,-5);walk(-11.3,-5)
+    walk(.92,-2);walk(.92,-4.85)
     restore('engine',()=>play.enginesRunning)
     assert(play.equipment.boosted,trace())
-    walk(-13,-5)
+    walk(.92,-2);walk(6.6,-2)
     if(name==='door-first'){
-      walk(-13,22);walk(0,22);walk(0,19);buyKurier()
-      walk(0,22);walk(-13,22);walk(-13,-5)
+      walk(6.6,22);walk(6.6,29.8);walk(9.6,29.8);walk(9.6,22)
+      walk(0,22);walk(0,19);buyKurier()
+      walk(0,5);walk(3.4,3.4);walk(4.24,0);walk(3.4,-3.4);walk(0,-4.24)
+    }else{
+      walk(6.6,-10);walk(6.6,-17.8);walk(9.6,-17.8);walk(9.6,-10)
     }
-    walk(-13,-10);walk(0,-10);unlock('radio')
+    assert.equal(play.level,'hall',trace())
+    walk(0,-10);unlock('radio')
     walk(0,-17);walk(-2.5,-19)
     for(let signal=1;signal<=3;signal++){
       until(()=>objective().includes('PRESS E NOW'),4,`radio signal ${signal} stalled`)

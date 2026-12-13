@@ -198,6 +198,13 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
   function wave(){play('slam',.38,.66);play('door',.26,.71,.18)}
   function relay(complete){play('lock',.48);if(complete)play('close',.45,.8,.64)}
   function lift(up){play('door',.38,up?1:.82);play('open',.3,.58,.29)}
+  function shatter(){
+    play('snap',.65,1.15)
+    for(let i=0;i<9;i++){
+      const pan=Math.random()-.5
+      play(i%3?'ring':'drop',.18/(1+i*.24),1.6+Math.random()*1.5,.025+i*i*.009,pan)
+    }
+  }
   function arrive(){play('slam',.45,.82);play('ring',.19,1.2,.09)}
   function engine(){play('lock',.39);play('motor',.22,1.22,.4)}
   function course(){play('close',.38);play('ring',.24,.83,.22)}
@@ -211,5 +218,5 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     playing=false
     timer=setTimeout(pause,3200)
   }
-  return {swing:()=>play("drop",.19,1.42),breach,deck,thunder,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,arrive,end,reload,defeat}
+  return {swing:()=>play("drop",.19,1.42),breach,deck,thunder,engine,course,start,pause,pulse,hit,hurt,wave,relay,crew,step,beacon,lift,shatter,arrive,end,reload,defeat}
 }

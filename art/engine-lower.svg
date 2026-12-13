@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" width="760" height="410">
+  <defs>
+    <radialGradient id="heat">
+      <stop stop-color="#ffbe57"/>
+      <stop offset="1" stop-color="#873f22"/>
+    </radialGradient>
+  </defs>
+  <rect width="760" height="410" fill="#122329"/>
+  <g font-family="monospace" fill="#f3d4a0">
+    <text x="28" y="37" font-size="20">ENGINE ROOM · LOWER DECK</text>
+    <text x="38" y="83" font-size="13">PLAN</text>
+    <text x="349" y="83" font-size="13">LOOKING FORWARD FROM CENTRAL CROSSING</text>
+  </g>
+  <rect x="48" y="105" width="250" height="250" fill="#263639"/>
+  <path d="M48 105h78m94 0h78v78m0 94v78h-78m-94 0H48v-78m0-94v-78" fill="none" stroke="#aaa294" stroke-width="6"/>
+  <path d="M173 95v270M38 230h270" fill="none" stroke="#ad8651" stroke-width="3" stroke-dasharray="9 7"/>
+  <path d="M60 118h55v16H60zM235 118h50v30h-50zM60 291h55v50H60zM232 291h55v50h-55z" fill="#48726b" stroke="#a97a4e" stroke-width="2"/>
+  <path d="M233 135h-14" stroke="#f65032" stroke-width="5"/>
+  <rect x="348" y="106" width="375" height="248" fill="#263639" stroke="#aaa294" stroke-width="3"/>
+  <path d="M476 354v-179h120v179" fill="#122329" stroke="#73908c" stroke-width="7"/>
+  <path d="M348 354l128-70m247 70-127-70" stroke="#ad8651" stroke-width="3"/>
+  <circle cx="412" cy="210" r="50" fill="url(#heat)" stroke="#a97a4e" stroke-width="6"/>
+  <path d="M412 166q20 11 0 44 33-20 44 0-11 20-44 0 20 33 0 44-20-11 0-44-33 20-44 0 11-20 44 0-20-33 0-44Z" fill="#282b2c"/>
+  <path d="M380 173v74m16-83v92m32-92v92m16-83v74m-78-57h92m-92 39h92" stroke="#363536" stroke-width="2"/>
+  <path d="M373 152v-21h314v86" fill="none" stroke="#a77b50" stroke-width="8"/>
+  <rect x="622" y="231" width="70" height="93" rx="5" fill="#48726b" stroke="#a97a4e" stroke-width="4"/>
+  <path d="M636 274h39" stroke="#f65032" stroke-width="6"/>
+  <path d="M636 252h39" stroke="#ffb545" stroke-width="4"/>
+  <text x="32" y="386" fill="#f3d4a0" font-family="monospace" font-size="13">FOUR OPEN APPROACHES · PORT EXTRACTION FAN · STARBOARD DRIVE LEVER</text>
+</svg>
