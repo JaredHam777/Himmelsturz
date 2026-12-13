@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.9.9** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.10.0** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -33,9 +33,9 @@ A defeat earns 100 points. Headshots deal double damage and earn 150 points on a
 
 ### Three decks
 
-[Open the deck plans and cross-section](art/three-decks.svg). Hold Tab for your current level and location. At either cross gallery, walk up the port stairs (R) to the roof or down the starboard stairs (B) to machinery. Each roof tower climbs between two sealed gas envelopes in ten flights of 16 steps. The machinery stairs have two flights of 16 steps. Turn at each landing. Crew can pursue you on all four routes. Press E at the brass drum halfway along the port roof walk to rappel through the port lounge window.
+[Open the deck plans and cross-section](art/three-decks.svg). Hold Tab for your current level and location. At either end, climb the two 16-step flights on the port side (G) to the upper gallery or take the starboard stairs (B) down to machinery. The upper gallery forms a loop. Cross to either starboard elevator. Press E to call an absent cage, then step inside and press E to ride. Crew can use both elevators. Press E at the brass drum halfway along the port roof walk to rappel through the port lounge window.
 
-The open stairs have grated steps, brass rails and caged lights. Rain, snow and dry spells alternate randomly, sharing equal time over every six spells. Gusts carry precipitation aft. The balloons, rooms and canopy cast directional weather shadows. Flakes swirl through the open ends of the hall and around the stair towers. For frozen comparisons use `?review&cam=26&weather=snow`, substituting `rain` or `dry` as needed.
+The open stairs have grated steps, brass rails and caged lights. Rain, snow and dry spells alternate randomly, sharing equal time over every six spells. Gusts carry precipitation aft. The balloons, rooms and walks cast directional weather shadows. Flakes swirl through the open ends of the hall and along the gallery. For frozen comparisons use `?review&cam=26&weather=snow`, substituting `rain` or `dry` as needed.
 
 The roof has a pair of lookouts and a central crossing between the side walks. Below, the engine room and ballast control each connect to four passages. Cameras X and Z show the roof, D and F the machinery deck. Run `node tools/deck-plan.js` to regenerate the SVG plans.
 

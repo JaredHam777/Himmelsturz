@@ -57,7 +57,7 @@ export function buildRoof(root){
     for(const [height,width,material] of [[1.03,.084,edging],[.53,.058,structure],[.12,.1,structure]]){
       box(material,(x1+x2)/2,height,(z1+z2)/2,alongX?length:width,width,alongX?width:length)
     }
-    const supports=Math.round(length/2)
+    const supports=Math.max(1,Math.round(length/2))
     for(let i=0;i<=supports;i++){
       const x=T.MathUtils.lerp(x1,x2,i/supports),z=T.MathUtils.lerp(z1,z2,i/supports)
       place(post,structure,x,.52,z,.063,1.04,.063)
@@ -66,8 +66,9 @@ export function buildRoof(root){
   }
   for(const x of [-7.91,7.91])rail(x,-11.91,x,23.91)
   for(const z of [-11.91,23.91]){
-    rail(-5.35,z,-3.91,z)
-    rail(3.91,z,7.91,z)
+    rail(-7.91,z,-3.91,z)
+    rail(3.91,z,4.78,z)
+    rail(7.22,z,7.91,z)
   }
   for(const x of [-3.91,3.91]){
     rail(x,-19.91,x,-11.91)

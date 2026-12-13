@@ -47,8 +47,8 @@ export function buildStairs(root,materials=catwalkMaterials()){
     plate.position.set(x,y,z);plate.rotation.y=dir<0?0:Math.PI
     root.add(plate)
   }
-  for(const {dir,to,outer,inner,end,z,index,pairs,start,base,high,steps} of stairs){
-    const roof=to==='roof',half=(base+high)/2,run=end-start
+  for(const {dir,to,outer,inner,end,z,start,base,high,steps} of stairs){
+    const roof=to==='gallery',half=(base+high)/2,run=end-start
     const at=u=>z+dir*u
     const center=(inner+outer)/2,back=at(end+2.55)
     const outside=[center-2.72,center+2.72]
@@ -73,24 +73,19 @@ export function buildStairs(root,materials=catwalkMaterials()){
 
     landing(half,end,end+2.6)
     crossRail(half,end+2.55,true)
-    const directions=dir*(inner-outer)>0?'← ROOF     HALL →':'← HALL     ROOF →'
+    const directions=dir*(inner-outer)>0?'← LIFTS     HALL →':'← HALL     LIFTS →'
     plaque(roof?directions:'HALL   /   ENGINE',center,half+.8,end+2.43,dir)
 
-    if(roof&&index>0){
-      landing(base,2,start)
-      crossRail(base,2.05,true)
-      plaque(directions,center,base+.8,2.17,-dir)
-    }
-    for(const [x,y,apron] of [[outer,base,index===0?1.5:start],[inner,high,roof&&index===pairs-1?2:start]]){
+    for(const [x,y,apron] of [[outer,base,1.5],[inner,high,roof?1.5:start]]){
       if(apron>=start)continue
       grate(x,y,at((apron+start)/2),2.48,start-apron)
       for(const side of [-1,1])railing(x+side*1.22,y,apron,start)
     }
-    if(index===0)plaque(roof?'UP  /  ROOF':'DOWN  /  ENGINE',outer,base+2.98,1.94,dir)
-    if(index===pairs-1)plaque('MAIN DECK',inner,high+2.98,1.94,dir)
+    plaque(roof?'UP  /  LIFTS':'DOWN  /  ENGINE',outer,base+2.98,1.94,dir)
+    plaque('MAIN DECK',inner,high+2.98,1.94,dir)
     for(const x of [inner,outer]){
       const y=x===outer?base:high,rise=half-y
-      if(index===0&&x===outer||index===pairs-1&&x===inner){
+      {
         for(const side of [-1,1])box(steel,x+side*1.22,y+1.46,at(2),.14,3,.15)
         light(x,y+2.54,at(1.8))
       }
@@ -113,15 +108,9 @@ export function buildStairs(root,materials=catwalkMaterials()){
       }
     }
 
-    // Open steel towers carry the successive landings in the gap between cells.
+    // Brace the stair return against the main deck.
     if(roof){
       for(const x of [center-2.83,center+2.83]){
-        // The short inboard column ends beneath the first shared landing.
-        if(index===0&&x>center){
-          box(steel,x,(high-.3)/2,back,.18,high-.3,.18)
-          beam(steel,[x,high-.3,back],[x,half-.18,at(end)],.1,cube)
-          continue
-        }
         for(const u of [start-.2,end+2.49])box(steel,x,(base+high)/2,at(u),.18,high-base,.18)
         beam(steel,[x,base,at(start-.2)],[x,high,back],.09,cube)
         beam(steel,[x,high,at(start-.2)],[x,base,back],.09,cube)

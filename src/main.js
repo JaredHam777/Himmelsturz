@@ -13,6 +13,7 @@ import {createEquipment} from './equipment.js'
 import {createAudio,setVolume,loadAudio} from './audio.js'
 import {buildRoof} from './roof.js'
 import {buildLower} from './lower.js'
+import {buildLifts} from './lift.js'
 import {buildStairs} from './stairs.js'
 import {buildRappel} from './rappel.js'
 import {buildDoors,layout,world,heights} from './world.js'
@@ -122,13 +123,12 @@ scene.add(rooms.roof,rooms.lower)
 buildRoof(rooms.roof)
 const motors=buildLower(rooms.lower)
 buildStairs(rooms.stairs,catwalk)
+const updateLifts=buildLifts(rooms.stairs,catwalk)
 const exterior=buildExterior(scene)
-weather.applyFog(rooms.roof)
-weather.applyFog(exterior)
-weather.applyFog(exterior.userData.balloons)
 const rope=buildRappel(scene)
 const doors=buildDoors(deck,rooms.lower)
 const updateShops=buildShops(rooms)
+weather.applyFog(scene)
 const lamps=[],sunlight=[]
 for(const [id,room] of Object.entries(rooms)){
   const [x,z,rotation]=layout[id]
@@ -154,8 +154,8 @@ function lighting(id,dt){
     if(name==='stairs')room.visible=true
     else if(name==='roof')room.visible=!below
     else if(name==='lower')room.visible=below||id==='stairs'||id==='hall'
-    else if(name==='hall')room.visible=!outside&&!below&&id!=='roof'
-    else room.visible=!below&&(id!=='roof'||outside)
+    else if(name==='hall')room.visible=!below
+    else room.visible=!below
   }
   for(const l of lamps)l.cost=rooms[l.id].visible?l.p.distanceToSquared(camera.position):Infinity
   lamps.sort((a,b)=>a.cost-b.cost)
@@ -197,7 +197,7 @@ const drawGun=createEquipment()
 canvas.addEventListener('contextmenu',event=>event.preventDefault())
 let surveyIndex=0
 const audio=createAudio()
-const run=game(scene,camera,canvas,el,{audio,getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
+const run=game(scene,camera,canvas,el,{audio,applyFog:weather.applyFog,getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
 const updateChart=guide(run,el)
 function panels(mode){
   const survey=mode==='survey', settings=mode==='settings'
@@ -288,6 +288,7 @@ function frame(t){
     }
     const dt=Math.min(.06,(t-last)*.001)
     run.update(dt)
+    updateLifts(run.lifts)
     updateChart()
     const id=run.inRun?run.deck:deckAt(surveyIndex)
     const advance=review||(run.inRun&&!run.active)?0:Math.min(1,(t-last)*.001)

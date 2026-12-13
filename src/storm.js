@@ -1,28 +1,66 @@
 import * as T from 'three'
+import {shelteredRooms} from './shelter.js'
 
 const cloudSpan=768
+const cabinMaskMin=[-20,-10,-48],cabinMaskSpan=[40,20,96]
+const vec3=values=>'vec3('+values.map(n=>n.toFixed(1)).join(',')+')'
+
 const cloudShader = `
   uniform float flightDistance, crossDrift, lightning;
-  uniform highp sampler3D cloudMap;
+  uniform highp sampler3D cloudMap, cabinMask;
 
-  vec4 cloudFog(vec3 ray,float range,int samples){
-    float stepSize=range/float(samples);
-    float depth=0.;
-    float highCloud=0.;
-    vec3 origin=cameraPosition-vec3(crossDrift,0.,flightDistance);
-    for(int i=0;i<8;i++){
-      if(i>=samples)break;
-      vec3 p=origin+ray*(float(i)+.5)*stepSize;
-      vec3 uv=p/vec3(480.,144.,${cloudSpan}.);
-      float field=textureLod(cloudMap,uv,0.).r;
-      float edge=smoothstep(-115.,-25.,p.y)*(1.-smoothstep(42.,135.,p.y));
-      float density=edge*smoothstep(.35,.70,field);
-      depth+=density;
-      highCloud+=density*smoothstep(-45.,100.,p.y);
+  float openAir(vec3 p){
+    vec3 uv=(p-${vec3(cabinMaskMin)})/${vec3(cabinMaskSpan)};
+    // The mask has a clear border and is clamped outside its bounds.
+    return textureLod(cabinMask,uv,0.).r;
+  }
+
+  float shipFog(vec3 p,vec3 drift){
+    vec3 advected=p-drift;
+    // Long banks pass from bow to stern. Crosswind displaces the full field.
+    float layer=smoothstep(-18.,-7.,p.y)*(1.-smoothstep(28.,53.,p.y));
+    float field=textureLod(cloudMap,advected/vec3(144.,42.,${cloudSpan}.),0.).r;
+    float bank=smoothstep(.37,.67,field);
+    // Reserve the dense, turbulent layer for the ship and its immediate wake.
+    float wake=1.-smoothstep(29.,64.,max(abs(p.x),abs(p.z-6.)*.58));
+    return openAir(p)*layer*(.0015+wake*(.001+.054*bank));
+  }
+
+  vec4 cloudFog(vec3 ray,float range,int farSamples){
+    vec3 drift=vec3(crossDrift,0.,flightDistance);
+    float nearRange=min(range,72.);
+    float nearDepth=0.;
+    for(int i=0;i<9;i++){
+      float nearStart=float(i)*8.;
+      float nearStep=min(nearRange-nearStart,8.);
+      if(nearStep<=0.)break;
+      float along=nearStart+.5*nearStep;
+      vec3 p=cameraPosition+ray*along;
+      // Keep earlier samples fixed as the ray length changes.
+      nearDepth+=nearStep*shipFog(p,drift)*(1.-smoothstep(51.,72.,along));
     }
-    float opacity=1.-exp(-stepSize*depth*.0042);
-    float altitude=highCloud/max(depth,.001);
-    vec3 color=mix(vec3(.045,.066,.103),vec3(.105,.143,.204),altitude);
+
+    float farStep=(range-nearRange)/float(farSamples);
+    float farDepth=0.;
+    float highCloud=0.;
+    if(farStep>0.){
+      for(int i=0;i<8;i++){
+        if(i>=farSamples)break;
+        vec3 p=cameraPosition+ray*(nearRange+(float(i)+.5)*farStep);
+        float field=textureLod(cloudMap,(p-drift)/vec3(480.,144.,${cloudSpan}.),0.).r;
+        float edge=smoothstep(-115.,-25.,p.y)*(1.-smoothstep(42.,135.,p.y));
+        float density=edge*smoothstep(.35,.70,field)*openAir(p);
+        farDepth+=density;
+        highCloud+=density*smoothstep(-45.,100.,p.y);
+      }
+    }
+    float altitude=highCloud/max(farDepth,.001);
+    float nearOpacity=1.-exp(-nearDepth);
+    float farOpacity=(1.-nearOpacity)*(1.-exp(-farStep*farDepth*.0042));
+    float opacity=nearOpacity+farOpacity;
+    vec3 nearColor=vec3(.085,.13,.185);
+    vec3 farColor=mix(vec3(.045,.066,.103),vec3(.105,.143,.204),altitude);
+    vec3 color=(nearOpacity*nearColor+farOpacity*farColor)/max(opacity,.001);
     return vec4(color+lightning*vec3(.08,.13,.24),opacity);
   }
 `
@@ -88,6 +126,26 @@ const weatherShader = cloudShader+`
     return mix(c,fog.rgb,fog.a);
   }
 `
+
+function buildCabinMask(){
+  const size=[80,40,192]
+  const data=new Uint8Array(size[0]*size[1]*size[2]).fill(255)
+  for(const [lo,hi] of shelteredRooms){
+    const voxel=(n,axis)=>(n-cabinMaskMin[axis])*size[axis]/cabinMaskSpan[axis]
+    // Cover every voxel intersecting a cabin and one filter width outside.
+    const start=lo.map((n,axis)=>Math.floor(voxel(n-.25,axis)))
+    const end=hi.map((n,axis)=>Math.ceil(voxel(n+.25,axis)))
+    for(let z=start[2];z<end[2];z++)for(let y=start[1];y<end[1];y++){
+      const row=(z*size[1]+y)*size[0]
+      data.fill(0,row+start[0],row+end[0])
+    }
+  }
+  const texture=new T.Data3DTexture(data,...size)
+  texture.format=T.RedFormat
+  texture.minFilter=texture.magFilter=T.LinearFilter
+  texture.needsUpdate=true
+  return texture
+}
 
 function buildCloudMap(){
   const size=64
@@ -167,7 +225,7 @@ export async function createStorm(scene){
   canvas.width=canvas.height=512
   const channel=new T.CanvasTexture(canvas)
   const distance={value:0}, flash={value:0}, strike={value:new T.Vector2()}
-  const volume={crossDrift:{value:0},flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()}}
+  const volume={crossDrift:{value:0},flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()},cabinMask:{value:buildCabinMask()}}
   const uniforms={...volume,strikeCenter:strike,
     channelMap:{value:channel},mountainLight:{value:panorama}}
   function bind(shader){
@@ -190,7 +248,9 @@ export async function createStorm(scene){
           shader.vertexShader='varying vec3 stormViewPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
             #include <project_vertex>
             stormViewPosition=mvPosition.xyz;`)
-          shader.fragmentShader=cloudShader+'\nvarying vec3 stormViewPosition;\n'+shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+          // The lounge floor already binds weather for its window reflection.
+          const fogHeader=shader.fragmentShader.includes(cloudShader)?'':cloudShader
+          shader.fragmentShader=fogHeader+'\nvarying vec3 stormViewPosition;\n'+shader.fragmentShader.replace('#include <tonemapping_fragment>',`
             float stormRange=length(stormViewPosition);
             vec3 stormRay=transpose(mat3(viewMatrix))*stormViewPosition/max(stormRange,.001);
             vec4 surfaceFog=cloudFog(stormRay,min(stormRange,360.),3);

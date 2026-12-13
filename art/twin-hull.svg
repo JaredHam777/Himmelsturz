@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 650" role="img" aria-labelledby="title description">
   <title id="title">Himmelsturz twin-envelope cross-section</title>
-  <desc id="description">Two sealed lift envelopes flank the open stair towers. Braced mounts connect each envelope to the gondola and elevated lookout.</desc>
+  <desc id="description">Two sealed lift envelopes flank the cargo elevator towers. Braced mounts connect each envelope to the gondola and elevated lookout.</desc>
   <defs>
     <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
       <path d="M18 0H0V18" fill="none" stroke="#25465f" stroke-width="1"/>
@@ -14,7 +14,7 @@
   <rect width="1040" height="650" fill="url(#grid)"/>
   <g font-family="system-ui,sans-serif" fill="#dce9f4">
     <text x="44" y="58" font-size="34" font-weight="700">Himmelsturz</text>
-    <text x="44" y="87" font-size="16" fill="#a8bed3">Transverse section through the twin gas envelopes and stair tower</text>
+    <text x="44" y="87" font-size="16" fill="#a8bed3">Transverse section through the twin gas envelopes and cargo elevator</text>
     <g stroke="#60798f" stroke-width="4">
       <path d="M252 266L414 149 421 477 252 324 414 149M788 266L626 149 619 477 788 324 626 149" fill="none"/>
       <path d="M252 266H788M252 284H788" fill="none" stroke-dasharray="3 7"/>
@@ -31,7 +31,7 @@
     </g>
     <path d="M408 143h224v12H408zM351 475h338v55H351zM446 548h148v42H446z" fill="#2d465d" stroke="#91abbf" stroke-width="2"/>
     <path d="M404 488h232M468 555h104" stroke="#ddbc7a" stroke-width="2" opacity=".8"/>
-    <path d="M385.6 475l42-32h42l-42-32 42-32-42-32 42-32-42-32 42-32-42-32 42-32-42-32" fill="none" stroke="#e8b45b" stroke-width="3"/>
+    <path d="M385.6 475l42-32-42-32H604V155M584 155V411M584 363H604V390H584Z" fill="none" stroke="#e8b45b" stroke-width="3"/>
     <path d="M493 157v225m0 0-5-12m5 12 5-12m49-225v213m0 0-5-12m5 12 5-12" fill="none" stroke="#9bc9f3" stroke-width="2" stroke-dasharray="7 6" opacity=".65"/>
     <path d="M405.2 462h229.6m-229.6-5v10m229.6-10v10" fill="none" stroke="#91abbf"/>
     <g text-anchor="middle" font-size="18">
@@ -42,6 +42,6 @@
       <text x="520" y="509">RESONANCE HALL</text>
       <text x="520" y="573">MACHINERY</text>
     </g>
-    <text x="44" y="618" font-size="14" fill="#a8bed3">Gold marks the open switchback stair. Blue dashes show weather entering the well between the envelopes.</text>
+    <text x="44" y="618" font-size="14" fill="#a8bed3">Gold marks the stairs, gallery and cargo elevator. Blue dashes show weather entering the well between the envelopes.</text>
   </g>
 </svg>

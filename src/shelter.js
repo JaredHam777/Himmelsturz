@@ -2,9 +2,8 @@ import {envelopeCenter,envelopeTipCenter,envelopeRadiusX,envelopeRadiusY,envelop
 
 const scalar=n=>n.toFixed(4)
 
-// World-space volumes for rooms that have a solid roof and glazing. The
-// Resonance Hall uses a separate projection so its open sides admit weather.
-const rooms=[
+// World-space volumes for the enclosed cabins. Both fog and precipitation use them.
+export const shelteredRooms=[
   [[6.48,-.16,-8.41],[16.76,4.56,20.41]],
   [[-16.76,-.16,-8.41],[-6.48,4.56,20.41]],
   [[-4.8,-.16,-43.9],[4.8,4.6,-25]],
@@ -59,21 +58,6 @@ export const shelterShader=`
     float far=min(exit.x,min(exit.y,exit.z));
     return 1.-smoothstep(0.,.29,far-near);
   }
-  float canopyShelter(vec3 p,vec3 ray){
-    // Ray-intersect the hall's half-cylinder. Only its upper arch and
-    // z span block weather, leaving incoming paths through the two ends.
-    vec2 q=vec2(p.x,p.y-8.8);
-    float a=dot(ray.xy,ray.xy), b=dot(q,ray.xy);
-    float crossProduct=q.x*ray.y-q.y*ray.x;
-    float discriminant=81.*a-crossProduct*crossProduct;
-    if(discriminant<=0.)return 1.;
-    vec2 travel=(-b+vec2(-1.,1.)*sqrt(discriminant))/a;
-    vec2 height=q.y+ray.y*travel;
-    vec2 station=p.z+ray.z*travel;
-    vec2 ends=smoothstep(vec2(-11.),vec2(-10.3),station)*(1.-smoothstep(vec2(18.3),vec2(19.),station));
-    vec2 hits=step(0.,travel)*step(0.,height)*ends;
-    return 1.-max(hits.x,hits.y);
-  }
   float exposure(vec3 p,vec3 ray){
     float cover=min(balloonShelter(p,ray,-1.),balloonShelter(p,ray,1.));
     if(cover==0.)return 0.;
@@ -85,13 +69,19 @@ export const shelterShader=`
       bool crosswalk=side<4.&&(abs(z+14.)<6.||abs(z-6.)<2.||abs(z-26.)<6.);
       if(walk||crosswalk)cover*=.15;
     }
-    if(p.y<18.){
+    if(p.y<6.2){
+      vec3 catwalkPoint=p+ray*((6.2-p.y)/ray.y);
+      float side=abs(catwalkPoint.x),z=catwalkPoint.z;
+      bool walk=abs(side-9.6)<1.6&&z>-11.6&&z<23.6;
+      bool crosswalk=side<9.6&&(abs(z+10.)<1.6||abs(z-22.)<1.6);
+      if(walk||crosswalk)cover*=.38;
+    }
+    if(p.y<4.6){
       vec3 signedRay=step(0.,ray)*2.-1.;
       vec3 inverseRay=signedRay/max(abs(ray),vec3(.00001));
-      ${rooms.map(([lo,hi])=>`cover=min(cover,cabinShelter(p,inverseRay,${vector(lo)},${vector(hi)}));`).join('\n      ')}
-      cover=min(cover,canopyShelter(p,ray));
+      ${shelteredRooms.map(([lo,hi])=>`cover=min(cover,cabinShelter(p,inverseRay,${vector(lo)},${vector(hi)}));`).join('\n      ')}
     }
-    // Diffuse leakage below the canopy is softer than the exposed deck.
+    // Crosswinds weaken behind the inboard structures bordering the hall.
     float hall=(1.-smoothstep(5.8,7.8,abs(p.x)))*(1.-smoothstep(12.,15.,abs(p.z-4.)));
     hall*=smoothstep(-.6,.25,p.y)*(1.-smoothstep(8.,12.,p.y));
     return cover*(1.-.40*hall);

@@ -1,10 +1,20 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.8 at 7e2fe95. The current layout has three levels, eleven paid shutters sharing five purchases, four switchback stairways and one roof rappel.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.9 at 693439d. The current layout has three levels, eleven paid shutters sharing five purchases, four short switchback stairways, a gallery loop, two cargo elevators and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.10.0 upper gallery and cargo elevators
+
+The player screenshot showed the disconnected lamp-lined grates, unsupported coil ribs and hanging canopy. The reference for the new crossing is that existing brass railing and grated floor. Both gallery ends now connect the two side runs at +6.2 m. Four linked lattice arches bear on the two lounge roofs. Removed the old solid liner, overhead cap and stray lower truss grids. Compare review/gallery/Connected catwalks.png, Upper gallery.png, Lift approach.png, Cargo elevator.png and Gallery reverse.png. The new public/gallery-plan.svg is the Tab chart at the upper landing.
+
+Each port stair now stops after two flights of 16 steps. At either starboard gate, E calls an absent elevator or dispatches an occupied cage. Each cage moves independently between +6.2 m and +31 m. The navigation opening follows the docked gate. Crew can call, board and return after a rappel. tools/levels-test.js exercises both directions, cross-roof recall and pause during motion at 20, 60 and 120 Hz. See review/gallery-both.log.
+
+Wind moves local fog banks through the frame and gallery. A room mask excludes the enclosed cabins and machinery during ray integration. Compare review/fog-eval/sheet.jpg. Cabin boundaries use approximate volumes and distant density uses fewer samples. Precipitation projects against the new grating.
+
+The broadside check initially lost contrast to the new nearby fog. Tapered density beyond the ship and trimmed the coil base inside the keel. See review/gallery/Broadside.png. Full regression, production build and hidden offline Windows checks passed in review/0100-retest.log, 0100-build.log and 0100-win.log. The stable shortcut is current at 0.10.0. Both app.asar files have SHA-256 598B31C5281CFA3A7E2B0BCD346E34A368A09CDD46B975F7C22A9DD73297AA6D. Manual fullscreen remains untested.
 
 ## 0.9.9 closer balloons
 
@@ -12,7 +22,7 @@ Compare review/twin/Bow cross section.png with review/closer/Bow cross section.p
 
 Both roof towers keep the original entry and exit positions. After the first return, the next four pairs use the inboard lane. Each flight still has 16 steps. The crew and player passed the stair and rappel regression at 20, 60 and 120 Hz. The shelter shader follows the revised gas cells.
 
-The stable desktop shortcut is current at 0.9.9. Both packaged app.asar files have SHA-256 49A2F626EE6293BD2AFC00C5796508E5CC258C3E790F1B1CFAE501CFBF587497. Full regression, production build and hidden offline Windows candidate passed. See review/099-*.log. Interactive fullscreen remains unverified.
+The previous stable desktop package was 0.9.9. Both packaged app.asar files have SHA-256 49A2F626EE6293BD2AFC00C5796508E5CC258C3E790F1B1CFAE501CFBF587497. Full regression, production build and hidden offline Windows candidate passed. See review/099-*.log. Interactive fullscreen remains unverified.
 
 ## 0.9.8 twin envelopes and weather shelter
 

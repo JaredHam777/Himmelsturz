@@ -19,9 +19,13 @@ function balloonOutline(side){
  return 'M'+points.map(({x,z})=>`${(10*x).toFixed(1)} ${(10*z).toFixed(1)}`).join('L')+'Z'
 }
 function plan(id){
- const main=id==='main',roof=id==='roof'
+ const main=id==='main',roof=id==='roof',gallery=id==='gallery'
  let a=''
- if(main){
+ if(gallery){
+   a+=route('M-96 -100H96V220H-96Z',30)
+   a+=text(0,50,'UPPER GALLERY',14)+text(0,70,'+6.2 m',12,sub)
+   a+=text(0,100,'E  /  Cargo elevator',11,gold)
+ }else if(main){
    a+=line('M0 -445C-148 -420 -215 -192 -215 56S-135 426 0 435C118 424 184 304 184 56S138 -422 0 -445Z','#49778a',1.5,'url(#hatch)')
    a+=route('M0 -330V350 M-110 -83V-100H110V-83 M-110 203V220H110V203 M-70 0H70',29)
    a+=line('M-54 -270V-380 Q0 -470 54 -380V-270Z',sub,2,'#254461')
@@ -64,11 +68,10 @@ function plan(id){
      a+=text(0,64,'CROSS LINK',11)+text(0,-96,'FORWARD',11)+text(0,224,'AFT',11)
    }
  }
- if(!main&&!roof)for(const g of portals.filter(g=>g.id==='engine'))a+=group(`translate(${10*g.x} ${10*g.z}) rotate(${-g.angle*180/Math.PI})`,rect(-14,-2,28,4,gold))
+ if(!gallery&&!main&&!roof)for(const g of portals.filter(g=>g.id==='engine'))a+=group(`translate(${10*g.x} ${10*g.z}) rotate(${-g.angle*180/Math.PI})`,rect(-14,-2,28,4,gold))
  for(const s of [-1,1])for(const side of [-1,1]){
-   if(!main&&roof!==(side<0))continue
-   const tower=stairs.filter(stair=>stair.dir===s&&Math.sign(stair.outer)===side)
-   const flight=roof?tower.at(-1):tower[0]
+   if(roof||!main&&gallery!==(side<0))continue
+   const flight=stairs.find(stair=>stair.dir===s&&Math.sign(stair.outer)===side)
    const color=side<0?gold:mint,start=flight.start*10,end=flight.end*10
    const x=Math.min(Math.abs(flight.outer),Math.abs(flight.inner))*10-12
    const run=end-start
@@ -80,8 +83,10 @@ function plan(id){
    const entrance=Math.abs(main?flight.outer:flight.inner)*10
    stair+=rect(entrance-12,15,24,start-15,pathColor,color)
    a+=group(`translate(0 ${60+160*s}) scale(${side} ${s})`,stair)
-   if(roof)a+=text(-x-27,60+160*s+s*(end+14)+4,'×'+(flight.pairs-1),12,color)
-   a+=text(side*entrance,60+160*s+5,side<0?'R':'B',13,color)
+   a+=text(side*entrance,60+160*s+5,side<0?'G':'B',13,color)
+ }
+ if(roof||gallery)for(const y of [-135,255]){
+   a+=rect(45,y-15,30,30,bg,gold)+text(60,y+4,'E',13,gold)+text(84,y+4,'LIFT',11,gold,'start')
  }
  if(roof||main){
    const x=roof?-74:-160
@@ -89,6 +94,7 @@ function plan(id){
  }
  return a
 }
+await writeFile('public/gallery-plan.svg',svg(460,920,group('translate(230 383) scale(1.45)',plan('gallery'))))
 let sheet=text(52,60,'HIMMELSTURZ',38,ink,'start')+text(52,92,'GENERAL ARRANGEMENT    /    PASSENGER AIRSHIP    •    1947',17,sub,'start')+text(1546,63,'03   /   DECK PLANS',23,gold,'end')+text(1546,92,'BOW ↑     •     PORT LEFT     •     STARBOARD RIGHT',15,sub,'end')
 for(const [i,id] of ['lower','main','roof'].entries()){
  const scale=[1.77,.92,.59][i],x=280+i*520,cy=[492,591,652][i],drawing=plan(id)
@@ -99,7 +105,7 @@ for(const [i,id] of ['lower','main','roof'].entries()){
  const offset=470-(id==='main'?0:60*factor)
  await writeFile('public/'+(id==='main'?'deck':id)+'-plan.svg',svg(460,920,group(`translate(230 ${offset}) scale(${factor})`,drawing)))
 }
-sheet+=text(260,1126,'R    Roof tower · 10 flights',20,gold)+text(582,1126,'B    Basement stairs',20,mint)+text(951,1126,'━    Paid door',20,gold)+text(1340,1126,'E    Rappel to port',20)
+sheet+=text(260,1126,'G    Gallery stairs · 2 flights',20,gold)+text(582,1126,'B    Basement stairs',20,mint)+text(951,1126,'━    Paid door',20,gold)+text(1340,1126,'E    Rappel to port',20)
 sheet+=rect(37,1162,1526,214,'#0a263b','#50768a')
 sheet+=text(65,1200,'TRANSVERSE SECTION',18,ink,'start')+text(65,1226,'Looking toward the bow',16,sub,'start')
 const sectionScale=6.8
@@ -112,10 +118,10 @@ sheet+=line('M400 1308L460 1340H824L884 1308',sub,3)
 for(const [y,x,w,c,name] of [[1190,543,198,gold,'+'+heights.roof+' m'],[1327,500,284,ink,'0 m'],[1355,556,172,mint,'−6 m']]){
  sheet+=rect(x,y-3,w,6,c)+text(700,y-8,name,14,c,'end')
 }
-sheet+=line('M576 1327l42 -13.7 -21 -13.7'+Array.from({length:4},()=> 'l20.5 -13.7 -20.5 -13.7').join(''),gold,3)
+sheet+=line('M576 1327l42 -13.7 -21 -13.7H683V1190M674 1190V1300',gold,3)
 sheet+=line('M716 1327l-25 14 25 14',mint,3)
-sheet+=line('M646 1227L665 1203H974L990 1230',sub,1.1)+text(1020,1235,'Open stair tower between both cells',17,ink,'start')
+sheet+=line('M646 1227L665 1203H974L990 1230',sub,1.1)+text(1020,1235,'Cargo elevators between both cells',17,ink,'start')
 sheet+=text(1020,1265,`${(2*envelopeHalfGap).toFixed(1)} m between balloons`,16,sub,'start')
 sheet+=text(1020,1291,'Sixteen treads per flight',16,sub,'start')
-sheet+=text(1020,1326,'Two towers connect the roof and main deck',16,sub,'start')
+sheet+=text(1020,1326,'Cross the gallery and ride to the roof',16,sub,'start')
 await writeFile('art/three-decks.svg',svg(1600,1400,sheet))

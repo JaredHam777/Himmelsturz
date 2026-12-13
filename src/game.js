@@ -7,7 +7,7 @@ import {makeBlood} from './blood.js'
 import {createCrew} from './crew.js'
 import {createAudio} from './audio.js'
 import {meleeContact,meleeRecovery} from './melee.js'
-import {heights,stairLevels,flight,altitude,roomAt,floorAfter,nextLanding,portals,world,navigation} from './world.js'
+import {heights,stairs,inLift,liftDock,flight,altitude,roomAt,floorAfter,nextLanding,portals,world,navigation} from './world.js'
 
 const clamp=T.MathUtils.clamp
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -22,13 +22,74 @@ const spawns=[[0,7],[0,-7],[9,22],[-9,22],[.74,14],[-10,-10],[-.68,23],[9,-10],[
   [-11,16],[-12,-4],[10,-5],[12,17],[2,40],[-2,34],[2,-20],[-2,-14],[3,-40],[-3,-29]]
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
-export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=()=>1,onWave=()=>{}}={}){
+export function game(scene,camera,canvas,el,{audio=createAudio(),applyFog,getSensitivity=()=>1,onWave=()=>{}}={}){
   const keys=new Set(),pool=[],enemies=[],fallen=[]
   const objective=el('objective'),nav=navigation(),blood=makeBlood(scene)
   const {open}=nav
-  const decks={hall:nav,roof:navigation('roof'),lower:navigation('lower')}
+  const decks={hall:nav,gallery:navigation('gallery'),roof:navigation('roof'),lower:navigation('lower')}
   let level='hall'
-  for(const s of stairLevels)decks[s.id]=navigation(s.id)
+  for(const s of stairs)decks[s.id]=navigation(s.id)
+  const lifts=[-1,1].map(dir=>({dir,id:'lift'+dir,...liftDock(dir)}))
+  for(const lift of lifts)decks[lift.id]=navigation(lift.id)
+  function resetLifts(){
+    for(const lift of lifts){
+      Object.assign(lift,{floor:'gallery',target:null,y:heights.gallery,open:1,dwell:0})
+      decks.gallery.open.add(lift.id)
+      decks.roof.open.delete(lift.id)
+    }
+  }
+  resetLifts()
+  const car=id=>lifts.find(l=>l.id===id)
+  const floorY=(id,p)=>car(id)?.y??altitude(id,p)
+  const aboard=(l,p)=>Math.abs(p.x-l.x)<.87&&(p.z-l.z)*l.dir> -1.2
+  function dispatch(l,target){
+    if(l.target||l.open<1||l.floor===target)return
+    l.target=target
+    decks[l.floor].open.delete(l.id)
+    // Reserve the moving footprint for riders, close both landing entrances.
+    function board(id,p){
+      if(id!==l.floor||Math.abs(p.x-l.x)>.87)return id
+      if(aboard(l,p))return l.id
+      const edge=l.floor==='gallery'?1.15:1.65
+      if((p.z-6)*l.dir>16+edge)p.z=6+l.dir*(16+edge)
+      return id
+    }
+    level=board(level,pos)
+    for(const e of enemies)e.level=board(e.level,e.body.position)
+    if(distance(pos,l)<6)audio.lift(target==='roof')
+  }
+  function tickLifts(dt){
+    for(const l of lifts){
+      l.dwell-=dt
+      if(l.target){
+        if(l.open>0){l.open=Math.max(0,l.open-3*dt);continue}
+        const dy=heights[l.target]-l.y
+        l.y+=clamp(dy,-6*dt,6*dt)
+        if(Math.abs(dy)>6*dt)continue
+        l.floor=l.target
+        l.target=null
+        l.dwell=2
+      }
+      if(l.open===1)continue
+      l.open=Math.min(1,l.open+3*dt)
+      if(l.open===1){
+        decks[l.floor].open.add(l.id)
+        if(level===l.id)level=l.floor
+        for(const e of enemies)if(e.level===l.id)e.level=l.floor
+      }
+    }
+  }
+  function liftAction(){
+    if(level!=='gallery'&&level!=='roof')return null
+    const lift=lifts.find(l=>distance(l,pos)<4.5&&Math.abs(l.x-pos.x)<2)
+    if(!lift)return null
+    const point={x:lift.x,y:heights[level]+1.4,z:lift.z}
+    if(lift.target||lift.open<1)return {point,text:'Cargo elevator in transit'}
+    if(lift.floor!==level)return {point,lift,target:level,text:'[E] Call cargo elevator'}
+    if(!aboard(lift,pos))return {point,text:'Step aboard  /  Cargo elevator'}
+    const target=level==='gallery'?'roof':'gallery'
+    return {point,lift,target,text:'[E] Ride to '+target}
+  }
   let rappel=null,shattered=false
   const anchor={x:-7,z:7.2,y:heights.roof+1}
   const onRope=()=>level==='roof'&&distance(pos,anchor)<2
@@ -130,7 +191,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     messageUntil=clock+duration
   }
   function action(){
-    if(rappel||flight(level))return null
+    if(rappel||flight(level)||inLift(level))return null
+    const elevator=liftAction()
+    if(elevator)return elevator
     if(onRope())return {rope:true,point:anchor,text:'[E] Rappel through port window'}
     const gate=portals.find(d=>(d.level??'hall')===level&&!open.has(d.id)&&distance(pos,d)<2.65)
     if(gate)return {gate,cost:gate.cost,point:{...gate,y:heights[level]+1.68},text:'[E] Open '+gate.name+'  ·  '+gate.cost+' pts'}
@@ -145,6 +208,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   function interact(){
     const item=action()
     if(!item)return
+    if(item.lift){dispatch(item.lift,item.target);return}
     if(item.rope){hook();return}
     if(item.shop){purchase(item.shop,false);return}
     if(item.gate){
@@ -188,13 +252,16 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   }
   function objectiveText(){
     if(rappel)return 'RAPPEL  /  Port lounge'
+    if(inLift(level))return 'Cargo elevator  /  '+(car(level).target??car(level).floor)
+    const elevator=liftAction()
+    if(elevator)return elevator.text
     if(onRope())return '[E] Rappel through port window'
     if(clock<messageUntil)return message
     const destination=enginesRunning?'hall':'lower'
     if(level!==destination){
       const near=nextLanding(level,pos,destination,{z:enginesRunning?-17:-2})
       const [x,z]=relative(decks[level].routes(near)(pos))
-      const label=flight(level)?'Follow the stairs':level==='hall'?'Engine room  /  Downstairs':'Main deck stairs'
+      const label=level==='roof'?'Cargo elevator':flight(level)?'Follow the stairs':level==='hall'?'Engine room  /  Downstairs':'Main deck stairs'
       return label+'  '+arrows[(8+Math.round(Math.atan2(x,z)*4/Math.PI))%8]
     }
     if(deck==='radio'&&!clearance&&distance(pos,controls.radio)<=2.3){
@@ -248,6 +315,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     state='survey'
     if(deck!=='hall')audio.deck('hall')
     level=deck='hall'
+    resetLifts()
     moving=enginesRunning=courseLocked=beaconSent=beaconInterrupted=false
     beaconWave=0
     clock=0
@@ -277,6 +345,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const body=index<0?createCrew(pool.length):pool[index]
     if(index<0)pool.push(body)
     body.visible=true
+    if(index<0)applyFog?.(body)
     body.position.set(x,heights[level],z)
     body.rotation.set(0,Math.atan2(pos.x-x,pos.z-z),0)
     scene.add(body)
@@ -301,11 +370,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     }
   }
   function spawnNext(){
-    if(flight(level)||rappel)return
+    if(flight(level)||inLift(level)||rappel)return
     // Rotate between nearby entrances. Keep the approach readable before
     // introducing threats from behind, and never spawn on another actor.
     const choices=[]
-    const sites=level==='hall'?spawns:[[-6,-6],[6,-6],[-6,16],[6,16],[0,6],[0,-10],[0,22]]
+    const sites=level==='gallery'?[[-9.6,6],[9.6,6],[0,-10],[0,22]]:level==='hall'?spawns:[[-6,-6],[6,-6],[-6,16],[6,16],[0,6],[0,-10],[0,22]]
     for(const [x,z] of sites){
       if(!decks[level].walk(x,z))continue
       const range=Math.hypot(pos.x-x,pos.z-z)
@@ -366,7 +435,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     deathTime+=dt
     const u=clamp(deathTime/1.16,0,1)
     const t=1-(1-u*u)**2
-    pos.y=T.MathUtils.lerp(deathHeight,altitude(level,pos)+.23,t)+Math.sin(Math.PI*u)*.07
+    pos.y=T.MathUtils.lerp(deathHeight,floorY(level,pos)+.23,t)+Math.sin(Math.PI*u)*.07
     camera.rotation.set(T.MathUtils.lerp(pitch,.13,t)-.35*Math.sin(Math.PI*u),yaw+.13*t,1.28*t,'YXZ')
     flash.style.color='#570608'
     flash.style.opacity=String(.54+.43*Math.min(1,deathTime/2))
@@ -498,7 +567,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     closest.hp-=amount
     const point=closest.body.position.clone()
     point.y+=critical?1.63:ranged?clamp(pos.y-point.y+direction.y*pos.distanceTo(point),.32,1.43):1.2
-    blood.hit(point,direction,critical,altitude(level,pos))
+    blood.hit(point,direction,critical,floorY(level,pos))
     const dead=closest.hp<=0
     const earned=dead?(critical?150:100):0
     if(dead){
@@ -516,6 +585,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     if(state!=='playing')return
     blood.update(dt)
     clock+=dt
+    tickLifts(dt)
     invulnerable-=dt
     cooldown-=dt
     glow=Math.max(0,glow-dt*1.5)
@@ -561,7 +631,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       verticalSpeed=nextSpeed
       if(!jumpHeight){verticalSpeed=0;audio.step(false,true)}
     }
-    if(!rappel)pos.y=altitude(level,pos)+1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
+    if(!rappel)pos.y=floorY(level,pos)+1.66+jumpHeight+(sprint ? .035 : .024)*(1-ads)*Math.sin(steps)
     if(meleePending&&clock-lastMelee>=meleeContact)landMelee()
     if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14)spawnNext()
     for(let i=fallen.length-1;i>=0;i--){
@@ -585,15 +655,25 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       const following=enemy.level!==level
       let guide=route
       if(following){
-        const next=nextLanding(enemy.level,p,level,pursuit)
+        // Crew summon an empty cage, board it and travel with the platform.
+        // Wait for disembarkation before allowing another automatic call.
+        const goal=car(level)?.target??car(level)?.floor??level
+        const next=inLift(enemy.level)?car(enemy.level):enemy.level===goal?pursuit:nextLanding(enemy.level,p,goal,pursuit)
+        const lift=lifts.find(l=>l.x===next.x&&l.z===next.z)
+        if(lift&&!inLift(enemy.level)&&!lift.target&&lift.open===1&&lift.dwell<=0&&
+          !(level===lift.floor&&aboard(lift,pos))&&distance(p,lift)<2.8){
+          if(lift.floor!==enemy.level)dispatch(lift,enemy.level)
+          else if(aboard(lift,p))dispatch(lift,enemy.level==='roof'?'gallery':'roof')
+        }
         enemy.strikeStart=null
+        const approach=lift&&!inLift(enemy.level)&&!here.open.has(lift.id)?liftDock(lift.dir,1):next
         const key=enemy.level+':'+next.x+':'+next.z
-        if(!transfers.has(key))transfers.set(key,here.routes(next))
+        if(!transfers.has(key))transfers.set(key,here.routes(approach))
         guide=transfers.get(key)
         // A pursuer approaching along a jamb must center on the threshold
         // before crossing the overlap shared with the stair footprint.
-        if(!flight(enemy.level)&&Math.abs(p.z-next.z)<2.2&&Math.abs(p.x-next.x)<2){
-          guide=()=>Math.abs(p.x-next.x)>.55?{x:next.x,z:next.z-Math.sign(next.z)*2.4}:next
+        if(!inLift(enemy.level)&&!flight(enemy.level)&&enemy.level!==goal&&Math.abs(p.z-next.z)<(lift?3.7:2.2)&&Math.abs(p.x-next.x)<2){
+          guide=()=>Math.abs(p.x-next.x)>.55?{x:next.x,z:next.z-Math.sign(next.z)*(lift?3.5:2.4)}:next
         }
       }
       const range=following||rappel?Infinity:distance(p,pos)
@@ -634,12 +714,12 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
         here.move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
       }
       enemy.level=floorAfter(enemy.level,p)
-      p.y=altitude(enemy.level,p)
+      p.y=floorY(enemy.level,p)
     }
     // Keep pursuers visible across both ends of a flight.
     entry.showFloor(heights[level],!!flight(level))
     for(const enemy of enemies){
-      const visible=enemy.level===level||flight(enemy.level)||flight(level)||rappel
+      const visible=enemy.level===level||inLift(enemy.level)||inLift(level)||enemy.level==='gallery'||level==='gallery'||flight(enemy.level)||flight(level)||rappel
       if(!enemy.emerging||!visible)enemy.body.visible=!!visible
     }
     if(growler&&clock>=nextGrowl){
@@ -679,6 +759,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     get lounge(){return deck==='lounge'},
     get position(){return pos},
     get deck(){return deck},
+    get lifts(){return lifts},
     get level(){return level},
     get rappel(){return rappel?.time??null},
     get shattered(){return shattered},

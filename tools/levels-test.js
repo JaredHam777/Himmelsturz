@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {game} from '../src/game.js'
-import {altitude,stairs,heights} from '../src/world.js'
+import {altitude,stairs,heights,navigation} from '../src/world.js'
 import {buildStairs} from '../src/stairs.js'
 
 import {envelopeBow,envelopeLength,envelopePoint} from '../src/envelope.js'
@@ -15,9 +15,17 @@ function clearsEnvelope(x,y,z){
   return ((Math.abs(x)-crown.x)/radiusX)**2+((y-shoulder.y)/radiusY)**2>1
 }
 
+const gallery=navigation('gallery')
+for(const dir of [-1,1]){
+  const x=9.6*dir,z=6+dir*16
+  assert(gallery.clear({x,z:-10},{x,z:22}))
+  assert(gallery.clear({x:-9.6,z},{x:9.6,z}))
+  assert(!gallery.walk(6,z+3.5*dir),'Closed lift shaft is walkable')
+}
+assert(!gallery.walk(0,6))
+assert.equal(stairs.length,4)
 for(const s of stairs){
   assert.equal(s.steps,16)
-  assert.equal(s.pairs,s.to==='roof'?5:1)
   // Check the width of the travel lanes and turn, including standing headroom.
   const verify=(x,u,floor)=>{
     const edge=Math.abs(x)+1.5,z=s.z+s.dir*u
@@ -63,13 +71,6 @@ for(const {id,base,high,dir,outer,inner,start,end,z} of stairs){
     }
     assert.equal(hitDistance(at,[0,1,0],1.8),Infinity,id+' flight should be open overhead')
   }
-  if(base!==0){
-    const platform=new T.Vector3(outer,base+1.05,z+dir*3.3)
-    assert.equal(hitDistance(platform,[Math.sign(inner-outer),0,0],Math.abs(inner-outer)),Infinity,
-      id+' intermediate turn must be open across both flights')
-    platform.x=(outer+inner)/2
-    assert(hitDistance(platform,[0,0,-dir],1.6)<1.6,id+' intermediate turn needs an outer rail')
-  }
   const turn=new T.Vector3(outer,(base+high)/2+1.05,z+dir*(end+1.2))
   assert.equal(hitDistance(turn,[Math.sign(inner-outer),0,0],Math.abs(inner-outer)),Infinity,
     id+' landing should leave room to cross')
@@ -103,11 +104,11 @@ function step(){
   frame++
   assert(run.active&&!run.dying,trace())
   assert(distance(before,pos)<(onRope?18:7.01)*dt,'Player teleported horizontally: '+trace())
-  assert(Math.abs(before.y-pos.y)<(onRope?15:5)*dt+.07,'Player teleported vertically: '+trace())
+  assert(Math.abs(before.y-pos.y)<(onRope?15:6.1)*dt+.07,'Player teleported vertically: '+trace())
   if(onRope)assert(clearsEnvelope(pos.x,pos.y,pos.z),'Rappel intersected port balloon: '+trace())
   if(crewBefore){
     const body=opener.position
-    assert(Math.abs(crewBefore.y-body.y)<4*dt+.01,'Crew teleported vertically: '+trace())
+    assert(Math.abs(crewBefore.y-body.y)<6.1*dt+.01,'Crew teleported vertically: '+trace())
     crewElevations.push(body.y)
   }
 }
@@ -144,21 +145,18 @@ async function pauseResume(){
 async function walkStairs(stair,returning=false,checkPause=false){
   const {z,dir,to}=stair
   const points=run.points,before=wave()
-  const tower=stairs.filter(s=>s.dir===dir&&s.to===to)
-  if(returning)tower.reverse()
-  for(const [i,{id,start,end,base,high,outer,inner}] of tower.entries()){
-    const from=returning?inner:outer,destination=returning?outer:inner
-    walk(from,i?z+dir*3.3:z)
-    const y0=pos.y
-    walk(from,z+dir*(start+end)/2)
-    assert.equal(run.level,id,trace())
-    assert(run.deck==='stairs'&&Math.abs(pos.y-y0)>.8,'Camera stayed on its starting deck: '+trace())
-    if(checkPause&&i===2)await pauseResume()
-    walk(from,z+dir*(end+1.2))
-    assert(Math.abs(pos.y-((base+high)/2+1.66))<.075,'Wrong elevation at the turn: '+trace())
-    walk(destination,z+dir*(end+1.2),false)
-    walk(destination,i===tower.length-1?z:z+dir*3.3)
-  }
+  const {id,start,end,base,high,outer,inner}=stair
+  const from=returning?inner:outer,destination=returning?outer:inner
+  walk(from,z)
+  const y0=pos.y
+  walk(from,z+dir*(start+end)/2)
+  assert.equal(run.level,id,trace())
+  assert(run.deck==='stairs'&&Math.abs(pos.y-y0)>.8,'Camera stayed on its starting deck: '+trace())
+  if(checkPause)await pauseResume()
+  walk(from,z+dir*(end+1.2))
+  assert(Math.abs(pos.y-((base+high)/2+1.66))<.075,'Wrong elevation at the turn: '+trace())
+  walk(destination,z+dir*(end+1.2),false)
+  walk(destination,z)
   assert.equal(run.level,returning?'hall':to,trace())
   assert.equal(run.points,points,'Using stairs changed points: '+trace())
   assert.equal(wave(),before,'Using stairs restarted the wave: '+trace())
@@ -169,6 +167,20 @@ function followCrew(level){
   until(()=>Math.abs(opener.position.y-floor)<.001&&opener.visible,85,'Opening crew did not follow to '+level)
   const interior=crewElevations.filter(y=>level==='roof'?y>.3&&y<floor-.3:y<-.3&&y> -5.7)
   assert(interior.length>hz,'Crew skipped most of the stair flight: '+trace())
+}
+
+async function ride(stair,to){
+  const {z,dir}=stair
+  walk(6,z)
+  walk(6,z+dir*3.5)
+  assert.equal(run.interaction.target,to,trace())
+  tap('KeyE')
+  assert.equal(run.level,'lift'+dir,trace())
+  until(()=>pos.y>12&&pos.y<26,4,'No lift motion')
+  await pauseResume()
+  until(()=>run.level===to,6,'Elevator failed to dock')
+  assert(Math.abs(pos.y-heights[to]-1.66)<.05,trace())
+  walk(6,z)
 }
 
 async function rappel(){
@@ -203,7 +215,7 @@ for(hz of [20,60,120]){
       step()
       opener=scene.children.find(actor=>actor.userData.animate)
       assert.equal(opener.position.y,0)
-      const stair=stairs.find(s=>s.to===destination&&s.dir===dir)
+      const stair=stairs.find(s=>s.to===(destination==='roof'?'gallery':destination)&&s.dir===dir)
       walk(0,4)
       if(dir===-1){
         walk(3.45,4)
@@ -212,12 +224,29 @@ for(hz of [20,60,120]){
       }
       walk(0,stair.z)
       await walkStairs(stair,false,destination==='roof'&&dir===1)
+      if(destination==='roof'){
+        await ride(stair,'roof')
+        if(dir<0){
+          // Cross to the other end and summon the second cage from below.
+          const other=stairs.find(s=>s.to==='gallery'&&s.dir===1)
+          walk(6,other.z)
+          assert.match(run.interaction.text,/Call cargo/)
+          tap('KeyE')
+          until(()=>run.interaction?.text.startsWith('Step aboard'),6,'Called cage did not arrive')
+          await ride(other,'gallery')
+          walk(9.6,other.z)
+          walk(9.6,stair.z)
+        }
+        else walk(stair.inner,stair.z)
+      }
       if(dir===1){
         walk(stair.inner,destination==='roof'?8:10)
         followCrew(destination)
       }
       if(destination==='roof'&&dir===1){
         await rappel()
+        walk(-11,18)
+        walk(-11,-6)
         until(()=>Math.abs(opener.position.y)<.001&&opener.visible,110,'Crew failed to descend after rappel')
       }
       else{
@@ -240,5 +269,5 @@ for(hz of [20,60,120]){
   assert.equal(hp(),100)
   assert.equal(run.points,0)
   run.reset()
-  console.log(`${hz} Hz: four stair routes, gradual player and crew elevation changes, paused rappel, port lounge arrival and clean reset`)
+  console.log(`${hz} Hz: four stair routes, cargo elevators, continuous player and crew movement, paused rappel, port lounge arrival and clean reset`)
 }

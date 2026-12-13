@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 
 import {catwalkMaterials} from './finish.js'
+import {stairGrate} from './stairGrate.js'
 const V = (...a)=>new T.Vector3(...a)
 export async function hall(scene,materials=catwalkMaterials()){
   scene.background=new T.Color(0x1e304b)
@@ -10,7 +11,7 @@ export async function hall(scene,materials=catwalkMaterials()){
   const sun=new T.DirectionalLight(0x95bcff,2.2)
   sun.position.set(-6,8,-4)
   scene.add(sun)
-  const {finish,metal,steel,edge,gold,black,bulb}=materials
+  const {finish,steel,edge,gold,black,bulb}=materials
   const dome=new T.SphereGeometry(1,10,6)
   const cube=new T.BoxGeometry(), rod=new T.CylinderGeometry(1,1,1,10)
   const batches=new Map(), temp=new T.Object3D()
@@ -48,67 +49,39 @@ export async function hall(scene,materials=catwalkMaterials()){
     scene.add(s)
     return s
   }
-  // Riveted portal frames with diagonal webbing
-  for(let z=-8;z<=16;z+=8){
-    for(const s of [-1,1]){
-      const ring=d=>[[s*(8+d),-20,z],[s*(8+d),10,z],[s*(5+d*.5),15+d,z],[0,17+d,z]]
-      if(z>=-8&&z<=16){
-        beam(steel,[s*8,10,0],[s*5,15,0],.3,cube)
-        beam(steel,[s*5,15,0],[0,17,0],.3,cube)
-        beam(steel,[s*8,10,0],[s*8,10,8],.3,cube)
-        continue
-      }
-      const inner=ring(0),outer=ring(.82)
-      for(let j=0;j<3;j++){
-        for(const path of [inner,outer])beam(steel,path[j],path[j+1],.23,cube)
-        const n=j===0?32:7
-        const at=(path,i)=>V(...path[j]).lerp(V(...path[j+1]),i/n).toArray()
-        for(let i=0;i<n;i++){
-          beam(steel,at(inner,i),at(outer,i+1),.105,cube)
-          beam(steel,at(outer,i),at(inner,i+1),.105,cube)
-        }
-      }
-      for(let y=-16;y<=10;y+=4){
-        box(steel,s*8.4,y,z,1,.54,.38)
-        for(const k of [-1,1])for(const t of [-1,1]){
-          beam(edge,[s*8.4+k*.34,y+t*.16,z-.22],[s*8.4+k*.34,y+t*.16,z+.22],.062)
-        }
-      }
-      if(z<48){
-        for(const y of [-9,10,15])box(steel,s*(y===15?5:8),y,z+4,.28,.32,8)
-        beam(steel,[s*8,10,z],[s*5,15,z+8],.14)
-      }
-    }
+  // The ribs carry their loads down to the lounge sills and share continuous purlins.
+  const ribStations=[-8,0,8,16]
+  const spring=7.55,ribSegments=24
+  const ribNode=(i,outer,z)=>{
+    const angle=i*Math.PI/ribSegments
+    return [(outer?7.86:7.33)*Math.cos(angle),spring+(outer?8.02:7.42)*Math.sin(angle),z]
   }
-  // Curved inner ribs link the straight lattice frames. Keep a clear middle
-  // bay around the crown and enough headroom over the upper walkways.
-  for(let z=-8;z<=16;z+=8){
-    if(!z)continue
-    const span=24
-    const node=(i,r)=>[r*Math.cos(i*Math.PI/span),7.6+r*Math.sin(i*Math.PI/span),z]
-    for(let i=0;i<span;i++){
-      for(const r of [7.42,8.07]){
-        beam(steel,node(i,r),node(i+1,r),.205,cube)
-        for(const k of [-.13,.13]){
-          const v=node(i,r),w=node(i+1,r)
-          v[2]+=k;w[2]+=k
-          beam(edge,v,w,.038)
-        }
+  for(const [index,z] of ribStations.entries()){
+    for(const side of [-1,1]){
+      const shoe=side*7.59
+      box(steel,shoe,4.75,z,.95,.16,.92)
+      for(const offset of [-.28,.28])for(const dz of [-.29,.29]){
+        box(edge,shoe+offset,4.87,z+dz,.11,.09,.11)
       }
-      beam(steel,node(i,7.42),node(i+1,8.07),.092,cube)
-      beam(steel,node(i,8.07),node(i+1,7.42),.092,cube)
-      if(i%3===0){
-        const [x,y]=node(i,7.74)
-        beam(edge,[x,y,z-.2],[x,y,z+.2],.11)
+      for(const x of [7.33,7.86])beam(steel,[side*x,4.8,z],[side*x,spring,z],.21,cube)
+      for(let y=4.86;y<spring-.3;y+=.68){
+        beam(edge,[side*7.33,y,z],[side*7.86,y+.6,z],.106,cube)
+        beam(edge,[side*7.86,y,z],[side*7.33,y+.6,z],.106,cube)
       }
     }
-    if(z< -8||z>16)for(const side of [-1,1]){
-      beam(steel,[side*7.42,7.6,z],[side*8,5.5,z],.23,cube)
-      for(const depth of [-.24,.24]){
-        for(let y=-1;y<10;y+=.38){
-          beam(edge,[side*8,y,z+depth*.42],[side*8,y,z+depth*.7],.042)
-        }
-      }
+    for(let i=0;i<ribSegments;i++){
+      for(const outer of [false,true])beam(steel,ribNode(i,outer,z),ribNode(i+1,outer,z),.21,cube)
+      beam(edge,ribNode(i,false,z),ribNode(i+1,true,z),.094,cube)
+      beam(edge,ribNode(i,true,z),ribNode(i+1,false,z),.094,cube)
+    }
+    if(index===0)continue
+    const previous=ribStations[index-1]
+    for(const i of [0,4,8,12,16,20,24]){
+      beam(steel,ribNode(i,true,previous),ribNode(i,true,z),.22,cube)
+    }
+    for(const [a,b] of [[4,8],[8,12],[12,16],[16,20]]){
+      beam(steel,ribNode(a,true,previous),ribNode(b,true,z),.118,cube)
+      beam(steel,ribNode(b,true,previous),ribNode(a,true,z),.118,cube)
     }
   }
   // Keep the gallery under the deck; both side runs now continue into rooms.
@@ -120,39 +93,11 @@ export async function hall(scene,materials=catwalkMaterials()){
       }
     }
   }
-  for(let z=-48;z<48;z+=4){
-    for(const s of [-1,1]){
-      for(const x of [4,12]){
-        beam(steel,[s*x,-18,z],[s*x,-10,z],.19,cube)
-        beam(steel,[s*x,-16,z],[s*x,-10,z+4],.13,cube)
-        beam(steel,[s*x,-10,z],[s*x,-16,z+4],.13,cube)
-        beam(steel,[s*x,-10,z],[s*x,-10,z+4],.23,cube)
-      }
-      beam(steel,[s*4,-10,z],[s*12,-10,z],.25,cube)
-    }
-    for(const s of [-1,1]){
-      if(z>=-8&&z<16){
-        beam(steel,[s*8,10,z],[s*4.9,15,z+4],.13,cube)
-        beam(steel,[s*4.9,15,z],[0,17,z+4],.145,cube)
-        beam(steel,[s*4.9,15,z],[s*8,10,z+4],.14,cube)
-      }
-      if(s<0&&(z< -10||z>=20))continue
-      beam(steel,[s*8.5,-15,z],[s*8.5,-10,z+4],.23,cube)
-      beam(steel,[s*8.5,-10,z],[s*8.5,-15,z+4],.23,cube)
-      beam(steel,[s*8,-10,z],[s*8,-10,z+4],.22,cube)
-    }
-  }
   for(const s of [-1,1]){
-    for(const z of [-8,8]){
-      for(const y of [-12,-5,12]){
-        beam(steel,[s*8,y,z],[s*8,y+3,z+8],.17,cube)
-        beam(steel,[s*8,y+3,z],[s*8,y,z+8],.17,cube)
-      }
-    }
     if(s===1)for(let j=0;j<14;j++){
       const a=j*Math.PI/7,x=3.55*Math.sin(a),z=3.55*Math.cos(a)
-      beam(steel,[x,-18,z],[x,-.35,z],.19)
-      for(const y of [-4,-10,-16])box(bulb,x,y,z,.42,.18,.42)
+      beam(steel,[x,-1.75,z],[x,-.35,z],.19)
+      box(bulb,x,-1.45,z,.42,.18,.42)
     }
     for(const t of [-1,1]){
       const x=s*4.75,z=t*4.75
@@ -176,7 +121,6 @@ export async function hall(scene,materials=catwalkMaterials()){
       lamp(x,2.2,z+t*.62)
     }
   }
-  box(black,0,18,4,15.8,.4,30)
 
 
   function lamp(x,y,z){
@@ -215,10 +159,52 @@ export async function hall(scene,materials=catwalkMaterials()){
       slab(steel,s*1.5,-1,0,.15,.14,length)
     }
   }
+  // Continuous upper gantry with flush corner joints and open stair and lift thresholds.
+  const gantryY=6.2
+  const grate=stairGrate(box,materials)
+  function gantryRail(x1,z1,x2,z2){
+    const length=Math.hypot(x2-x1,z2-z1)
+    for(const height of [.55,1.05]){
+      beam(gold,[x1,gantryY+height,z1],[x2,gantryY+height,z2],.048)
+    }
+    const segments=Math.ceil(length/2)
+    for(let i=0;i<=segments;i++){
+      const fraction=i/segments
+      const x=T.MathUtils.lerp(x1,x2,fraction),z=T.MathUtils.lerp(z1,z2,fraction)
+      beam(gold,[x,gantryY,z],[x,gantryY+1.11,z],.059)
+      box(black,x,gantryY+.105,z,.16,.21,.16)
+      if(i%2===0)lamp(x,gantryY+1.08,z)
+    }
+  }
+  for(const side of [-1,1]){
+    grate(side*9.6,gantryY,6,3.2,28.8)
+    gantryRail(side*11.1,-11.5,side*11.1,23.5)
+    gantryRail(side*8.1,-8.5,side*8.1,20.5)
+    for(const x of [8.35,10.85]){
+      box(steel,side*x,5.98,6,.18,.29,28.8)
+      for(let z=-6;z<=18;z+=4){
+        box(steel,side*x,4.76,z,.56,.15,.72)
+        beam(steel,[side*x,4.8,z],[side*x,5.94,z],.17,cube)
+        beam(steel,[side*x,4.8,z],[side*x,5.94,z+1.5],.126,cube)
+      }
+    }
+  }
+  for(const z of [-10,22]){
+    const dir=z<0?-1:1
+    grate(0,gantryY,z,22.4,3.2)
+    gantryRail(-8.1,z-dir*1.5,8.1,z-dir*1.5)
+    for(const [a,b] of [[-11.1,-7.82],[-5.38,4.78],[7.22,11.1]]){
+      gantryRail(a,z+dir*1.5,b,z+dir*1.5)
+    }
+    for(const offset of [-1.24,1.24]){
+      box(steel,0,5.96,z+offset,22.4,.3,.2)
+      for(const x of [-10.85,-3,3,10.85]){
+        beam(steel,[x,3.88,z+offset],[x,5.89,z+offset],.18,cube)
+        beam(steel,[x-.73,3.88,z+offset],[x,5.89,z+offset],.14,cube)
+      }
+    }
+  }
   for(const s of [-1,1]){
-    bridge(s*10,6,6,28)
-    bridge(s*10,-9,0,72)
-    bridge(0,-10.3,20*s,32)
     for(const t of [-1,1]){
       const z=t*12
       light(s*4,-6,z,0x4d87de,155,17)
@@ -250,16 +236,6 @@ export async function hall(scene,materials=catwalkMaterials()){
     }
     for(const z of (s>0?[10,18,26]:[10]))light(1.12*(z%16===10?1:-1),1.32,s*z,0xffa542,12,7)
   }
-  // Continuous upper envelope. Its arched skin stops above the waist
-  // windows so the same horizon is visible down both galleries.
-  const skin=metal(0x293952,.18)
-  const lining=new T.CylinderGeometry(9,9,30,40,1,true,-Math.PI/2,Math.PI)
-  lining.rotateX(Math.PI/2)
-  lining.rotateZ(Math.PI)
-  skin.side=T.DoubleSide
-  const canopy=new T.Mesh(lining,skin)
-  canopy.position.set(0,8.8,4)
-  scene.add(canopy)
   // Frame the two inboard bulkheads along the keel.
   for(const [x,height] of [[-6.25,4.5],[6.25,4.5]]){
     for(let z=-6;z<=18;z+=3){
@@ -319,8 +295,8 @@ export async function hall(scene,materials=catwalkMaterials()){
   }
   box(steel,0,-.12,-11.75,3,.22,.5)
   for(let i=-6;i<6;i++)for(let j=-6;j<6;j++)box(steel,i+.5,-.16,j+.5,.98,.32,.98)
-  beam(black,[0,-20,0],[0,-.2,0],3.5)
-  for(let y=-18;y<0;y+=2)beam(edge,[0,y,0],[0,y+.19,0],3.8)
+  beam(black,[0,-1.8,0],[0,-.2,0],3.5)
+  for(const y of [-1.8,-.7])beam(edge,[0,y,0],[0,y+.19,0],3.8)
   for(const {geo,mat,list} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,list.length)
     list.forEach((m,i)=>mesh.setMatrixAt(i,m))

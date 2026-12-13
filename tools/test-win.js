@@ -20,7 +20,7 @@ try{
   assert.equal(await page.locator('body').getAttribute('data-sound'),'ready')
   assert.equal(new URL(page.url()).protocol,'himmel:')
   assert(await app.evaluate(({app})=>app.isPackaged))
-  for(const plan of ['deck','lower','roof']){
+  for(const plan of ['deck','lower','gallery','roof']){
     const size=await page.evaluate(async name=>{
       const image=new Image()
       image.src='./'+name+'-plan.svg'
