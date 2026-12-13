@@ -1,5 +1,14 @@
 [
   {
+    "id": "desktop-05",
+    "date": "2026-12-12",
+    "title": "Himmelsturz for Windows",
+    "notes": [
+      "Launch the standalone Windows app to play offline. F11 or Alt+Enter toggles fullscreen.",
+      "The desktop app keeps your settings and best wave separate from the browser version."
+    ]
+  },
+  {
     "id": "beacon-04",
     "date": "2026-12-12",
     "title": "Send the distress signal",

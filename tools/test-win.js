@@ -1,0 +1,58 @@
+import {_electron as electron} from 'playwright'
+import {resolve} from 'node:path'
+import {mkdir,mkdtemp} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+await mkdir('review',{recursive:true})
+const profile=await mkdtemp(resolve('review','test-profile-'))
+const app=await electron.launch({
+  executablePath:resolve('release/Himmelsturz-win32-x64/Himmelsturz.exe'),
+  args:['--user-data-dir='+profile],timeout:60000
+})
+try{
+  const page=await app.firstWindow({timeout:60000})
+  page.setDefaultTimeout(90000)
+  const errors=[]
+  page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
+  page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
+  await page.waitForSelector('body[data-render="1"]',{state:'attached'})
+  assert.equal(new URL(page.url()).protocol,'himmel:')
+  assert(await app.evaluate(({app})=>app.isPackaged))
+  console.log('Packaged menu ready',await page.locator('canvas').evaluate(c=>[c.width,c.height]))
+  await page.screenshot({path:'review/Windows.png'})
+  async function toggle(expected){
+    const changed=await app.evaluate(async({BrowserWindow},target)=>{
+      const w=BrowserWindow.getAllWindows()[0]
+      w.focus()
+      w.webContents.focus()
+      for(const type of ['keyDown','keyUp'])w.webContents.sendInputEvent({type,keyCode:'F11'})
+      for(let i=0;i<50&&w.isFullScreen()!==target;i++)await new Promise(r=>setTimeout(r,100))
+      return w.isFullScreen()
+    },expected)
+    assert.equal(changed,expected)
+  }
+  await toggle(true)
+  await toggle(false)
+  await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.unmaximize();w.setSize(920,600)})
+  await page.click('#options')
+  await page.selectOption('#resolution','0.75')
+  await page.click('#done')
+  await page.keyboard.press('9')
+  await page.waitForSelector('body[data-render="9"]',{state:'attached'})
+  await page.keyboard.press('c')
+  await page.waitForSelector('#compare')
+  await page.keyboard.press('c')
+  await page.click('#play')
+  await page.waitForFunction(()=>document.pointerLockElement&&document.querySelector('#status').textContent.includes('WAVE 1'))
+  await page.mouse.down()
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('100 PTS'))
+  await page.mouse.up()
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(()=>document.querySelector('#play').textContent==='Resume')
+  await page.reload()
+  await page.waitForSelector('body[data-render]',{state:'attached'})
+  assert.equal(await page.locator('#resolution').inputValue(),'0.75')
+  assert.match(await page.locator('#best').textContent(),/1/)
+  assert.deepEqual(errors,[])
+  console.log('Packaged assets, fullscreen, controls, wave, pause and profile persistence passed.')
+}finally{await app.close()}

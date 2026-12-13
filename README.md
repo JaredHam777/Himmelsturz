@@ -4,17 +4,27 @@ A Three.js survival prototype aboard a fictional 1947 research airship. Play on 
 
 ## Play
 
-Use Node 22, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:5287/) in a desktop browser with WebGL 2 and pointer lock. Click Enter hall, move with WASD, sprint with Shift, look with the mouse, click or hold the left button for resonance pulses and press Escape to pause. Choosing a camera resets the run. Use `npm run build` for a production build.
+[Play on GitHub Pages](https://jaredham777.github.io/Himmelsturz/)
+
+**Desktop playtests** use Electron by default. With Node 22.12 or newer installed, run `npm ci` and then `npm start`. The game opens in its own window and uses bundled assets. F11 or Alt+Enter toggles fullscreen. Alt+F4 closes the game.
+
+**Windows x64** builds with `npm run package:win`. Close the game before rebuilding. Launch `release/Himmelsturz-win32-x64/Himmelsturz.exe` directly. Keep the entire folder together. Run `npm run test:win` to test the packaged app with a separate profile.
+
+**Browser development** uses `npm run web` at [127.0.0.1:5287](http://127.0.0.1:5287/). The web build needs WebGL 2 and pointer lock. Pushes to master run the gameplay tests and publish the dist directory through GitHub Actions.
+
+## Controls
+
+Click Enter hall, move with WASD, sprint with Shift, look with the mouse, click or hold the left button for resonance pulses and press Escape to pause. Choosing a camera resets the run. Use `npm run build` for a production build.
 
 Earn 100 points for each crew member defeated. Follow the direction arrow to either lift relay and press E within 2 metres to spend 200 points. Restore both to refill health and double pulse damage for this run. Press E again at either powered relay to ride to the observation lounge. Use either brass door on the opposite wall to return. Crew follow after a short delay. The wrist meter glows turquoise when the upgrade is active.
 
-Stay in the observation lounge from the start of a wave through its end to send the distress signal. Leaving early resets the target to the next full wave after returning. After transmission, play continues indefinitely. The best wave and settings are saved in the current browser.
+Stay in the observation lounge from the start of a wave through its end to send the distress signal. Leaving early resets the target to the next full wave after returning. After transmission, play continues indefinitely. The best wave and settings are saved separately in Electron and each browser.
 
 Open Settings before starting or while paused. Native resolution follows the screen pixel ratio up to 8,294,400 pixels. Select 125% or 150% for supersampling or 75% for performance. The menu reports the actual render dimensions. Turning off flashes freezes the electrical effects.
 
 ## Review cameras
 
-Press 1â€“9 or 0 to change views and H to hide the overlay. Append `?cam=2` for Gantry or `?review&cam=2` for a fixed animation frame with controls hidden. C toggles a draggable concept comparison on views 1, 2 and 9. Use `?cam=1&compare=1` for a direct link. Camera 7 inspects the port relay. Camera 8 poses all three crew variants in the browser only. Camera 9 looks along the lounge windows and 0 shows the upgraded meter at the starboard lift. See src/cameras.js. Compare Approach and Gantry at 3:2 with the upper-right and lower-left panels of art/concept.png.
+Press 1–9 or 0 to change views and H to hide the overlay. Append `?cam=2` for Gantry or `?review&cam=2` for a fixed animation frame with controls hidden. C toggles a draggable concept comparison on views 1, 2 and 9. Use `?cam=1&compare=1` for a direct link. Camera 7 inspects the port relay. Camera 8 poses all three crew variants in the browser only. Camera 9 looks along the lounge windows and 0 shows the upgraded meter at the starboard lift. See src/cameras.js. Compare Approach and Gantry at 3:2 with the upper-right and lower-left panels of art/concept.png.
 
 Install Chromium with `npx playwright install chromium`. Run `npm test -- --pair` for just those two views or `npm test` for all ten PNGs under review/ and a pointer-lock gameplay smoke test.
 

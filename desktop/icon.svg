@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<defs><radialGradient id="night"><stop stop-color="#39385d"/><stop offset="1" stop-color="#080f1d"/></radialGradient><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff0c4"/><stop offset="1" stop-color="#cb8c45"/></linearGradient></defs>
+<rect x="4" y="4" width="248" height="248" rx="55" fill="url(#night)" stroke="#9c7241" stroke-width="5"/>
+<g stroke="url(#metal)" fill="none"><circle cx="128" cy="128" r="95" stroke-width="3"/><circle cx="128" cy="128" r="86" stroke-width="2"/></g>
+<g transform="rotate(-15 128 128)" fill="url(#metal)" stroke="#0c1525" stroke-width="4"><path d="M15 119Q43 65 172 93L221 76L215 106L242 119L215 132L221 162L172 145Q43 173 15 119Z"/><path d="M68 151L81 170H139L154 151Z"/><path fill="none" d="M19 119H235M23 117Q70 88 216 112M23 121Q70 150 216 126"/></g></svg>
