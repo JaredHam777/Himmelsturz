@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.9.3** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.9.4** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -26,7 +26,7 @@ Select **Enter hall** to start. An amber arc points toward a nearby opening hatc
 | Mouse wheel or Q | Swap between the starter and secondary slots |
 | E | Open a door, operate a station, buy equipment or claim a prize |
 | G | Refill the selected slot at a chalk outline |
-| Hold Tab | Show the deck chart and objective progress while play continues |
+| Hold Tab | Compare door costs, available points, rewards and open routes while play continues |
 | Escape | Pause. Choose Resume to continue. Choosing a camera resets the run. |
 
 A defeat earns 100 points. Headshots deal double damage and earn 150 points on a defeat. After a fatal hit the camera falls to the deck. Choose **Try again** after the short debrief to begin a fresh run.
@@ -47,7 +47,9 @@ Leaving the lounge early resets transmission progress. Sending the beacon comple
 
 ### Stores
 
-The twelve fictional period designs share two inventory slots. Your starter stays available when you replace the secondary. At any chalk outline, **G** refills the selected slot for 100 points for the starter or 150 for a secondary. When every slot and its reserves are empty, G grants a free emergency starter supply.
+The twelve fictional period designs share two inventory slots. Your starter stays available when you replace the secondary. A chalk-wall purchase unlocks that item for the rest of the run. Return to its wall to reclaim it for free with the ammunition you left in it. An item obtained only from the mystery box is lost when you replace it. The trade prompt tells you which item will be stored or replaced.
+
+At any chalk outline, **G** refills the selected slot for 100 points for the starter or 150 for a secondary. When every slot and its reserves are empty, G grants a free emergency starter supply.
 
 | Room | Stock |
 | --- | --- |
@@ -56,7 +58,7 @@ The twelve fictional period designs share two inventory slots. Your starter stay
 | Bridge | Luchs |
 | Lounge | Wachhund |
 
-The box costs 600 points. Wait for the selection to settle and press E again within 12 seconds to claim the prize.
+The box costs 600 points. Wait for the selection to settle and press E again within 12 seconds to claim the prize. If you leave while it is ready, a countdown and arrow point back to the box.
 
 ### Display
 
@@ -69,6 +71,8 @@ See [audio sources and review](AUDIO.md) for the CC0 recordings and the listenin
 ## Development checks
 
 Read [the latest handoff](DEVELOPMENT_STATE.md), [backlog](BACKLOG.md), [player feedback](PLAYER_FEEDBACK.md) and [release checks](QUALITY_GATES.md) before resuming a cycle. The [game design](GAME_DESIGN.md), [art direction](ART_DIRECTION.md) and [asset registry](ASSET_REGISTRY.md) record design decisions.
+
+Run `npm run test:shops` for three spending routes and the shop and directory captures. For the detailed ledger use `node tools/economy-test.js --json`. Add `--pressure` to test lower accuracy and emergency refills.
 
 Use `node tools/navigation-test.js 42` to replay a specific pursuit seed. Run `npm run test:threats` for arrival timing, dodge and pursuit checks and three HUD screenshots. Run `npm run test:motion` for the walking, strike, collapse, first-person motion and reload sheets. Inspect the frames manually after the static-motion checks.
 

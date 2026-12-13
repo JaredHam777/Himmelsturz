@@ -2,7 +2,7 @@ import * as T from 'three'
 import {hall} from './hall.js'
 import {buildEngine} from './engine.js'
 import {buildBridge} from './bridge.js'
-import {names,guide} from './itinerary.js'
+import {names,guide,rewards,balance} from './itinerary.js'
 import {cameras,deckAt,cameraKeys,artwork} from './cameras.js'
 import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
@@ -141,8 +141,18 @@ function projectInteraction(){
   const y=T.MathUtils.clamp((1-pin.y)*50,24,82)
   pointer.style.left=x+'%'
   pointer.style.top=y+'%'
-  pointer.querySelector('kbd').textContent=item.text.startsWith('[G]')?'G':'E'
-  label.textContent=item.text.replace(/^\[(?:E|G)\]\s*/,'').replace('[E/G]','or G')
+  const key=pointer.querySelector('kbd'),quote=el('quote')
+  const binding=item.text.match(/^\[([EG/]+)\]\s*/)
+  key.hidden=!binding
+  key.textContent=binding?.[1]??''
+  label.textContent=item.text.slice(binding?.[0].length??0)
+  quote.hidden=!item.cost
+  if(item.cost){
+    const unlock=item.shop?.gunId>0&&item.shop.gunId!==run.equipment.gunId
+    const benefit=item.gate?rewards[item.gate.id]:unlock?'Reclaim free this run':item.shop?.gunId===-1?'12s to claim':''
+    quote.textContent=(benefit?benefit+'  /  ':'')+'E · '+balance(run.points,item.cost)
+    quote.classList.toggle('short',run.points<item.cost)
+  }
   pointer.hidden=false
 }
 const showThreats=threatDisplay(el('threats'))

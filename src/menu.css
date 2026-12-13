@@ -82,3 +82,8 @@ body:has(#chart:not([hidden])) #location{display:none}
 #threats .second{display:none}
 #threats [data-kind=strike]{color:#ff6442}
 #threats [data-kind=strike] .second{display:block;stroke:#ffebe0;stroke-width:4}
+#quote{margin-top:.42em;padding-top:.38em;border-top:1px solid #d4ae704a;font-size:.91em;color:#84e8ce}
+#quote.short{color:#ffc48a}
+#chart [data-access=ready] span{color:#84e8ce}
+#chart [data-access=locked] span{color:#ffc48a}
+#chart{max-width:min(96vw,39em)}

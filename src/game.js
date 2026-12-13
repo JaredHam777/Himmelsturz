@@ -54,7 +54,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     const [cost,msg]=kit.buy(shop,score,refill)
     score-=cost
     if(cost){audio.relay(false);lastPulse=-Infinity}
-    if(msg)hint(msg,1.5)
+    if(cost)hint((msg||'Mystery draw')+'  ·  −'+cost+' pts',1.8)
+    else if(msg)hint(msg,1.5)
     else messageUntil=0
     showAmmo()
   }
@@ -98,9 +99,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   }
   function action(){
     const gate=gates.find(d=>!open.has(d.id)&&distance(pos,d)<2.65)
-    if(gate)return {gate,point:{...gate,y:1.68},text:'[E] Open '+gate.name+'  ·  '+gate.cost+' pts'}
+    if(gate)return {gate,cost:gate.cost,point:{...gate,y:1.68},text:'[E] Open '+gate.name+'  ·  '+gate.cost+' pts'}
     const shop=stock.find(s=>s.deck===deck&&distance(pos,s)<2.4)
-    if(shop)return {shop,point:shop,text:kit.prompt(shop)}
+    if(shop)return {shop,cost:kit.price(shop),point:shop,text:kit.prompt(shop)}
     const point=controls[deck]
     if(!point||distance(pos,point)>2.3)return null
     const label={engine:!enginesRunning&&'Start engines',bridge:!courseLocked&&'Set course',
@@ -156,6 +157,13 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       return 'RADIO  '+tuned+'/3 locked   '+meter+'   '+timing
     }
     if(clock<messageUntil)return message
+    const draw=kit.drawStatus
+    if(draw&&action()?.shop?.gunId!==-1){
+      const box=stock.find(s=>s.gunId===-1)
+      const [x,z]=relative(box)
+      const arrow=arrows[(8+Math.round(Math.atan2(x,z)*4/Math.PI))%8]
+      return 'Mystery box  ·  '+draw.name+'  /  '+draw.seconds+'s to claim  '+arrow+'  '+Math.ceil(distance(pos,box))+' m'
+    }
     if(beaconSent)return 'MISSION COMPLETE  ·  Endless survival  /  Esc for debrief'
     if(deck==='lounge'&&courseLocked){
       if(wave<beaconWave)return 'BEACON  ·  Hold here for all of wave '+beaconWave+'  /  Waiting to start'
@@ -574,6 +582,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   }
   return {
     get dying(){return state==='dying'},
+    get points(){return score??0},
     get opened(){return open},
     get clearance(){return clearance},
     get serum(){return serum},

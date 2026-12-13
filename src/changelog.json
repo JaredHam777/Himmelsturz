@@ -1,5 +1,15 @@
 [
   {
+    "id": "quartermaster-ledger-094",
+    "date": "2026-12-13",
+    "title": "Keep what you buy",
+    "notes": [
+      "Buy a secondary at a chalk wall once per run. Swap it out and reclaim it there for free with the ammunition you left in it.",
+      "Door and shop prompts show the points you need or what you will have left. Hold Tab to compare room rewards, prices and open routes.",
+      "Mystery draws show which item will be stored or replaced. If you walk away, follow the countdown back to the box."
+    ]
+  },
+  {
     "id": "pressure-warning-093",
     "date": "2026-12-13",
     "title": "A chance to dodge",

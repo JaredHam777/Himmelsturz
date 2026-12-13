@@ -4,7 +4,7 @@ The player is stranded aboard an experimental 1947 airship above the Alps. Resto
 
 ## Decisions under pressure
 
-A player earns points through survival and chooses between opening the next door, stocking supplies, gambling on the mystery box and buying access to permanent health. Preserve a viable starter-only path and an escape from empty reserves. Track time to each purchase and compare at least two viable spending strategies before changing costs.
+A player earns points through survival and chooses between opening the next door, stocking supplies, gambling on the mystery box and buying access to permanent health. A wall purchase unlocks free retrieval with the remaining supply for this run. A box draw alone carries the risk of losing the prize on a later trade. Preserve a viable starter-only path and an escape from empty reserves. Track time to each purchase and compare at least two viable spending strategies before changing costs.
 
 The ring around the central tower offers a choice of routes. Keep the catwalks legible and let pursuit continue through opened doors. Warn before an enemy appears. The player should be able to see a new danger, understand its source and choose a response.
 

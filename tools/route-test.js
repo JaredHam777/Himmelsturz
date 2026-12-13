@@ -189,6 +189,9 @@ for(const fps of [20,60,120]){
   assert.equal(points(),before-600)
   for(let i=0;i<Math.ceil(1.9/dt);i++)step(null,false)
   const prize=play.offer
+  walk(0,11.8)
+  assert.match(objective(),/Mystery box.*s to claim/,trace())
+  walk(0,9)
   use()
   assert.equal(play.equipment.gunId,prize)
   assert.equal(play.offer,-1)

@@ -19,6 +19,20 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 3. Run `node tools/desktop.js airship 11,12,13,14,15,16,23,24`. Compare the PNGs with [the deck concept](art/decks.png) and [the radio and lab concept](art/cabins.png). Inspect the exit views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
 
+## 0.9.4 spending choices · 2026-12-13
+
+The same 60 Hz controller ran Chapter 1 with three purchase orders. It tracks visible heads and sprints toward known waypoints. Times are simulated seconds from spawn. The blocked column counts attempts without enough points.
+
+| Route | Engine door | Kurier | Blocked | Spent | Balance at beacon | Finish |
+|---|---:|---:|---:|---:|---:|---:|
+| Starter only | 4.85 | — | 0 | 1,300 | 5,100 | 85.37 |
+| Shop first | 13.50 | 3.87 | 2 | 1,750 | 4,750 | 95.35 |
+| Engine first, then shop | 4.85 | 16.98 | 0 | 1,750 | 4,700 | 93.45 |
+
+All three completed on wave 4 without deaths. Early shopping delayed the engine by 8.65 seconds, including a 5.45-second wait at the door. The starter route ran with no reserve for 2.07 seconds. A second profile used torso aim and sent every fourth shot high. It finished in 92.92, 106.63 and 99.27 seconds respectively. The starter exhausted its supply and used one free refill. The other two avoided shortages. These are repeatable tradeoffs in scripted routes. Human difficulty and longer endless runs remain unmeasured.
+
+The ship design calls for a viable starter route and a reason to spend. Kept prices and gave direct purchases lasting value through free retrieval at the original wall. Tests preserve partially used ammunition, including after a paid refill, and reset ownership on a new run. The HUD review at 920 × 600 showed the Kurier price, a 300-point shortfall and the separate G refill. Directory bounds passed at five sizes from 860 × 520 to 1920 × 1080.
+
 ## 0.9.3 threat readability · 2026-12-13
 
 The original controller applied damage on first contact. The crew now draw back, reach over 420 ms and recover over 150 ms. The ship design calls for a warning the player can act on. Amber hatches and red double chevrons communicate direction through shape and position as well as color. When warnings overlap, an imminent strike takes priority.
