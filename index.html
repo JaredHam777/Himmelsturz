@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Himmelsturz • Resonance Hall</title>
+<style>
+body{margin:0;background:#06101f;color:#f2e9d9;font:13px 'Segoe UI',sans-serif;overflow:hidden}
+canvas{display:block}
+#overlay{position:absolute;inset:0;background:linear-gradient(#03070e99,transparent 24%,transparent 70%,#02060eee);pointer-events:none}
+header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+header{top:5%}footer{bottom:5%}
+small,b{font:600 11px monospace;letter-spacing:.18em;text-transform:uppercase;color:#efbd7b}
+h1{font:26px Georgia;letter-spacing:.19em;margin:5px 0}
+button{pointer-events:auto;cursor:pointer;background:#0b1623b0;color:inherit;border:1px solid #fff4;padding:11px 14px;font:inherit;margin:2px}
+button:hover,[aria-current=true],#play{color:#111b24;background:#efc58d}
+#play{font-weight:700;letter-spacing:.08em;padding:14px 23px}
+#status{position:absolute;bottom:5%;left:5%;font:bold 18px monospace;white-space:pre;text-shadow:0 2px 4px black}
+#aim{position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:0 0 5px black}
+#flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px currentColor;opacity:0}
+</style>
+<div id="overlay"><header><div><small>LZ 199 &nbsp; / &nbsp; 1947</small><h1>HIMMELSTURZ</h1></div><b id="title">Loading chamber…</b></header>
+<footer><div><small>Survey cameras &nbsp; / &nbsp; 1–6 &nbsp; · &nbsp; H hides controls</small><nav></nav></div>
+<div>WASD move &nbsp; · &nbsp; Mouse look &nbsp; · &nbsp; Click pulse &nbsp; · &nbsp; Esc pause &nbsp; <button id="play" disabled>Enter hall</button></div></footer></div>
+<div id="status" hidden></div><div id="aim" hidden></div><div id="flash"></div>
+<script type="module" src="./src/main.js"></script></html>

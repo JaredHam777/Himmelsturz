@@ -1,0 +1,274 @@
+import * as T from 'three'
+import {createCrew} from './crew.js'
+import {createAudio} from './audio.js'
+
+const cabinets=[]
+for(const x of [-4.75,4.75])for(const z of [-4.75,4.75]){
+  cabinets.push(new T.Box3().setFromCenterAndSize(new T.Vector3(x,1.15,z),new T.Vector3(1.85,2.3,1.85)))
+}
+const V = (x,z) => new T.Vector3(x,0,z)
+const clamp = T.MathUtils.clamp
+const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
+function walkable(x,z){
+  const a = Math.abs(x), b = Math.abs(z)
+  return x*x+z*z > 3.24**2 && (
+    (a < 5.69 && b < 5.69 && Math.min(a,b)<3.55) ||
+    (a < 1.18 && b < 37) ||
+    (a < 10 && b < 1.18))
+}
+function move(p,dx,dz){
+  if(walkable(p.x+dx,p.z+dz)){ p.x+=dx; p.z+=dz; return }
+  if(walkable(p.x+dx,p.z)) p.x+=dx
+  if(walkable(p.x,p.z+dz)) p.z+=dz
+}
+
+// Four bridge entrances alternating with the corners around the tower.
+// The octagon's edges stay outside the circular collision boundary.
+const ring = [[0,4],[3.45,3.45],[4,0],[3.45,-3.45],[0,-4],[-3.45,-3.45],[-4,0],[-3.45,3.45]].map(([x,z])=>V(x,z))
+const edgeLength=distance(ring[0],ring[1])
+function clear(a,b){
+  const n = Math.ceil(distance(a,b)*5)
+  for(let i=1;i<n;i++){
+    if(!walkable(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false
+  }
+  return true
+}
+function routesTo(player){
+  const costs = ring.map(p=>clear(p,player)?distance(p,player):Infinity)
+  for(let pass=0;pass<4;pass++){
+    for(let i=0;i<8;i++) costs[i]=Math.min(costs[i],edgeLength+costs[(i+7)%8],edgeLength+costs[(i+1)%8])
+  }
+  return costs
+}
+function waypoint(p,player,costs){
+  if(clear(p,player))return player
+  let target=player, best=Infinity
+  for(let i=0;i<8;i++){
+    const d=distance(p,ring[i])
+    if(d>.14 && d+costs[i]<best && clear(p,ring[i])){
+      best=d+costs[i]
+      target=ring[i]
+    }
+  }
+  return target
+}
+
+export function game(scene,camera,canvas,el){
+  const audio=createAudio(), keys=new Set(), pool=[], enemies=[]
+  const play=el('play'), title=el('title'), overlay=el('overlay')
+  const aim=el('aim'), status=el('status'), flash=el('flash')
+  const pos=camera.position
+  let state='survey', yaw, pitch, clock, steps, wave, health, score
+  let cooldown, invulnerable, breakTime, glow, remaining, spawnTime, serial
+  const pulse=new T.Mesh(new T.RingGeometry(.95,1,48),new T.MeshBasicMaterial({
+    color:0xeac3ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide
+  }))
+  pulse.visible=false
+  const direction=new T.Vector3()
+  function hidePulse(){
+    pulse.visible=false
+    flash.style.opacity='0'
+    aim.hidden=status.hidden=true
+  }
+  function reset(){
+    if(state==='playing')audio.pause()
+    state='survey'
+    keys.clear()
+    for(const e of enemies)scene.remove(e.body)
+    enemies.length=0
+    scene.remove(pulse)
+    hidePulse()
+    play.textContent='Enter hall'
+  }
+  function spawn(x,z){
+    const index=pool.findIndex(body=>!body.parent)
+    const body=index<0?createCrew(pool.length):pool[index]
+    if(index<0)pool.push(body)
+    body.position.set(x,0,z)
+    body.rotation.set(0,0,0)
+    scene.add(body)
+    enemies.push({body,phase:serial++*1.7,hp:2+Math.floor((wave-1)/4),stun:0})
+  }
+  function nextWave(){
+    wave++
+    audio.wave()
+    remaining=3+wave*2
+    spawnTime=0
+    breakTime=0
+    if(wave===1){
+      spawn(0,14)
+      remaining--
+      spawnTime=1.4
+    }
+  }
+  function begin(){
+    if(state!=='paused'){
+      reset()
+      pos.set(0,1.66,24)
+      camera.fov=67
+      camera.updateProjectionMatrix()
+      camera.rotation.set(0,0,0,'YXZ')
+      yaw=pitch=clock=steps=wave=score=serial=cooldown=invulnerable=glow=0
+      health=100
+      scene.add(pulse)
+      nextWave()
+    }
+    state='playing'
+    overlay.hidden=true
+    aim.hidden=status.hidden=false
+  }
+  function pause(){
+    if(state!=='playing')return
+    state='paused'
+    keys.clear()
+    audio.pause()
+    hidePulse()
+    overlay.hidden=false
+    title.textContent='Paused  /  Wave '+wave+'  /  '+score+' pts  ·  Cameras reset run'
+    play.textContent='Resume'
+  }
+  function lose(){
+    state='dead'
+    keys.clear()
+    audio.end()
+    hidePulse()
+    overlay.hidden=false
+    title.textContent='Signal lost  /  Wave '+wave+'  /  '+score+' pts'
+    play.textContent='Try again'
+    document.exitPointerLock()
+  }
+  play.onclick=async()=>{
+    try {
+      audio.start()
+      await canvas.requestPointerLock()
+    } catch {
+      audio.pause()
+      title.textContent='Mouse capture unavailable  ·  Click to retry'
+    }
+  }
+  document.addEventListener('pointerlockchange',()=>{
+    if(document.pointerLockElement===canvas)begin()
+    else pause()
+  })
+  document.addEventListener('pointerlockerror',()=>{
+    audio.pause()
+    title.textContent='Mouse capture unavailable  ·  Click to retry'
+  })
+  addEventListener('blur',()=>{
+    if(state==='playing'){pause(); document.exitPointerLock()}
+  })
+  addEventListener('keydown',e=>{
+    if(state!=='playing')return
+    if(e.code==='Escape'){pause();document.exitPointerLock();return}
+    keys.add(e.code)
+  })
+  addEventListener('keyup',e=>keys.delete(e.code))
+  addEventListener('mousemove',e=>{
+    if(state!=='playing')return
+    yaw-=e.movementX*.002
+    pitch=clamp(pitch-e.movementY*.002,-1.43,1.43)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+  })
+  addEventListener('mousedown',e=>{
+    if(state!=='playing'||e.button!==0||cooldown>0)return
+    cooldown=.27
+    audio.pulse()
+    camera.getWorldDirection(direction)
+    pulse.quaternion.copy(camera.quaternion)
+    pulse.visible=true
+    glow=.26
+    flash.style.color='#bc88ff'
+    // A forward resonance wave catches aligned crew until blocked by the tower.
+    const ray=new T.Ray(pos,direction)
+    const flat=direction.clone().setY(0).normalize()
+    const nearCore=pos.clone().setY(0).addScaledVector(flat,Math.max(0,-pos.dot(flat)))
+    const blocked=nearCore.length()<2.92
+    let hit=false
+    const contact=new T.Vector3()
+    let limit=Infinity
+    for(const box of cabinets){
+      if(ray.intersectBox(box,contact))limit=Math.min(limit,pos.distanceTo(contact))
+    }
+    for(let i=enemies.length-1;i>=0;i--){
+      const enemy=enemies[i], p=enemy.body.position
+      if((blocked && p.dot(flat)>0)||distance(p,pos)>limit)continue
+      const center=p.clone()
+      center.y=1.48
+      const low=p.clone()
+      low.y=.41
+      if(ray.distanceSqToSegment(low,center)>.49**2)continue
+      hit=true
+      enemy.stun=.22
+      if(--enemy.hp<=0){
+        score+=100
+        scene.remove(enemy.body)
+        enemies.splice(i,1)
+      }
+    }
+    if(hit){audio.hit();aim.style.background='#ffb449'}
+  })
+
+  function update(dt){
+    if(state!=='playing')return
+    clock+=dt
+    invulnerable-=dt
+    cooldown-=dt
+    glow=Math.max(0,glow-dt*1.5)
+    flash.style.opacity=String(glow)
+    if(cooldown<=0){pulse.visible=false; aim.style.background='white'}
+    if(pulse.visible){
+      const age=.27-cooldown
+      pulse.position.copy(pos).addScaledVector(direction,.45+age*26)
+      pulse.material.opacity=cooldown*2.4
+      pulse.scale.setScalar(.045+age*5)
+    }
+    const right=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
+    const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))
+    const stride=dt*4.5/Math.max(1,Math.hypot(right,forward))
+    if(right||forward)steps+=dt*11
+    move(pos,(Math.cos(yaw)*right-Math.sin(yaw)*forward)*stride,
+      (-Math.sin(yaw)*right-Math.cos(yaw)*forward)*stride)
+    pos.y=1.66+.024*Math.sin(steps)
+    if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14){
+      const entrances=[[0,7],[0,-7],[9,0],[-9,0],[0,34],[0,-34]].filter(([x,z])=>Math.hypot(pos.x-x,pos.z-z)>6)
+      const [x,z]=entrances[serial%entrances.length]
+      spawn(x,z)
+      remaining--
+      spawnTime=Math.max(.48,1.55-wave*.09)
+    }
+    const costs=routesTo(pos)
+    for(const enemy of enemies){
+      const {body,phase}=enemy,p=body.position
+      const target=waypoint(p,pos,costs)
+      const angle=Math.atan2(target.x-p.x,target.z-p.z)
+      body.rotation.y=angle
+      enemy.stun-=dt
+      const speed=enemy.stun>0?0:Math.min(3.6,1.15+wave*.18+.16*Math.cos(phase))
+      body.userData.animate(clock+phase,speed)
+      if(distance(p,pos)>.86){
+        move(p,Math.sin(angle)*dt*speed,Math.cos(angle)*dt*speed)
+      } else if(invulnerable<=0 && speed){
+        health-=20
+        audio.hurt()
+        glow=.86
+        flash.style.color='#ff2012'
+        invulnerable=1.05
+        if(health<=0){lose();return}
+      }
+      for(const other of enemies){
+        const q=other.body.position,d=distance(p,q)
+        if(other===enemy||d>=.62)continue
+        const push=Math.min(dt*1.3,(.62-d)*.5)
+        move(p,d?push*(p.x-q.x)/d:push,d?push*(p.z-q.z)/d:0)
+      }
+    }
+    if(!remaining&&!enemies.length){
+      if(!breakTime){breakTime=4;health=Math.min(100,health+30)}
+      if((breakTime-=dt)<=0)nextWave()
+    }
+    status.textContent='WAVE '+wave+'   /   '+health+' HP   /   '+score+' PTS'+
+      (breakTime>0?'   ·   NEXT WAVE IN '+Math.ceil(breakTime):'   ·   '+(remaining+enemies.length)+' LEFT')
+  }
+  return {get active(){return state==='playing'},reset,update}
+}
+

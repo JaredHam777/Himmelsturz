@@ -1,0 +1,58 @@
+import * as T from 'three'
+
+// A tileable, seeded patina in world coordinates keeps the grain at the
+// same scale on long beams, small fasteners and the Blender assembly.
+export function foundryFinish(){
+  let seed=743
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const N=512, field=new Float32Array(N*N)
+  for(let n=4;n<=N;n*=2){
+    const cells=Float32Array.from({length:n*n},rand)
+    const sample=(x,y)=>cells[(x%n)+(y%n)*n]
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+      const a=i*n/N,b=j*n/N,x=Math.floor(a),y=Math.floor(b),u=a-x,v=b-y
+      field[j*N+i]+=((1-v)*((1-u)*sample(x,y)+u*sample(x+1,y))+v*((1-u)*sample(x,y+1)+u*sample(x+1,y+1))-.5)
+    }
+  }
+  const pixels=new Uint8Array(N*N*4)
+  for(let i=0;i<N*N;i++){
+    const gray=Math.min(255,Math.max(0,128+field[i]*54+(rand()-.5)*72))
+    pixels.set([gray,gray,gray,255],4*i)
+  }
+  const grime=new T.DataTexture(pixels,N,N)
+  grime.wrapS=grime.wrapT=T.RepeatWrapping
+  grime.generateMipmaps=true
+  grime.minFilter=T.LinearMipMapLinearFilter
+  grime.magFilter=T.LinearFilter
+  grime.anisotropy=4
+  grime.needsUpdate=true
+  return mat=>{
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.patina={value:grime}
+      shader.vertexShader='varying vec3 hallPos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        vec4 hallVertex=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          hallVertex=instanceMatrix*hallVertex;
+        #endif
+        hallPos=(modelMatrix*hallVertex).xyz;`)
+      shader.fragmentShader='varying vec3 hallPos; uniform sampler2D patina;\n'+shader.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 projected=vec2(hallPos.x+.54*hallPos.z,hallPos.y-.71*hallPos.z);
+          float grit=texture2D(patina,projected*.36).r;
+          float stain=texture2D(patina,projected*vec2(.19,.035)).r;
+          diffuseColor.rgb*=.22+grit*.89+stain*.31;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.039,.021),smoothstep(.68,.95,grit*.65+stain*.35)*.8);`)
+        .replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=clamp(roughnessFactor+(grit-.55)*.54,.18,.84);`)
+        .replace('#include <fog_fragment>',`
+          #include <fog_fragment>
+          float haze=smoothstep(1.,18.,-hallPos.y)*smoothstep(2.,20.,vFogDepth);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.22,.34,.51),haze*.84);
+          gl_FragColor.rgb*=.94+.12*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));`)
+    }
+    return mat
+  }
+}

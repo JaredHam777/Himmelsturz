@@ -1,0 +1,188 @@
+// All synthesis is local. The context is created only on a play gesture.
+export function createAudio() {
+  let ctx, mix, bed, noise, timer, playing = false
+  const voices = new Set()
+  const random = (lo, hi) => lo + Math.random() * (hi - lo)
+
+  function source(type, hz) {
+    if (type === 'noise') {
+      const n = ctx.createBufferSource()
+      n.buffer = noise
+      n.loop = true
+      n.playbackRate.value = random(.89, 1.11)
+      const band = ctx.createBiquadFilter()
+      band.type = 'bandpass'
+      band.Q.value = .75
+      band.frequency.value = hz
+      n.connect(band)
+      return [n, band, band.frequency]
+    }
+    const osc = ctx.createOscillator()
+    osc.type = type
+    osc.frequency.value = hz
+    return [osc, osc, osc.frequency]
+  }
+
+  function route(node, pan, bus) {
+    const amp = ctx.createGain()
+    const spatial = ctx.createStereoPanner()
+    spatial.pan.value = pan
+    node.connect(amp).connect(spatial).connect(bus)
+    return amp.gain
+  }
+
+  function drift(param, rate, depth) {
+    const lfo = ctx.createOscillator()
+    const amount = ctx.createGain()
+    lfo.frequency.value = rate
+    amount.gain.value = depth
+    lfo.connect(amount).connect(param)
+    lfo.start()
+  }
+
+  function layer(type, hz, level, pan, rate, depth) {
+    const [src, output, pitch] = source(type, hz)
+    const gain = route(output, pan, bed)
+    gain.value = level
+    drift(gain, rate, depth)
+    drift(pitch, rate * .39, hz * (type === 'noise' ? .28 : .006))
+    src.start()
+  }
+
+  function init() {
+    if (!window.AudioContext) return false
+    try {
+      ctx = new AudioContext()
+    } catch { return false }
+    noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = random(-1, 1)
+
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -15
+    limiter.knee.value = 7
+    limiter.ratio.value = 10
+    limiter.attack.value = .002
+    limiter.release.value = .2
+    mix = ctx.createGain()
+    mix.gain.value = 0
+    bed = ctx.createGain()
+    bed.connect(mix)
+    mix.connect(limiter).connect(ctx.destination)
+
+    // Offset propeller harmonics, wind through two vents and a wavering coil.
+    layer('sine', 49, .048, -.24, 4.3, .013)
+    layer('triangle', 98.6, .021, .32, 4.37, .009)
+    layer('noise', 162, .31, -.53, .091, .12)
+    layer('noise', 488, .083, .59, .064, .056)
+    layer('triangle', 293, .007, 0, .42, .005)
+    layer('noise', 3250, .008, .19, 7, .005)
+    return true
+  }
+
+  function note(type, from, to, level, duration, pan = 0, delay = 0, attack = .006) {
+    if (!playing) return
+    const t = ctx.currentTime + delay
+    const [src, output, pitch] = source(type, from)
+    const gain = route(output, pan, mix)
+    pitch.setValueAtTime(from, t)
+    pitch.exponentialRampToValueAtTime(to, t + duration * .7)
+    gain.setValueAtTime(0, t)
+    gain.linearRampToValueAtTime(level, t + attack)
+    gain.exponentialRampToValueAtTime(.0001, t + duration)
+    voices.add(src)
+    src.onended = () => voices.delete(src)
+    src.start(t)
+    src.stop(t + duration + .01)
+  }
+
+  function weather() {
+    const side = random(-.95, .95)
+    if (Math.random() < .43) {
+      // Distant thunder rolls back from the opposite side of the chamber.
+      note('noise', 310, 63, .66, 4.8, side, 0, .24)
+      note('noise', 181, 55, .52, 4, -side, .74, .45)
+    } else {
+      const hz = random(94, 147)
+      for (const ratio of [1, 2.46, 3.85]) {
+        note('triangle', hz * ratio, hz * ratio * .76, .038 / ratio, 2.1, side, 0, .23)
+      }
+      note('noise', 820, 210, .12, .64, side, .22, .11)
+      note('sine', hz * 3, hz * 2.9, .023, 1.2, side, .69)
+    }
+    timer = setTimeout(weather, random(4600, 10800))
+  }
+
+  function start() {
+    if (playing || (!ctx && !init())) return
+    // Restarting immediately cuts the previous loss cue.
+    if (voices.size) pause()
+    clearTimeout(timer)
+    playing = true
+    ctx.resume().catch(() => {})
+    const t = ctx.currentTime
+    bed.gain.cancelScheduledValues(t)
+    bed.gain.setTargetAtTime(1, t, .28)
+    mix.gain.cancelScheduledValues(t)
+    mix.gain.setTargetAtTime(.68, t, .012)
+    timer = setTimeout(weather, random(1800, 3500))
+  }
+
+  function pause() {
+    if (!ctx) return
+    clearTimeout(timer)
+    playing = false
+    const t = ctx.currentTime
+    mix.gain.cancelScheduledValues(t)
+    mix.gain.setTargetAtTime(0, t, .004)
+    for (const src of voices) src.stop(t + .03)
+    voices.clear()
+    timer = setTimeout(() => ctx.suspend().catch(() => {}), 55)
+  }
+
+  function pulse() {
+    const hz = random(490, 545)
+    note('sine', 189, 47, .32, .44)
+    note('triangle', hz, 78, .16, .37)
+    note('noise', 4300, 240, .34, .32)
+    note('sine', hz * 2, hz * 3, .042, .68, .42, .04)
+    note('triangle', hz, 125, .052, .6, -.64, .105)
+    note('noise', 1340, 310, .12, .66, .7, .19)
+  }
+
+  function hit() {
+    note('noise', 1750, 440, .46, .18)
+    note('sine', random(720, 880), 420, .11, .19, 0, .015)
+  }
+
+  function hurt() {
+    for (const delay of [0, .19]) {
+      note('sine', 113, 46, .36, .44, 0, delay)
+      note('noise', 640, 85, .58, .52, 0, delay)
+    }
+    note('noise', 1520, 510, .14, 1, -.32, .1, .12)
+  }
+
+  function wave() {
+    for (const delay of [0, .48]) {
+      note('triangle', 145, 147, .14, 1.6, 0, delay, .08)
+      note('sine', 220, 219, .09, 1.7, .31, delay, .09)
+      note('noise', 650, 180, .26, 1.1, -.23, delay)
+    }
+  }
+
+  function end() {
+    if (!playing) return
+    clearTimeout(timer)
+    bed.gain.setTargetAtTime(0, ctx.currentTime, .12)
+    for (const hz of [73, 110, 147, 220]) {
+      note('triangle', hz, hz * .52, .1, 2.5, random(-.6, .6), 0, .2)
+    }
+    note('noise', 2100, 110, .24, 2.3, 0, 0, .16)
+    playing = false
+    timer = setTimeout(pause, 2550)
+  }
+
+  return {start, pause, pulse, hit, hurt, wave, end}
+}
+
