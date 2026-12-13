@@ -21,7 +21,7 @@ function enamel(side){
     ctx.fillText(text,256,y)
   }
   label(side<0?'PORT':'STARBOARD',92,58)
-  label('L I F T   R E L A Y   /   0 '+(side<0?1:2),137,24)
+  label(side<0?'02   /   ENGINE ROOM':'07   /   LOUNGE',137,26)
   ctx.fillRect(42,162,428,3)
   ctx.fillStyle='#dfd4b1'
   ctx.beginPath()

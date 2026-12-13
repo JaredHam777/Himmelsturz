@@ -8,5 +8,14 @@ export const cameras = [
   ['Relay',[-8.56,1.69,.48],[-10.39,1.52,0],61],
   ['Crew',[0,1.44,20.3],[0,1,17.3],41],
   ['Lounge',[-1.96,1.54,10.12],[-6.71,1.77,.2],69],
-  ['Meter',[.25,1.66,6],[3.85,1.53,10],67]
+  ['Meter',[.25,1.66,6],[3.85,1.53,10],67],
+  ['Engine',[0,1.65,6],[0,2.6,-12],55],
+  ['Bridge',[0,1.67,.5],[0,1.86,-7.5],62],
+  ['Throttle',[-1.85,1.63,-8.7],[0,1.7,-12.4],66],
+  ['Helm',[2.45,1.66,-4.6],[0,1.42,-7.46],62],
+  ['Engine lifts',[0,1.7,7],[0,1.65,12.4],65],
+  ['Bridge lifts',[0,1.7,0],[0,1.65,7.45],65]
 ]
+export const deckAt=i=>i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
+export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I']
+export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top'}

@@ -1,0 +1,26 @@
+# Himmelsturz milestones
+
+The effort ranges are the original estimates, not calendar deadlines. Each milestone needs its own playable test and must preserve earlier checks. Record the version, results, visual gaps and next test here when changing status.
+
+| Milestone | Estimated effort | State | What demonstrates completion |
+| --- | --- | --- | --- |
+| Basic playable prototype | 1–3 days | Passed | Start from menu, move, aim, hit a crew member, score, pause and restart. |
+| Functional round-based survival | 3–7 days | Passed | Clear successive waves, earn and spend points, take damage, die, reset and retain best wave. |
+| Detailed playable airship | 1–2 weeks | Passed in 0.6.0 | Traverse four distinct rooms, operate each station in order, send beacon and return alive. Check all eight lift directions, pursuit, readable exits and desktop renders. |
+| First ground destination and docking | 1–2 weeks | Next | Start aboard, watch approach and docking, walk ashore, survive a wave, complete a ground objective and reboard. Check departure, missed boarding, repeated visits and run state. |
+| Polished single-player vertical slice | 3–6 weeks | Open | First-time players can finish a full ship and shore mission unaided. Record their route, deaths and confusion. Profile frame times on named hardware, verify audio cues, resolve progression blockers and repeat the run. |
+| Full multi-location experience | 2–4 months | Open | Complete a circuit through multiple distinct ground stops with persistent progression. Verify every departure, return and missed ride. |
+| Polished online multiplayer | Several additional months | Open | Multiple clients complete the circuit together. Verify synchronized rounds, boarding, reconnects and rewards under latency and packet loss. |
+
+## Repeatable release checks
+
+1. Run `node tools/game-test.js` for movement, combat, invalid actions, pursuit, lift links, pause, death and reset. Run `node tools/route-test.js` to navigate from spawn using movement, mouse and interaction inputs. Both run on every Pages push.
+2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 16 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
+3. Run `node tools/desktop.js airship 11,12,13,14`. Compare the PNGs with [the deck concept](art/decks.png) and inspect the lift views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
+4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
+
+## 0.6.0 review · 2026-12-12
+
+The previous build had a hall and lounge. The new run goes from both relays to the engine throttle, bridge helm, lounge beacon and back to the hall. The scripted player completed this circuit at 20, 60 and 120 simulation updates per second in 46, 43 and 43 simulated seconds respectively, returning on wave 3 with 100 HP and 1,700 points. It tracks enemy positions for precise aim. This establishes reachability and state continuity. Human difficulty and play time still need observation.
+
+All 16 views passed. Four 1920 × 1080 captures used antialiasing on SwiftShader. These are visual checks only. The first bridge hull obscured the peaks, so the revised shape leaves a visible horizon above the wheel. The engine floor is drier and steam is thinner than in the concept. The bridge tables sit outside the central view. The upper gantries are scenery and travel between rooms uses timed lifts. Setting a course currently enables the beacon. Physical docking remains the next milestone.

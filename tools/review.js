@@ -1,7 +1,7 @@
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {cameras} from '../src/cameras.js'
+import {cameras,cameraKeys,deckAt} from '../src/cameras.js'
 const server=await createServer({server:{hmr:false,watch:null,port:5198,host:'127.0.0.1'}})
 await server.listen()
 const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']})
@@ -12,17 +12,36 @@ try {
   page.on('pageerror',e=>{console.error(e);errors.push(e)})
   page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
   await mkdir('review',{recursive:true})
-  await page.goto(server.resolvedUrls.local[0]+'?review'+(process.argv.includes('--lounge')?'&cam=9':''))
+  const filter=['hall','lounge','bridge','engine'].find(d=>process.argv.includes('--'+d))
+  const first=filter?cameras.findIndex((_,i)=>deckAt(i)===filter):0
+  await page.goto(server.resolvedUrls.local[0]+'?review&cam='+(first+1))
   await page.waitForSelector('body[data-render]',{state:'attached'})
+  const report=[]
   for(const [i,[name]] of cameras.entries()){
     if(i && process.argv.includes('--pair') && i>1)break
-    if(process.argv.includes('--lounge')&&i<8)continue
-    if(i && !(i===8 && process.argv.includes('--lounge')))await page.keyboard.press(String((i+1)%10))
+    if(filter&&deckAt(i)!==filter)continue
+    if(i!==first)await page.keyboard.press(cameraKeys[i])
     await page.waitForSelector('body[data-render="'+(i+1)+'"]',{state:'attached'})
     const data=await page.locator('canvas').evaluate(c=>c.toDataURL().split(',')[1])
     if(!data || data.length<30000)throw Error('Empty frame '+data?.length)
     await writeFile('review/'+name+'.png',Buffer.from(data,'base64'))
-    console.log(name)
+    const stats=await page.locator('canvas').evaluate(c=>{
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.drawImage(c,0,0,96,64)
+      const pixels=ctx.getImageData(0,0,96,64).data
+      let sum=0,squares=0,black=0,white=0
+      const n=pixels.length/4
+      for(let j=0;j<pixels.length;j+=4){
+        const y=.213*pixels[j]+.715*pixels[j+1]+.072*pixels[j+2]
+        sum+=y;squares+=y*y;black+=y<5;white+=y>250
+      }
+      return {deck:document.body.dataset.deck,width:c.width,height:c.height,mean:sum/n,
+        deviation:Math.sqrt(squares/n-(sum/n)**2),black:black/n,white:white/n}
+    })
+    console.log(name,stats.mean.toFixed(1),stats.deviation.toFixed(1))
+    report.push({name,...stats})
+    if(stats.deck!==deckAt(i)||stats.deviation<10||stats.black>.95||stats.white>.55)
+      throw Error(name+' invalid render '+JSON.stringify(stats))
     if(i===0){
       const loaded=page.waitForResponse(r=>r.url().endsWith('/concept.png'))
       await page.keyboard.press('c')
@@ -31,6 +50,13 @@ try {
       await page.locator('#split').press('ArrowRight')
       const split=await page.locator('#compare').evaluate(o=>o.style.getPropertyValue('--split'))
       if(split!=='51%')throw Error('Comparison slider failed')
+    }
+    if(i===10||i===11){
+      await page.keyboard.press('c')
+      await page.waitForSelector('#compare.wide')
+      const crop=await page.locator('#reference').evaluate(o=>getComputedStyle(o).backgroundPosition)
+      if(crop!==(i===10?'50% 100%':'50% 0%'))throw Error('Deck crop '+crop)
+      await page.keyboard.press('c')
     }
     if(i===8){
       await page.keyboard.press('c')
@@ -46,12 +72,14 @@ try {
       await page.waitForSelector('#compare',{state:'hidden'})
     }
   }
+  await writeFile('review/metrics-'+(filter||'all')+'.json',JSON.stringify(report,null,2))
   if(process.argv.includes('--export')){
-    const lounge=process.argv.includes('--lounge')
-    const data=await page.evaluate(l=>window.exportHall(l),lounge)
-    await writeFile(lounge?'review/Lounge.glb':'review/Hall.glb',Buffer.from(data,'base64'))
+    for(const id of filter?[filter]:['hall','lounge','engine','bridge']){
+      const data=await page.evaluate(d=>window.exportHall(d),id)
+      await writeFile('review/'+id[0].toUpperCase()+id.slice(1)+'.glb',Buffer.from(data,'base64'))
+    }
   }
-  if(!process.argv.includes('--pair')&&!process.argv.includes('--lounge')){
+  if(!process.argv.includes('--pair')&&!filter){
     await page.setViewportSize({width:480,height:320})
     await page.keyboard.press('h')
     await page.click('#options')

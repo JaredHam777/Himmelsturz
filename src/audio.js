@@ -66,6 +66,27 @@ export function createAudio() {
     drift(gain, rate, depth)
     drift(pitch, rate * .39, hz * (type === 'noise' ? .28 : .006))
     src.start()
+    return gain
+  }
+  let motor,radio,wind
+  function deck(id){
+    if(!ctx||!motor)return
+    const t=ctx.currentTime
+    motor.setTargetAtTime(id==='engine'?.093:.004,t,.25)
+    radio.setTargetAtTime(id==='bridge'?.024:0,t,.24)
+    wind.setTargetAtTime(id==='lounge'||id==='bridge'?.17:.033,t,.48)
+  }
+  function engine(){
+    note('noise',720,96,.56,1.5,-.3,.1)
+    for(const ratio of [1,2,3]){
+      note('triangle',29*ratio,63*ratio,.19/ratio,2.6,0,0,.85)
+    }
+    note('noise',2900,560,.23,1.3,.56,.83)
+  }
+  function course(){
+    for(const [i,hz] of [329,494,659,988].entries()){
+      note('sine',hz,hz,.094,.85,i*.21-.32,i*.115,.018)
+    }
   }
 
   function init() {
@@ -96,6 +117,9 @@ export function createAudio() {
     mix.connect(limiter).connect(output).connect(ctx.destination)
 
     // Offset propeller harmonics, wind through two vents and a wavering coil.
+    motor=layer('triangle',61,.004,-.16,6.5,.003)
+    radio=layer('noise',1260,0,.38,1.22,0)
+    wind=layer('noise',345,.033,.21,.27,.018)
     layer('sine', 49, .048, -.24, 4.3, .013)
     layer('triangle', 98.6, .021, .32, 4.37, .009)
     layer('noise', 162, .31, -.53, .091, .12)
@@ -327,5 +351,5 @@ export function createAudio() {
     timer = setTimeout(pause, 2550)
   }
 
-  return {start, pause, pulse, hit, hurt, wave, relay, crew, step, beacon, lift, arrive, end}
+  return {deck, engine, course, start, pause, pulse, hit, hurt, wave, relay, crew, step, beacon, lift, arrive, end}
 }

@@ -1,6 +1,9 @@
 import * as T from 'three'
 import {hall} from './hall.js'
-import {cameras} from './cameras.js'
+import {buildEngine} from './engine.js'
+import {buildBridge} from './bridge.js'
+import {names,guide} from './itinerary.js'
+import {cameras,deckAt,cameraKeys,artwork} from './cameras.js'
 import {createCrew} from './crew.js'
 import {buildLounge} from './lounge.js'
 import {createEquipment} from './equipment.js'
@@ -58,7 +61,9 @@ function compareArt(show){
   else params.delete('compare')
   history.replaceState(null,'','?'+params)
   if(show){
-    const url=new URL('../art/concept.png',import.meta.url)
+    const wide=surveyIndex>=10
+    el('compare').classList.toggle('wide',wide)
+    const url=wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
     el('reference').style.backgroundImage='url("'+url.href+'")'
   }
   toggle.textContent=show?'Concept  /  Live   ·   Close C':'Compare art · C'
@@ -68,8 +73,9 @@ toggle.onclick=()=>compareArt(compare.hidden)
 el('play').addEventListener('click',()=>{if(!compare.hidden)compareArt(false)})
 function resize(){
 
-  const width=compare.hidden?innerWidth:Math.min(innerWidth,innerHeight*1.5)
-  const height=compare.hidden?innerHeight:width/1.5
+  const aspect=compare.classList.contains('wide')?2:1.5
+  const width=compare.hidden?innerWidth:Math.min(innerWidth,innerHeight*aspect)
+  const height=compare.hidden?innerHeight:width/aspect
   const scale=Number(el('resolution').value)||1
   const ratio=Math.min(devicePixelRatio*scale,Math.sqrt(8294400/(width*height)),renderer.capabilities.maxTextureSize/Math.max(width,height))
   renderer.setPixelRatio(ratio)
@@ -86,10 +92,15 @@ const deck=new T.Group(),salon=new T.Group()
 deck.add(...scene.children.slice())
 scene.add(deck,salon)
 const hallFog=scene.fog, loungeFog=new T.FogExp2(0x362837,.012)
-const storm=await buildLounge(salon)
+const rooms={hall:deck,lounge:salon,engine:new T.Group(),bridge:new T.Group()}
+scene.add(rooms.engine,rooms.bridge)
+const [storm,motors,helm]=await Promise.all([buildLounge(salon),buildEngine(rooms.engine),buildBridge(rooms.bridge)])
+const fog={hall:hallFog,lounge:loungeFog,engine:new T.FogExp2(0x54332b,.029),bridge:new T.FogExp2(0x1e3241,.016)}
+const ticks={hall:animate,lounge:storm,engine:motors,bridge:helm}
 const drawMeter=createEquipment()
 let surveyIndex=0
 const run=game(scene,camera,canvas,el,{getSensitivity:()=>Number(el('sense').value)/100,onWave:bestWave})
+const updateChart=guide(run,el)
 function panels(mode){
   const survey=mode==='survey', settings=mode==='settings'
   el('panel').hidden=!survey
@@ -107,7 +118,7 @@ el('play').addEventListener('click',()=>panels(''))
 toggle.addEventListener('click',()=>panels(compare.hidden?'':'survey'))
 const buttons=cameras.map(([name],i)=>{
   const button=document.createElement('button')
-  button.textContent=((i+1)%10)+'  '+name
+  button.textContent=cameraKeys[i]+'  '+name
   button.onclick=()=>view(i)
   document.querySelector('nav').append(button)
   return button
@@ -131,9 +142,10 @@ function view(i){
   if(run.active)return
   run.reset()
   surveyIndex=i
-  toggle.hidden=i>1 && i!==8
+  toggle.hidden=!artwork[i]
   if(toggle.hidden&&!compare.hidden)panels("")
-  el("reference").style.backgroundPosition=i===0?"right top":i===8?"right bottom":"left bottom"
+  el('reference').style.backgroundPosition=artwork[i]||'center'
+  if(!compare.hidden)compareArt(true)
   const [name,p,target,fov]=cameras[i]
   inspectCrew(name==='Crew')
   camera.position.set(...p)
@@ -141,7 +153,7 @@ function view(i){
   camera.fov=fov
   camera.updateProjectionMatrix()
   buttons.forEach((b,j)=>b.setAttribute('aria-current',j===i))
-  el('title').textContent=(i>=8?'Deck 07':'Deck 04')+'  /  '+name
+  el('title').textContent='Deck '+names[deckAt(i)].slice(0,2)+'  /  '+name
   params.set('cam',i+1)
   history.replaceState(null,'','?'+params)
   dirty=true
@@ -158,7 +170,8 @@ addEventListener('keydown',e=>{
     if(compare.hidden)panels("")
   }
   if(e.key==='h')el('overlay').hidden=!el('overlay').hidden
-  if(/^[0-9]$/.test(e.key)&&el('settings').hidden)view((Number(e.key)+9)%10)
+  const index=cameraKeys.indexOf(e.key.toUpperCase())
+  if(index>=0&&el('settings').hidden&&!e.ctrlKey&&!e.metaKey&&!e.altKey)view(index)
 })
 el('play').disabled=false
 let last=performance.now()
@@ -169,11 +182,14 @@ function frame(t){
       if(lineup?.parent)scene.remove(lineup)
     }
     run.update(Math.min(.06,(t-last)*.001))
-    salon.visible=run.inRun?run.lounge:surveyIndex>=8
-    deck.visible=!salon.visible
-    scene.fog=salon.visible?loungeFog:hallFog
-    const tick=salon.visible?storm:animate
-    tick(review||!el('lightning').checked?1:t*.001)
+    updateChart()
+    const id=run.inRun?run.deck:deckAt(surveyIndex)
+    for(const name in rooms)rooms[name].visible=name===id
+    scene.fog=fog[id]
+    const time=review?1:t*.001
+    const effectTime=!el('lightning').checked&&['lounge','hall','bridge'].includes(id)?1:time
+    ticks[id](effectTime,run.inRun?(id==='engine'?run.enginesRunning:run.courseLocked):surveyIndex>=12)
+    document.body.dataset.deck=id
     renderer.render(scene,camera)
     if(run.active)drawMeter(renderer,run.equipment)
     else if(!run.inRun&&surveyIndex===9)drawMeter(renderer,{boosted:true,moving:false,pulseAge:Infinity,time:1})
@@ -184,14 +200,14 @@ function frame(t){
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-if(review)window.exportHall=async(lounge=false)=>{
+if(review)window.exportHall=async(id="hall")=>{
   const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js')
   const group=new T.Group()
-  for(const o of (lounge?salon:deck).children){
+  for(const o of rooms[id].children){
     if(o!==lineup && (o.isMesh || o.isGroup || o.isPointLight))group.add(o.clone())
   }
-  for(const [name,p,t,f] of (lounge?cameras.slice(8):cameras.slice(0,8))){
-    const c=new T.PerspectiveCamera(f,1.5,.045,lounge?900:160)
+  for(const [name,p,t,f] of cameras.filter((_,i)=>deckAt(i)===id)){
+    const c=new T.PerspectiveCamera(f,['engine','bridge'].includes(id)?2:1.5,.045,900)
     c.name=name
     c.position.set(...p)
     c.lookAt(...t)

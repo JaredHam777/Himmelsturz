@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import {writeFile,mkdir} from 'node:fs/promises'
 import {createServer} from 'vite'
-import {cameras} from '../src/cameras.js'
+import {cameras,cameraKeys} from '../src/cameras.js'
 import assert from 'node:assert/strict'
 const server=await createServer({server:{host:'127.0.0.1',port:5292,watch:null,hmr:false}})
 await server.listen()
@@ -17,7 +17,7 @@ try{
   const views=(process.argv[3]||'1,9,8,10').split(',').map(Number)
   await page.goto(server.resolvedUrls.local[0]+'?review&cam='+views[0])
   for(const id of views){
-    if(id!==views[0])await page.keyboard.press(String(id%10))
+    if(id!==views[0])await page.keyboard.press(cameraKeys[id-1])
     await page.waitForSelector('body[data-render="'+id+'"]',{state:'attached'})
     const {w,h,url,aa,gpu}=await page.locator('canvas').evaluate(c=>{
       const gl=c.getContext('webgl2')

@@ -267,7 +267,7 @@ export async function buildLounge(root){
     const ctx=label.getContext('2d')
     ctx.fillStyle='#221515';ctx.fillRect(0,0,768,128)
     ctx.font='bold 48px Georgia';ctx.textAlign='center';ctx.fillStyle='#ffd794'
-    ctx.fillText((s<0?'PORT':'STARBOARD')+'   /   DECK 04',384,82)
+    ctx.fillText((s<0?'PORT   /   BRIDGE 09':'STARBOARD   /   HALL 04'),384,82)
     const map=new T.CanvasTexture(label)
     map.colorSpace=T.SRGBColorSpace
     const sign=new T.Mesh(new T.PlaneGeometry(2.32,.387),new T.MeshBasicMaterial({map}))

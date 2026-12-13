@@ -54,13 +54,39 @@ function waypoint(p,player,costs){
   return target
 }
 
-const relays=[-1,1].map(side=>{
-  const point=V(10*side,0)
-  return {side,point,costs:routesTo(point),label:side<0?'PORT':'STARBOARD'}
-})
-const loungePanels=relays.map(({side,label})=>({side,label,point:V(4.15,10*side)}))
-const hallSpawns=[[-.72,7],[.72,-7],[9,0],[-9,0],[.74,14],[-.74,-14],[-.68,23],[.68,-23],[0,34],[0,-34]]
-const loungeSpawns=[[-1.8,-13],[2,13],[-1.8,13],[2,-13]]
+// Each lift stops on two decks. Keep the side unchanged in either direction.
+const decks={
+  hall:{
+    name:'Resonance Hall',level:1,
+    spawns:[[-.72,7],[.72,-7],[9,0],[-9,0],[.74,14],[-.74,-14],[-.68,23],[.68,-23],[0,34],[0,-34]],
+    arrival:side=>[8.6*side,0]
+  },
+  engine:{
+    name:'Engine Room',level:0,bounds:[-2.6,2.6,12],
+    control:V(0,-12.4),spawns:[[-1.9,-11],[1.9,11],[-1.9,11],[1.9,-11]],
+    arrival:side=>[1.65*side,11]
+  },
+  bridge:{
+    name:'Command Bridge',level:3,bounds:[-4,4,7],
+    control:V(0,-7.45),spawns:[[-3.8,-6.85],[3.8,6.85],[-3.8,6.85],[3.8,-6.85]],
+    arrival:side=>[3*side,6]
+  },
+  lounge:{
+    name:'Observation Lounge',level:2,bounds:[-2.8,3.8,13.5],
+    spawns:[[-1.8,-13],[2,13],[-1.8,13],[2,-13]],
+    arrival:side=>[2.6,10*side]
+  }
+}
+for(const deck of Object.values(decks))deck.panels=[]
+function connect(side,from,fromPoint,to,toPoint){
+  const label=side<0?'PORT':'STARBOARD'
+  decks[from].panels.push({side,label,to,point:fromPoint,costs:from==='hall'?routesTo(fromPoint):null})
+  decks[to].panels.push({side,label,to:from,point:toPoint})
+}
+connect(-1,'hall',V(-10,0),'engine',V(-1.65,12.4))
+connect(1,'hall',V(10,0),'lounge',V(4.15,10))
+connect(-1,'lounge',V(4.15,-10),'bridge',V(-3,7.45))
+connect(1,'engine',V(1.65,12.4),'bridge',V(3,7.45))
 const liftDuration=2.4
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
@@ -68,7 +94,8 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   const keys=new Set(), pool=[], enemies=[], fallen=[]
   const objective=el('objective'), powered=new Set()
   const lift=el('lift'), pursuit=[]
-  let lounge=false, ride=null, moving=false, lastPulse=-Infinity
+  let deck='hall', enginesRunning=false, courseLocked=false
+  let ride=null, moving=false, lastPulse=-Infinity
   let message, messageUntil, nextGrowl
   let firing=false, beaconSent=false, beaconWave=0
   const play=el('play'), title=el('title'), overlay=el('overlay')
@@ -90,19 +117,18 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     messageUntil=clock+duration
   }
   function move(p,dx,dz){
-    if(!lounge)return moveOnDeck(p,dx,dz)
-    p.x=clamp(p.x+dx,-2.8,3.8)
-    p.z=clamp(p.z+dz,-13.5,13.5)
+    if(deck==='hall')return moveOnDeck(p,dx,dz)
+    const [left,right,end]=decks[deck].bounds
+    p.x=clamp(p.x+dx,left,right)
+    p.z=clamp(p.z+dz,-end,end)
   }
-  const destination=()=>lounge?'Resonance Hall':'Observation Lounge'
-  const panels=()=>lounge?loungePanels:relays
   function depart(panel){
-    ride={side:panel.side,toLounge:!lounge,elapsed:0}
-    lift.textContent=panel.label+'  /  '+destination()
+    ride={side:panel.side,to:panel.to,elapsed:0}
+    lift.textContent=panel.label+'  /  '+decks[panel.to].name
     lift.style.animationPlayState='paused'
     lift.style.animationDelay='0s'
     lift.hidden=false
-    audio.lift(ride.toLounge)
+    audio.lift(decks[ride.to].level>decks[deck].level)
     hidePulse()
     keys.clear()
     moving=false
@@ -114,18 +140,19 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     ride.elapsed+=dt
     // Scrub the CSS fade with simulation time so Escape freezes it exactly.
     lift.style.animationDelay=-ride.elapsed+'s'
-    if(ride.elapsed>=liftDuration/2 && lounge!==ride.toLounge){
-      lounge=ride.toLounge
+    if(ride.elapsed>=liftDuration/2 && deck!==ride.to){
+      deck=ride.to
+      audio.deck(deck)
       // Only a complete wave on this deck powers the distress transmitter.
-      beaconWave=lounge?wave+1:0
+      beaconWave=deck==='lounge'&&courseLocked?wave+1:0
       // Requeue active pursuers ahead of unused spawns, retaining their damage.
       for(const enemy of enemies)pursuit.push(enemy.hp)
       remaining+=enemies.length
       enemies.length=fallen.length=0
       for(const body of pool)scene.remove(body)
       spawnTime=1
-      if(lounge)pos.set(2.6,1.66,ride.side*10)
-      else pos.set(ride.side*8.6,1.66,0)
+      const [x,z]=decks[deck].arrival(ride.side)
+      pos.set(x,1.66,z)
       yaw=Math.atan2(pos.x,pos.z)
       pitch=steps=0
       camera.rotation.set(0,yaw,0,'YXZ')
@@ -138,9 +165,29 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       updateObjective()
     }
   }
+  function nearestLift(){
+    const [port,starboard]=decks[deck].panels
+    return distance(pos,port.point)<=distance(pos,starboard.point)?port:starboard
+  }
   function interact(){
-    const panel=panels().find(r=>distance(pos,r.point)<=2)
-    if(!panel){hint('Move within 2 m of a lift relay');return}
+    const {control}=decks[deck]
+    if(control && distance(pos,control)<=2){
+      if(deck==='engine'){
+        if(enginesRunning){hint('Engines already running');return}
+        enginesRunning=true
+        audio.engine()
+        hint('Engines running  ·  Take the starboard lift to the bridge')
+      }else{
+        if(!enginesRunning){hint('Helm offline  ·  Start the engines first');return}
+        if(courseLocked){hint('Course already locked');return}
+        courseLocked=true
+        audio.course()
+        hint('Course locked  ·  Take the port lift to the lounge')
+      }
+      return
+    }
+    const panel=nearestLift()
+    if(distance(pos,panel.point)>2){hint('Move within 2 m of the controls');return}
     if(powered.size===2){depart(panel);return}
     if(powered.has(panel.side)){hint(panel.label+' relay already online');return}
     if(score<200){hint('Need '+(200-score)+' more pts to restore this relay');return}
@@ -154,25 +201,37 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       hint('Both relays online  ·  Pulse ×2  ·  Health restored')
     }else hint(panel.label+' relay online  ·  −200 pts')
   }
-  function updateObjective(){
-    if(clock<messageUntil){objective.textContent=message;return}
-    const online=powered.size===2
-    let next, nearest=Infinity
-    for(const panel of panels()){
-      const d=distance(pos,panel.point)
-      if((online||!powered.has(panel.side)) && d<nearest){next=panel;nearest=d}
-    }
-    let label='LIFT RELAY '+powered.size+'/2  ·  '+next.label
-    if(online)label='PULSE ×2  ·  '+next.label+' LIFT'
-    if(lounge&&!beaconSent)label='BEACON  ·  Hold lounge through wave '+beaconWave
-    if(nearest<=2){
-      objective.textContent=label+'  ·  [E] '+(online?destination():'Restore for 200 pts')
-      return
-    }
-    const route=lounge?next.point:waypoint(pos,next.point,next.costs)
+  function directions(point,costs){
+    const route=costs?waypoint(pos,point,costs):point
     const [right,forward]=relative(route)
     const arrow=arrows[(8+Math.round(Math.atan2(right,forward)*4/Math.PI))%8]
-    objective.textContent=label+'  '+arrow+'  '+Math.ceil(nearest)+' m'+(online?'':'  ·  200 pts')
+    return arrow+'  '+Math.ceil(distance(pos,point))+' m'
+  }
+  function objectiveText(){
+    if(clock<messageUntil)return message
+    const {panels,control}=decks[deck]
+    const near=nearestLift()
+    if(powered.size<2){
+      const relay=powered.has(near.side)?panels.find(p=>p!==near):near
+      const label='LIFT RELAY '+powered.size+'/2  ·  '+relay.label+'  '
+      return label+(distance(pos,relay.point)<=2?'[E] Restore for 200 pts':directions(relay.point,relay.costs)+'  ·  200 pts')
+    }
+    const target=!enginesRunning?'engine':!courseLocked?'bridge':!beaconSent?'lounge':null
+    const localLift=distance(pos,near.point)<=2?'  ·  [E] '+decks[near.to].name:''
+    if(deck===target){
+      if(deck==='lounge')return 'BEACON  ·  Hold lounge through wave '+beaconWave+localLift
+      const action=deck==='engine'?'Start engines':'Lock course'
+      if(distance(pos,control)<=2)return '[E] '+action
+      return action+'  '+directions(control)+localLift
+    }
+    // Opposite decks are two rides apart, so either lift works in that case.
+    const next=panels.find(p=>p.to===target)??near
+    const goal=target&&next.to!==target?decks[target].name+' via ':''
+    if(next===near&&localLift)return goal+next.label+' LIFT'+localLift
+    return goal+next.label+' LIFT  ·  '+decks[next.to].name+'  '+directions(next.point,next.costs)+localLift
+  }
+  function updateObjective(){
+    objective.textContent=objectiveText()
   }
   function hidePulse(){
     pulse.visible=false
@@ -185,7 +244,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     state='survey'
     if(ride)lift.hidden=true
     ride=null
-    moving=lounge=beaconSent=false
+    if(deck!=='hall')audio.deck('hall')
+    deck='hall'
+    moving=enginesRunning=courseLocked=beaconSent=false
     beaconWave=0
     clock=0
     lastPulse=-Infinity
@@ -228,7 +289,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     // Rotate between nearby entrances. Keep the approach readable before
     // introducing threats from behind, and never spawn on another actor.
     const choices=[]
-    for(const [x,z] of lounge?loungeSpawns:hallSpawns){
+    for(const [x,z] of decks[deck].spawns){
       const range=Math.hypot(pos.x-x,pos.z-z)
       if(range<7.5)continue
       const occupied=enemies.some(({body})=>Math.hypot(body.position.x-x,body.position.z-z)<1.3)
@@ -256,6 +317,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       nextWave()
     }
     state='playing'
+    audio.deck(deck)
     overlay.hidden=true
     if(ride){lift.hidden=false;return}
     aim.hidden=status.hidden=objective.hidden=false
@@ -336,11 +398,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     const ray=new T.Ray(pos,direction)
     const flat=direction.clone().setY(0).normalize()
     const nearCore=pos.clone().setY(0).addScaledVector(flat,Math.max(0,-pos.dot(flat)))
-    const blocked=!lounge && nearCore.length()<2.92
+    const blocked=deck==='hall' && nearCore.length()<2.92
     let hit=false
     const contact=new T.Vector3()
     let limit=Infinity
-    if(!lounge)for(const box of cabinets){
+    if(deck==='hall')for(const box of cabinets){
       if(ray.intersectBox(box,contact))limit=Math.min(limit,pos.distanceTo(contact))
     }
     for(let i=enemies.length-1;i>=0;i--){
@@ -393,7 +455,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     moving=travelled>0
     const oldSteps=steps
     steps+=travelled*(sprint?2.12:2.5)
-    if(Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(lounge,sprint)
+    if(Math.floor(steps/Math.PI)!==Math.floor(oldSteps/Math.PI))audio.step(deck==='lounge'||deck==='bridge',sprint)
     pos.y=1.66+(sprint ? .035 : .024)*Math.sin(steps)
     if(remaining>0 && (spawnTime-=dt)<=0 && enemies.length<14)spawnNext()
     for(let i=fallen.length-1;i>=0;i--){
@@ -402,13 +464,13 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       body.userData.collapse(Math.min(1,progress))
       if(progress>=1){scene.remove(body);fallen.splice(i,1)}
     }
-    const costs=lounge?null:routesTo(pos)
+    const costs=deck==='hall'?routesTo(pos):null
     let nearest=16, growler
     for(const enemy of enemies){
       const {body,phase}=enemy,p=body.position
       const range=distance(p,pos)
       if(range<nearest){nearest=range;growler=p}
-      const target=lounge?pos:waypoint(p,pos,costs)
+      const target=costs?waypoint(p,pos,costs):pos
       const angle=Math.atan2(target.x-p.x,target.z-p.z)
       body.rotation.y=angle
       enemy.stun-=dt
@@ -439,7 +501,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
       if(!breakTime){
         breakTime=4
         health=Math.min(100,health+30)
-        if(lounge&&!beaconSent&&wave===beaconWave){
+        if(deck==='lounge'&&courseLocked&&!beaconSent&&wave===beaconWave){
           beaconSent=true
           audio.beacon()
           hint('Distress beacon sent  ·  Survive as long as you can',5)
@@ -453,7 +515,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   }
   return {
     get active(){return state==='playing'},
-    get lounge(){return lounge},
+    get lounge(){return deck==='lounge'},
+    get deck(){return deck},
+    get enginesRunning(){return enginesRunning},
+    get courseLocked(){return courseLocked},
+    get beaconSent(){return beaconSent},
     get inRun(){return state!=='survey'},
     get equipment(){
       return {boosted:powered.size===2,moving:moving&&state==='playing',pulseAge:clock-lastPulse,time:clock}

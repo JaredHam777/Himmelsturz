@@ -1,12 +1,11 @@
 """Prepare an editable Blender copy without creating thousands of objects in the live session."""
 import bpy, os, sys
-lounge='--lounge' in sys.argv
-model='Lounge' if lounge else 'Hall'
+model=next((m for m in ['Engine','Bridge','Lounge'] if '--'+m.lower() in sys.argv),'Hall')
 from collections import defaultdict
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(f'review/{model}.glb'))
 scene=bpy.context.scene
-scene.name="Himmelsturz | "+("Observation Lounge" if lounge else "Resonance Hall")
+scene.name="Himmelsturz | "+dict(Hall="Resonance Hall",Lounge="Observation Lounge",Engine="Engine Room",Bridge="Command Bridge")[model]
 groups=defaultdict(list)
 for o in scene.objects:
     if o.type=='MESH':
@@ -31,13 +30,13 @@ for data, objects in groups.items():
     first.data=mesh
     first.parent=None
     first.matrix_world=__import__('mathutils').Matrix.Identity(4)
-    first.name='Hall | '+str(len(objects))+' repeated parts'
+    first.name=model+' | '+str(len(objects))+' repeated parts'
     discard.extend(objects[1:])
 bpy.data.batch_remove(ids=discard)
 cameras=[o for o in scene.objects if o.type=='CAMERA']
-assert len(cameras)==(2 if lounge else 8)
-scene.camera=next(o for o in cameras if o.name.startswith('Lounge' if lounge else 'Approach'))
-scene.render.resolution_x=1500
+assert len(cameras)==(dict(Hall=8,Lounge=2,Engine=3,Bridge=3)[model])
+scene.camera=next(o for o in cameras if o.name==('Approach' if model=='Hall' else model))
+scene.render.resolution_x=2000 if model in ('Bridge','Engine') else 1500
 scene.render.resolution_y=1000
 scene.render.resolution_percentage=100
 scene.world=bpy.data.worlds.new('Alpine dusk')
