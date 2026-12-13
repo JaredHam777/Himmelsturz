@@ -113,6 +113,97 @@ export function createEquipment(){
   box(glove,-.499,-.796,.202,.292,.29,.903,.134,.21,-.12)
   box(seam,-.644,-.81,.229,.031,.185,.546,.014,.21,-.12)
 
+  function assemble(parent){
+    for(const [mat,parts] of batches){
+      parent.add(new T.Mesh(mergeGeometries(parts),mat))
+      parts.forEach(p=>p.dispose())
+    }
+    batches.clear()
+  }
+  assemble(arm)
+  const starter=new T.Group(),spark=new T.Group()
+  arm.add(starter,spark)
+
+  // The airship crew's fictional issued sidearm. Blue-black lacquer, worn
+  // edges, dark walnut relief and a small brass airship service medallion.
+  const blue=metal(0x364454,0x778393,27)
+  const rubbed=metal(0x526071,0xb5c2ca,47)
+  const ox=metal(0x15212c,0x637789,32)
+  const grain=document.createElement('canvas')
+  grain.width=grain.height=256
+  const g=grain.getContext('2d')
+  g.fillStyle='#753821'
+  g.fillRect(0,0,256,256)
+  for(let i=0;i<2700;i++){
+    g.strokeStyle=rand()>.42?'rgba(30,12,6,.21)':'rgba(255,164,96,.16)'
+    const x=rand()*256,y=rand()*320-64
+    g.beginPath()
+    g.moveTo(x,y)
+    g.quadraticCurveTo(x+6,y+17,x+rand()*4,y+rand()*81)
+    g.stroke()
+  }
+  const wood=new T.CanvasTexture(grain)
+  wood.colorSpace=T.SRGBColorSpace
+  const relief=metal(0xffffff,0x705748,25)
+  relief.map=wood
+  box(ox,0,-.79,.008,.736,1.72,1.01,.142,-.291)
+  box(relief,0,-.793,.04,.778,1.51,.889,.104,-.291)
+  box(ebony,0,-1.609,.239,.823,.141,1.083,.056,-.291)
+  box(ox,0,-.221,-.577,.694,.462,2.241,.124)
+  box(blue,0,-.176,-1.591,.564,.32,1.824,.062)
+  box(ebony,0,.021,-1.214,.751,.133,3.538,.035)
+  box(blue,0,.296,-1.221,.774,.591,3.531,.112)
+  box(ox,0,.552,-1.218,.542,.127,3.394,.049)
+  box(blue,0,.626,-1.218,.423,.039,3.36,.014)
+  box(ox,0,.386,.536,.61,.381,.072,.036)
+  box(blue,0,.161,.594,.444,.354,.242,.052,.15)
+  box(ox,0,.168,.713,.229,.159,.084,.04,.15)
+  box(blue,0,.694,-2.769,.124,.196,.26,.037)
+  for(const s of [-1,1]){
+    box(ox,s*.204,.729,.244,.213,.201,.296,.038)
+    box(rubbed,s*.204,.821,.244,.201,.025,.224,.009)
+    box(rubbed,s*.378,.475,-1.217,.014,.017,3.328,.006)
+    box(rubbed,s*.371,.094,-1.217,.022,.019,3.338,.006)
+    box(blue,s*.361,-.248,-.053,.099,.224,1.299,.043)
+    for(let i=0;i<10;i++){
+      const z=.403-i*.079
+      box(ox,s*.384,.296,z,.019,.361,.045,.008,-.204)
+      box(rubbed,s*.396,.296,z-.017,.011,.316,.009,.003,-.204)
+    }
+    for(const z of [.338,-.409]){
+      sphere(ox,s*.404,-.241,z,.026,.073,.073)
+      sphere(rubbed,s*.428,-.241,z,.01,.046,.046)
+    }
+    for(let i=0;i<23;i++){
+      box(rubbed,s*.389,.116+rand()*.336,-2.83+rand()*2.33,.003,.003+rand()*.005,.02+rand()*.091,.001,rand()*.33)
+    }
+  }
+  const badge=document.createElement('canvas')
+  badge.width=512;badge.height=128
+  const b=badge.getContext('2d')
+  b.fillStyle='#bcb8a2'
+  b.font='bold 38px Georgia'
+  b.textAlign='center'
+  b.fillText('LUFTSCHIFF  �  199',256,61)
+  b.fillRect(68,77,376,3)
+  b.font='bold 26px monospace'
+  b.fillText('BORDDIENST   1944',256,110)
+  part(new T.PlaneGeometry(1.12,.28),new T.MeshBasicMaterial({
+    transparent:true,map:new T.CanvasTexture(badge),opacity:.74,depthWrite:false
+  }),-.392,.281,-1.273,0,-half)
+  sphere(brass,-.409,-.503,.063,.026,.077,.077)
+  sphere(ox,-.432,-.503,.063,.014,.053,.053)
+  box(glove,.016,-1.003,.477,.947,.964,.571,.219,-.32)
+  box(seam,.021,-1.071,.746,.818,.622,.127,.061,-.32)
+  box(glove,.021,-1.063,.765,.771,.586,.132,.062,-.32)
+  for(let i=-2;i<=2;i++)box(seam,i*.115,-1.047,.837,.014,.261,.019,.005,-.32,0,i*.055)
+  // Stitched thumb panel with burnished creases.
+  box(glove,-.526,-.594,.056,.252,.285,.764,.124,.18,-.168)
+  box(seam,-.65,-.592,.025,.033,.167,.529,.015,.18,-.168)
+  box(glove,-.668,-.594,.017,.029,.133,.482,.014,.18,-.168)
+  for(let i=0;i<8;i++)box(seam,-.677,-.541-i*.01,-.168+i*.052,.014,.012,.028,.005,.18,-.168)
+  assemble(starter)
+
   // Fluted radio housing and scalloped copper edging.
   box(walnut,0,-.779,.049,.718,1.097,.956,.21,-.298)
   box(ebony,0,-.399,-.347,1.038,.553,2.139,.211)
@@ -187,7 +278,7 @@ export function createEquipment(){
   needle.position.y=.178
   pointer.position.z=.827
   pointer.add(needle)
-  arm.add(pointer)
+  spark.add(pointer)
   sphere(enamel,0,0,.842,.079,.079,.039)
   sphere(gold,0,0,.87,.049,.049,.03)
   sphere(glass,0,0,.815,.466,.466,.119)
@@ -207,12 +298,8 @@ export function createEquipment(){
     transparent:true,depthWrite:false,blending:T.AdditiveBlending
   }))
   arm.add(arc)
-  for(const [mat,parts] of batches){
-    arm.add(new T.Mesh(mergeGeometries(parts),mat))
-    parts.forEach(p=>p.dispose())
-  }
-  batches.clear()
-
+  assemble(spark)
+  const amber=new T.Color(0xff913b)
   const size=new T.Vector2()
   const white=new T.Color(0xffffff),violet=new T.Color(0xb744ff),cyan=new T.Color(0x15ffcf)
   let stride=0,last=0
@@ -226,6 +313,8 @@ export function createEquipment(){
     const kick=Math.exp(-pulseAge*11)
     stride=T.MathUtils.damp(stride,moving?1:0,10,Math.max(0,Math.min(.1,time-last)))
     last=time
+    starter.visible=!boosted
+    spark.visible=boosted
     arm.scale.setScalar(scale)
     const sway=stride*Math.sin(time*8)
     const back=Math.exp(-pulseAge*9)
@@ -234,12 +323,18 @@ export function createEquipment(){
     arm.rotation.set(.399+kick*.117-dip*.409,.737+.017*sway-dip*.174,-.086+.019*sway+kick*.042+dip*.341,'YXZ')
     arm.position.set(.599*width+.108*sway+back*.149-dip*.5,
       -5+1.415*scale+.04*Math.sin(time*2.4)+.088*stride*Math.sin(time*16)+kick*.131-dip*1.075,.25)
-    const burst=Math.max(0,1-pulseAge/.176)
-    flare.visible=arc.visible=burst>0
+    if(!boosted){
+      arm.rotation.x+=.047+kick*.096
+      arm.position.y+=.104
+    }
+    const burst=Math.max(0,1-pulseAge/(boosted ? .176:.112))
+    flare.visible=burst>0
+    arc.visible=boosted&&burst>0
     if(burst>0){
-      flare.material.color.copy(boosted?cyan:violet).lerp(white,burst*.63)
+      flare.position.set(0,boosted?0:.31,boosted?-3.923:-3.25)
+      flare.material.color.copy(boosted?cyan:amber).lerp(white,burst*(boosted ? .63:.28))
       flare.material.opacity=burst
-      flare.scale.setScalar(2.84-burst*.46)
+      flare.scale.setScalar(boosted?2.84-burst*.46:1.44+burst*.45)
       arc.material.color.copy(flare.material.color)
       arc.material.opacity=burst*.91
       arc.scale.setScalar(.49+(1-burst)*.62)
@@ -247,8 +342,8 @@ export function createEquipment(){
     }
     pointer.rotation.z=1.172-2.344*charge+.244*kick+.029*Math.sin(time*19)
     light.color.copy(boosted?cyan:violet).multiplyScalar(.18+.82*charge).lerp(white,kick)
-    spill.color.copy(light.color)
-    spill.intensity=.51+.115*Math.sin(time*5)+kick*3.1
+    spill.color.copy(boosted?light.color:amber)
+    spill.intensity=boosted ? .51+.115*Math.sin(time*5)+kick*3.1:burst*1.81
     const clear=renderer.autoClear
     try{
       renderer.autoClear=false

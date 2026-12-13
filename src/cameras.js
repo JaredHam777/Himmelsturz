@@ -14,8 +14,9 @@ export const cameras = [
   ['Throttle',[-1.85,1.63,-8.7],[0,1.7,-12.4],66],
   ['Helm',[2.45,1.66,-4.6],[0,1.42,-7.46],62],
   ['Engine lifts',[0,1.7,7],[0,1.65,12.4],65],
-  ['Bridge lifts',[0,1.7,0],[0,1.65,7.45],65]
+  ['Bridge lifts',[0,1.7,0],[0,1.65,7.45],65],
+  ['Service Pistol',[0,1.66,24],[0,1.66,15.5],67]
 ]
-export const deckAt=i=>i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
-export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I']
+export const deckAt=i=>i<8||i===16?'hall':i<10?'lounge':i%2?'bridge':'engine'
+export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B']
 export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top'}

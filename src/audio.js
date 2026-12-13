@@ -90,11 +90,12 @@ export function createAudio(makeContext=()=>new AudioContext({latencyHint:'inter
     for(const source of sources)source.stop(t+.035)
     timer=setTimeout(()=>ctx.suspend().catch(()=>{}),60)
   }
-  function pulse(){
+  function pulse(boosted=false){
     const n=choose('shot',[1,2,3,4])
     const rate=.92+Math.random()*.06
     play('shot'+n,.75,rate)
-    play('thump'+n,.47,.8*rate)
+    play('thump'+n,boosted ? .59 : .47,.8*rate)
+    if(boosted)play('ring',.24,1.42,.036)
   }
   function hit(){play('snap',.44,1.12+Math.random()*.14,.071)}
   function defeat(){

@@ -199,7 +199,7 @@ function frame(t){
     document.body.dataset.deck=id
     renderer.render(scene,camera)
     if(run.active)drawGun(renderer,run.equipment)
-    else if(!run.inRun&&surveyIndex===9)drawGun(renderer,{boosted:true,moving:false,pulseAge:Infinity,time:1})
+    else if(!run.inRun&&(surveyIndex===9||surveyIndex===16))drawGun(renderer,{boosted:surveyIndex===9,time:1})
     if(dirty)document.body.dataset.render=params.get('cam')
     dirty=false
   }

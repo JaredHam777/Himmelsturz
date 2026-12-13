@@ -15,7 +15,7 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 ## Repeatable release checks
 
 1. Run `node tools/game-test.js` for movement, combat, invalid actions, pursuit, lift links, pause, death and reset. Run `node tools/route-test.js` to navigate from spawn using movement, mouse and interaction inputs. Both run on every Pages push.
-2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 16 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
+2. Run `npm test` with Playwright Chromium installed. This repeats both checks, captures all 17 views, tests the reference slider and plays the first encounter with real pointer lock. Inspect `review/metrics-all.json`. A wrong deck, luminance deviation under 10 on a 0–255 scale, over 95% near black or over 55% near white fails the render check.
 3. Run `node tools/desktop.js airship 11,12,13,14`. Compare the PNGs with [the deck concept](art/decks.png) and inspect the lift views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
 

@@ -88,7 +88,7 @@ connect(1,'hall',V(10,0),'lounge',V(4.15,10))
 connect(-1,'lounge',V(4.15,-10),'bridge',V(-3,7.45))
 connect(1,'engine',V(1.65,12.4),'bridge',V(3,7.45))
 const liftDuration=2.4
-const capacity=18, reloadTime=1.2
+const starterCapacity=8, boostedCapacity=18, reloadTime=1.2
 const arrows=['↑','↗','→','↘','↓','↙','←','↖']
 
 export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=setRelay,getSensitivity=()=>1,onWave=()=>{}}={}){
@@ -102,7 +102,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   const play=el('play'), title=el('title'), overlay=el('overlay')
   const aim=el('aim'), status=el('status'), flash=el('flash')
   const ammoDisplay=el('ammo'), feedback=el('feedback')
-  let ammo=capacity, recharge=0, feedbackUntil=0
+  let capacity=starterCapacity, ammo=capacity, recharge=0, feedbackUntil=0
   const pos=camera.position
   let state='survey', yaw, pitch, clock=0, steps, wave, health, score
   let cooldown, invulnerable, breakTime, glow, remaining, spawnTime, serial
@@ -142,8 +142,9 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     audio.reload()
   }
   function showAmmo(){
-    const readout=recharge>0?'RECHARGING  '+Math.floor(100*(1-recharge/reloadTime))+'%':ammo+' / '+capacity
-    const label='SPARK GUN  '+readout+(powered.size===2?'  ×2':'')
+    const action=powered.size===2?'RECHARGING':'RELOADING'
+    const readout=recharge>0?action+'  '+Math.floor(100*(1-recharge/reloadTime))+'%':ammo+' / '+capacity
+    const label=powered.size===2?'SPARK GUN  '+readout+'  ×2':'SERVICE PISTOL  '+readout
     if(ammoDisplay.textContent!==label)ammoDisplay.textContent=label
     ammoDisplay.style.color=recharge>0||ammo<=4?'#ffb85b':powered.size===2?'#8cffe6':'#f2e9ff'
   }
@@ -253,6 +254,10 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     audio.relay(powered.size===2)
     if(powered.size===2){
       health=100
+      capacity=ammo=boostedCapacity
+      recharge=0
+      lastPulse=-Infinity
+      showAmmo()
       arc.material.color.setHex(0x85ffdf)
       hint('Both relays online  ·  Spark Gun ×2  ·  Health restored')
     }else hint(panel.label+' relay online  ·  −200 pts')
@@ -308,6 +313,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     moving=enginesRunning=courseLocked=beaconSent=false
     beaconWave=0
     clock=0
+    capacity=starterCapacity
     ammo=capacity
     recharge=0
     lastPulse=-Infinity
@@ -445,21 +451,21 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
   addEventListener('mousedown',e=>{
     if(state!=='playing'||ride||e.button!==0)return
     firing=true
-    if(cooldown<=0)emitSpark()
+    if(cooldown<=0)fireShot()
   })
   addEventListener('mouseup',e=>{if(e.button===0)firing=false})
-  function emitSpark(){
+  function fireShot(){
     if(recharge>0||!ammo)return
     ammo--
     if(!ammo)rechargeGun()
     lastPulse=clock
     cooldown=.27
-    audio.pulse()
+    audio.pulse(powered.size===2)
     camera.getWorldDirection(direction)
     // Keep damage visible even when the player is holding the attack button.
     if(glow<.09){
       glow=.09
-      flash.style.color=powered.size===2?'#85ffdf':'#bc88ff'
+      flash.style.color=powered.size===2?'#85ffdf':'#ffd29a'
     }
     // The spark jumps through aligned crew, stopping at the tower or cabinets.
     const ray=new T.Ray(pos,direction)
@@ -491,7 +497,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
         enemies.splice(i,1)
       }else enemy.body.userData.flinch()
     }
-    drawArc(Math.min(limit,range,22),hit)
+    if(powered.size===2)drawArc(Math.min(limit,range,22),hit)
     if(hit)hitMarker(defeats)
   }
 
@@ -509,7 +515,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),switchRelay=set
     }
     if(cooldown<=0){
       clearMarker()
-      if(firing)emitSpark()
+      if(firing)fireShot()
     }
     if(arc.visible){
       arc.material.opacity=Math.max(0,1-(clock-lastPulse)/.16)

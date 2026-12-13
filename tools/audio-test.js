@@ -26,7 +26,7 @@ try{
       [.6,()=>mix.step(false,false)],[1,()=>mix.step(false,false)],
       [1.4,()=>mix.crew(-3,2)],[2.7,()=>{mix.pulse();mix.hit()}],
       [3.04,()=>{mix.pulse();mix.hit();mix.defeat()}],
-      [4.5,mix.reload],[6,mix.pulse],[6.27,mix.pulse],[6.54,mix.pulse],
+      [4.5,mix.reload],[6,()=>mix.pulse(true)],[6.27,()=>mix.pulse(true)],[6.54,()=>mix.pulse(true)],
       [7.3,()=>mix.lift(true)],[9.2,mix.arrive],[9.75,()=>setVolume(0)]
     ]
     const stops=cues.map(([t])=>ctx.suspend(t))
