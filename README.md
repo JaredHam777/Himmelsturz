@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.10.0** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.11.0** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -34,6 +34,8 @@ A defeat earns 100 points. Headshots deal double damage and earn 150 points on a
 ### Three decks
 
 [Open the deck plans and cross-section](art/three-decks.svg). Hold Tab for your current level and location. At either end, climb the two 16-step flights on the port side (G) to the upper gallery or take the starboard stairs (B) down to machinery. The upper gallery forms a loop. Cross to either starboard elevator. Press E to call an absent cage, then step inside and press E to ride. Crew can use both elevators. Press E at the brass drum halfway along the port roof walk to rappel through the port lounge window.
+
+The flight follows a 32.768 km looping route through a fictionalized stretch of the Pennine Alps. Press / in the camera menu to watch the mountains go by. The snow line, rock faces and low cloud cover are rendered locally. The terrain is scenery only. See [terrain credits](ASSET_REGISTRY.md#pennine-alps).
 
 The open stairs have grated steps, brass rails and caged lights. Rain, snow and dry spells alternate randomly, sharing equal time over every six spells. Gusts carry precipitation aft. The balloons, rooms and walks cast directional weather shadows. Flakes swirl through the open ends of the hall and along the gallery. For frozen comparisons use `?review&cam=26&weather=snow`, substituting `rain` or `dry` as needed.
 
@@ -96,11 +98,12 @@ Open **Cameras** from the menu or use the shortcuts below. Press H to hide the o
 | 17–22 | B, N, M, P, T, V | Service Pistol, Chalk, Mystery, Passage, Strike, Aim |
 | 23–24 | Y, O | Radio, Lab |
 | 25–28 | X, Z, D, F | Roof, Lookout, Machinery, Engine approach |
-| 29–35 | A, S, E, G, R, W, Q | Bow, broadside, stern, port lounge, roof stairs, lower stairs, rappel |
+| 29–35 | A, S, E, G, R, W, Q | Bow, broadside, stern, port lounge, gallery stairs, lower stairs, rappel |
+| 36 | / | Alpine pass |
 
 Use the camera number in the URL. For example, `?cam=2` opens Gantry and `?review&cam=2` freezes the scene with the controls hidden. Press C to drag a divider between the reference art and the live render, or append `&compare=1` to a camera URL. The [hall and lounge sheet](art/concept.png) covers 1, 2 and 9 at 3:2. Use J for the [machinery concept](art/engine-lower.svg), S for the [hull study](art/twin-hull.svg) and K for the [bridge sheet](art/decks.png). The [radio and lab sheet](art/cabins.png) covers Y and O at 1:1.
 
-Install Chromium with `npx playwright install chromium`. Run `npm test` for the gameplay and audio checks, all 35 PNGs under `review/`, and a pointer-lock smoke test. To capture fewer views, use `node tools/review.js --pair` for Approach and Gantry, or use a room flag such as `--radio` or `--lab`.
+Install Chromium with `npx playwright install chromium`. Run `npm test` for the gameplay and audio checks, all 36 PNGs under `review/`, and a pointer-lock smoke test. To capture fewer views, use `node tools/review.js --pair` for Approach and Gantry, or use a room flag such as `--radio` or `--lab`.
 
 Run `node tools/poses.js` to compare four frames per model in `review/Poses.png` and check that every reload returns to idle.
 

@@ -93,3 +93,6 @@ body:has(#chart:not([hidden])) #location{display:none}
 #chart{max-width:min(96vw,62em)}
 #chart section{overflow:hidden}
 @media(max-width:660px){#deckPlan{width:21vw;margin-right:.5em}#chart{right:1vw;padding:.5em}}
+
+#terrainCredit{margin-top:1.2em;font-size:.85em;line-height:1.5;color:#bbcbdc}
+#terrainCredit summary{cursor:pointer;color:var(--gold)}

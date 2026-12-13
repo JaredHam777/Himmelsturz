@@ -29,6 +29,7 @@ jobs:
       - run: node tools/game-test.js
       - run: node tools/levels-test.js
       - run: node tools/weather-test.js
+      - run: node tools/terrain-test.js
       - run: node tools/threat-test.js
       - run: node tools/route-test.js
       - run: node tools/economy-test.js

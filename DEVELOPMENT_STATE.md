@@ -1,10 +1,20 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.9.9 at 693439d. The current layout has three levels, eleven paid shutters sharing five purchases, four short switchback stairways, a gallery loop, two cargo elevators and one roof rappel.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.10.0 at d0d8818. The current layout has three levels, eleven paid shutters sharing five purchases, four short switchback stairways, a gallery loop, two cargo elevators and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.11.0 Pennine Alps
+
+The player requested snowy terrain and a cloud inversion with no structures. The existing public/alps.png and the initial art/alpine-pass.png concept informed the broken skyline, dark rock, snow chutes and patchy light. Camera 36 (/) looks past the starboard balloon. C shows the reference beside the live scene. Compare review/alpine/Alpine pass.png, Comparison.png, lounge.png and roof.png. The live ridges follow an adapted elevation model and have less extreme spires than the concept.
+
+The 32.768 km circuit scrolls at 24 m/s, repeating after about 22 minutes 45 seconds. A pair of 16 m and 32 m sampling grids meet at ±4.096 km. Both use the same 16 m surface normals, sky occlusion and directional shadow field. Height, texture and light data are local. See ASSET_REGISTRY.md for provenance. The corridor is only scenery, with no collision, settlement, landing or gameplay outside the ship.
+
+The old photo contributes clouds above the horizon. Sky and terrain integrate the same lower cloud bank until the first surface. Early versions showed regular slices near the horizon and a hard cut under the mountains. The new version filters the oblique samples, refines cloud boundaries and shares fog between the two shaders. The window reflections remain an inexpensive approximation of sky light. Reproduce angle and time comparisons with node tools/alpine-review.js. The valley floor is intentionally omitted from the rendered mesh below −680 m.
+
+Full regression, 36-camera review, production build and hidden Windows candidate passed. The desktop shortcut is current at 0.11.0. Candidate and stable app.asar share SHA-256 C8768B7E86B96C2BA48C574E3FB7A2B4DE08B3093A916001FB6D8ED705E4698F. See review/0110-test.log, 0110-pass.log and 0110-win.log. Manual fullscreen play and hardware GPU performance remain unverified.
 
 ## 0.10.0 upper gallery and cargo elevators
 
@@ -14,7 +24,7 @@ Each port stair now stops after two flights of 16 steps. At either starboard gat
 
 Wind moves local fog banks through the frame and gallery. A room mask excludes the enclosed cabins and machinery during ray integration. Compare review/fog-eval/sheet.jpg. Cabin boundaries use approximate volumes and distant density uses fewer samples. Precipitation projects against the new grating.
 
-The broadside check initially lost contrast to the new nearby fog. Tapered density beyond the ship and trimmed the coil base inside the keel. See review/gallery/Broadside.png. Full regression, production build and hidden offline Windows checks passed in review/0100-retest.log, 0100-build.log and 0100-win.log. The stable shortcut is current at 0.10.0. Both app.asar files have SHA-256 598B31C5281CFA3A7E2B0BCD346E34A368A09CDD46B975F7C22A9DD73297AA6D. Manual fullscreen remains untested.
+The broadside check initially lost contrast to the new nearby fog. Tapered density beyond the ship and trimmed the coil base inside the keel. See review/gallery/Broadside.png. Full regression, production build and hidden offline Windows checks passed in review/0100-retest.log, 0100-build.log and 0100-win.log. The previous desktop release was 0.10.0. Both app.asar files have SHA-256 598B31C5281CFA3A7E2B0BCD346E34A368A09CDD46B975F7C22A9DD73297AA6D. Manual fullscreen remains untested.
 
 ## 0.9.9 closer balloons
 

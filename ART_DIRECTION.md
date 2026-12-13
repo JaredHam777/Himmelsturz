@@ -4,6 +4,7 @@ Use the airship's existing material vocabulary. Riveted dark metal, aged brass, 
 
 | View | Reference | Review |
 |---|---|---|
+| Alpine pass | art/alpine-pass.png | 36, 9, 25. Compare the broken snow line, depth between peaks and cloud cover below the ship. |
 | Hall and lounge | art/concept.png | 1, 2, 9. Trace the route past the tower and compare the distant skyline. |
 | Engine and bridge | art/decks.png | J, K. Reverse on U and I to check destination signs and door scale. |
 | Radio and lab | art/cabins.png | Y, O. Compare warmth, glass, counters and ceiling structure. Keep the bridge approach open. |

@@ -33,8 +33,9 @@ export const cameras = [
   ['Port lounge',[-1.96,1.54,10.12],[-6.71,1.77,.2],69],
   ['Roof stairs',[-9.6,1.66,25.4],[-9.6,4.4,32],77],
   ['Lower stairs',[9.6,1.6,22],[9.6,-2,29],73],
-  ['Rappel',[-22,4,7.2],[-13,1.7,7.2],72]
+  ['Rappel',[-22,4,7.2],[-13,1.7,7.2],72],
+  ['Alpine pass',[44,31,0],[1000,-52,-440],64]
 ]
-export const deckAt=i=>i>=16?['hall','hall','hall','bridge','bridge','hall','radio','lab','roof','roof','lower','lower','outside','outside','outside','port','stairs','stairs','outside'][i-16]:i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
-export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B','N','M','P','T','V','Y','O','X','Z','D','F','A','S','E','G','R','W','Q']
-export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top',22:'left center',23:'right center',29:'center center'}
+export const deckAt=i=>i>=16?['hall','hall','hall','bridge','bridge','hall','radio','lab','roof','roof','lower','lower','outside','outside','outside','port','stairs','stairs','outside','outside'][i-16]:i<8?'hall':i<10?'lounge':i%2?'bridge':'engine'
+export const cameraKeys=[...'1234567890', 'J','K','L',';','U','I','B','N','M','P','T','V','Y','O','X','Z','D','F','A','S','E','G','R','W','Q','/']
+export const artwork={0:'right top',1:'left bottom',8:'right bottom',10:'center bottom',11:'center top',22:'left center',23:'right center',29:'center center',35:'center center'}

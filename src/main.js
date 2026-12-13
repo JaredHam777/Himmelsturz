@@ -21,9 +21,10 @@ import {cabins} from './cabins.js'
 import {buildShops} from './shops.js'
 import {game} from './game.js'
 import {threatDisplay} from './threats.js'
+import {buildTerrain} from './terrain.js'
 import {createStorm} from './storm.js'
 
-const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,900)
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.045,26000)
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance",preserveDrawingBuffer:location.search.includes("review")})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -74,12 +75,13 @@ function compareArt(show){
   else params.delete('compare')
   history.replaceState(null,'','?'+params)
   if(show){
-    const single=surveyIndex===10||surveyIndex===29
+    const single=surveyIndex===10||surveyIndex===29||surveyIndex===35
     const wide=single||surveyIndex>=10&&surveyIndex<22
     compare.classList.toggle('square',!single&&surveyIndex>=22)
     el('compare').classList.toggle('wide',wide)
-    el('reference').style.backgroundSize=single?'100% 100%':''
-    const url=surveyIndex===10?new URL('../art/engine-lower.svg',import.meta.url):
+    el('reference').style.backgroundSize=surveyIndex===35?'cover':single?'100% 100%':''
+    const url=surveyIndex===35?new URL('../art/alpine-pass.png',import.meta.url):
+      surveyIndex===10?new URL('../art/engine-lower.svg',import.meta.url):
       surveyIndex===29?new URL('../art/twin-hull.svg',import.meta.url):
       surveyIndex>=22?new URL('../art/cabins.png',import.meta.url):wide?new URL('../art/decks.png',import.meta.url):new URL('../art/concept.png',import.meta.url)
     el('reference').style.backgroundImage='url("'+url.href+'")'
@@ -114,6 +116,7 @@ const rooms={hall:deck,lounge:salon,port:new T.Group(),stairs:new T.Group(),brid
 rooms.port.scale.x=-1
 scene.add(rooms.port,rooms.stairs,rooms.bridge,rooms.radio,rooms.lab)
 const weather=await createStorm(scene)
+const terrain=buildTerrain(scene,weather)
 const cycle=weatherCycle(),showPrecipitation=precipitation(scene)
 let weatherTime=0
 const [updateLounge,updatePort,helm]=await Promise.all([buildLounge(salon,weather),buildLounge(rooms.port,weather,true),buildBridge(rooms.bridge),cabins(rooms)])
@@ -128,6 +131,7 @@ const exterior=buildExterior(scene)
 const rope=buildRappel(scene)
 const doors=buildDoors(deck,rooms.lower)
 const updateShops=buildShops(rooms)
+const moveTerrain=await terrain
 weather.applyFog(scene)
 const lamps=[],sunlight=[]
 for(const [id,room] of Object.entries(rooms)){
@@ -299,6 +303,7 @@ function frame(t){
     const flashes=el('lightning').checked
     animate(flashes?time:1)
     const flash=weather.update(time,flashes,run.active?audio.thunder:undefined,wind)
+    moveTerrain()
     showPrecipitation(time,spell,wind,flash,id)
     if(run.active)audio.wind(wind,id,run.rappel!==null,camera.position.y)
     updateLounge(flash)

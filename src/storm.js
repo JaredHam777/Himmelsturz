@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {shelteredRooms} from './shelter.js'
+import {airspeed} from './weather.js'
 
 const cloudSpan=768
 const cabinMaskMin=[-20,-10,-48],cabinMaskSpan=[40,20,96]
@@ -65,7 +66,94 @@ const cloudShader = `
   }
 `
 
-const weatherShader = cloudShader+`
+export const alpineAtmosphere = cloudShader+`
+  uniform float terrainTravel, cloudSeaFlow;
+  uniform sampler2D alpineDetail;
+
+  vec3 alpineHaze(vec3 ray){
+    float glow=.4+.6*pow(max(dot(normalize(vec3(-.72,.12,-.8)),ray),0.),2.);
+    vec3 horizon=mix(vec3(.081,.125,.183),vec3(.166,.238,.332),glow);
+    vec3 upper=vec3(.031,.049,.078);
+    vec3 lower=vec3(.105,.161,.234);
+    return mix(mix(horizon,upper,smoothstep(.02,.7,ray.y)),lower,smoothstep(.02,.7,-ray.y))
+      +lightning*vec3(.04,.072,.13);
+  }
+
+  // Sample the same periodic cloud cover for sky rays and mountain fragments.
+  vec2 alpineCloudUV(vec2 p){
+    return (p-vec2(crossDrift*2.8,cloudSeaFlow))/vec2(4608.,4096.);
+  }
+
+  vec2 rolls(vec2 uv,float lod){
+    vec2 bank=textureLod(alpineDetail,uv,lod).rg;
+    vec2 curl=textureLod(alpineDetail,uv.yx*4.+.42,lod+1.4).rg;
+    return mix(bank,curl,vec2(.21,.34));
+  }
+
+  float alpineCloudDepth(vec3 p){
+    return -460.+(rolls(alpineCloudUV(p.xz),0.).r-.5)*407.;
+  }
+
+  // March to the first opaque surface. Mountain fragments and clear sky
+  // integrate the same bank, so the fog also crosses in front of a ridge.
+  vec3 cloudSea(vec3 ray,vec3 background,float limit){
+    if(ray.y>-.024)return background;
+    vec3 haze=alpineHaze(ray);
+    float start=(-249.-cameraPosition.y)/ray.y;
+    float end=min(12500.,(-695.-cameraPosition.y)/ray.y);
+    if(start>=end||start>limit)return background;
+    float stride=(end-start)/23.;
+    // Filter oblique rays more broadly to keep distant cloud lobes
+    // from aliasing into horizontal stripes as the ship advances.
+    float lod=clamp(log2(stride*mix(.028,.092,smoothstep(43.,155.,stride))),.25,4.8);
+    float depth=end;
+    float meanDepth=0.;
+    float previous=start;
+    float transmission=1.;
+    float scattering=0.;
+    // Integrate the broad density field at the scale of each sample.
+    // Track the first dense lobe separately to resolve its lit edge.
+    for(int i=0;i<=23;i++){
+      float d=start+float(i)*stride;
+      vec3 p=cameraPosition+ray*d;
+      vec2 bank=textureLod(alpineDetail,alpineCloudUV(p.xz),lod+1.).rg;
+      float edge=-460.+(bank.x-.5)*354.-p.y;
+      float density=smoothstep(-55.,65.,edge);
+      float opacity=1.-exp(-density*clamp(limit-d,0.,stride)*.026);
+      meanDepth+=transmission*opacity*d;
+      scattering+=transmission*opacity*(.64*bank.x+.36*bank.y);
+      transmission*=1.-opacity;
+      if(edge>0.&&depth==end){
+        depth=d;
+        previous=d-stride;
+      }
+      if(transmission<.004||d>=limit)break;
+    }
+    float coverage=1.-transmission;
+    if(coverage<.001)return background;
+    // Refine the interface instead of lighting uniformly spaced slices.
+    for(int i=0;i<6;i++){
+      float d=(depth+previous)*.5;
+      vec3 p=cameraPosition+ray*d;
+      float field=textureLod(alpineDetail,alpineCloudUV(p.xz),lod+1.).r;
+      if(-460.+(field-.5)*354.>p.y)depth=d;
+      else previous=d;
+    }
+    float distant=smoothstep(39.,106.,stride);
+    depth=mix(depth,meanDepth/coverage,distant);
+    vec2 uv=alpineCloudUV(cameraPosition.xz+ray.xz*depth);
+    vec2 crowns=rolls(uv,lod*.65);
+    vec2 eddies=textureLod(alpineDetail,uv.yx*5.0+.18,lod+.5).rg;
+    float roughness=(crowns.y-.52)*.52+(eddies.x+eddies.y-1.)*.31;
+    float value=1.06*scattering/coverage-.115+roughness*smoothstep(.33,.98,coverage)*(1.-.82*distant);
+    float light=.5+.51*tanh(2.38*(value-.5));
+    vec3 cloud=mix(vec3(.009,.022,.049),vec3(.31,.46,.67),light*light);
+    cloud=mix(cloud*(1.+.64*lightning),haze,1.-exp(-min(limit,depth)*.000165));
+    return mix(background,cloud,coverage*smoothstep(.024,.11,-ray.y));
+  }
+`
+
+const weatherShader = alpineAtmosphere+`
   uniform vec2 strikeCenter;
   uniform sampler2D channelMap, mountainLight;
 
@@ -88,27 +176,34 @@ const weatherShader = cloudShader+`
     float azimuth=fract(.5+atan(ray.x,-ray.z)/6.2831853);
     float elevation=atan(ray.y,length(ray.xz));
     float height=.52+.73*elevation;
-    vec3 c=alpineSky(vec2(.05+.9*azimuth,height),bias);
+    // Lift the panorama's lower UV into the clean cloud portion of the image.
+    float cloudHeight=.633+.367*clamp((height-.51)/.49,0.,1.);
+    vec3 c=alpineSky(vec2(.05+.9*azimuth,cloudHeight),bias);
     // Crossfade the ends of the photograph across the aft heading.
     float seam=fract(azimuth+.5)-.5;
     if(abs(seam)<.09){
-      vec3 west=alpineSky(vec2(.95+.9*seam,height),bias);
-      vec3 east=alpineSky(vec2(.05+.9*seam,height),bias);
+      vec3 west=alpineSky(vec2(.95+.9*seam,cloudHeight),bias);
+      vec3 east=alpineSky(vec2(.05+.9*seam,cloudHeight),bias);
       c=mix(west,east,smoothstep(-.09,.09,seam));
     }
-    float peak=1.-smoothstep(.005,.064,abs(.05+.9*azimuth-.616));
+    // Transition from the distant atmosphere to the storm ceiling without a horizon seam.
+    vec3 haze=alpineHaze(ray);
+    float photo=smoothstep(.005,.105,elevation);
+    c=mix(haze,c,photo);
+    if(elevation<-.024&&bias<.01){
+      c=cloudSea(ray,haze,12500.);
+    }
     // A high cloud deck intersects the view ray on a horizontal plane.
     // Smaller eddies share the fog's world-space velocity, even directly overhead.
-    if(height>.62){
+    if(height>.71){
       vec2 skyPoint=cameraPosition.xz+ray.xz*(164.-cameraPosition.y)/max(ray.y,.08);
       skyPoint-=vec2(crossDrift,flightDistance);
       vec2 uv=skyPoint/vec2(480.,${cloudSpan}.);
       float field=textureLod(cloudMap,vec3(uv.x,.65,uv.y),0.).r;
       field+=.26*(textureLod(cloudMap,vec3(uv.x*5.,.1,uv.y*5.),0.).r-.5);
       vec3 overcast=mix(vec3(.012,.022,.043),vec3(.091,.13,.196),smoothstep(.31,.77,field));
-      c=mix(c,overcast,smoothstep(.62+.08*peak,.91,height));
+      c=mix(c,overcast,smoothstep(.71,.97,height));
     }
-    c=mix(c,vec3(.027,.051,.079),1.-smoothstep(-.2,.085,height));
     if(lightning>0.){
       float offset=fract(azimuth-strikeCenter.x+.5)-.5;
       vec2 d=vec2(offset*11.,(height-strikeCenter.y)*3.7);
@@ -120,10 +215,10 @@ const weatherShader = cloudShader+`
       vec2 crown=d-vec2(0.,.41);
       float cloud=exp(-19.*dot(crown,crown));
       c+=lightning*(c*(.24+1.32*haze)+vec3(.11,.23,.48)*(.85*haze+1.6*cloud)
-         +stroke.rgb*stroke.a*3.45*smoothstep(.02,.087,p.y));
+         +stroke.rgb*stroke.a*3.45*smoothstep(.02,.087,p.y)*smoothstep(-.1,.03,ray.y));
     }
     vec4 fog=cloudFog(ray,bias>0.?220.:360.,bias>0.?3:8);
-    return mix(c,fog.rgb,fog.a);
+    return mix(c,fog.rgb,fog.a*(.44+.56*smoothstep(.38,.94,fog.a)));
   }
 `
 
@@ -219,14 +314,24 @@ function bolt(canvas,cycle){
 }
 
 export async function createStorm(scene){
-  const panorama=await new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png')
+  const [panorama,raw]=await Promise.all([
+    new T.TextureLoader().loadAsync(import.meta.env.BASE_URL+'alps.png'),
+    fetch(import.meta.env.BASE_URL+'alpine-detail.bin').then(r=>r.arrayBuffer())
+  ])
+  if(raw.byteLength!==1024**2*4)throw Error('Invalid alpine detail data')
+  const detail=new T.DataTexture(new Uint8Array(raw),1024,1024)
+  detail.wrapS=detail.wrapT=T.RepeatWrapping
+  detail.generateMipmaps=true
+  detail.minFilter=T.LinearMipmapLinearFilter
+  detail.magFilter=T.LinearFilter
+  detail.needsUpdate=true
   panorama.colorSpace=T.SRGBColorSpace
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
   const channel=new T.CanvasTexture(canvas)
   const distance={value:0}, flash={value:0}, strike={value:new T.Vector2()}
   const volume={crossDrift:{value:0},flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()},cabinMask:{value:buildCabinMask()}}
-  const uniforms={...volume,strikeCenter:strike,
+  const uniforms={...volume,alpineDetail:{value:detail},terrainTravel:{value:0},cloudSeaFlow:{value:0},strikeCenter:strike,
     channelMap:{value:channel},mountainLight:{value:panorama}}
   function bind(shader){
     Object.assign(shader.uniforms,uniforms)
@@ -289,8 +394,11 @@ export async function createStorm(scene){
   let boltCycle=-1, previousTime=0
   function update(time,flashes=true,thunder,wind){
     // The ship flies along -Z, so cloud features move past it along +Z.
-    distance.value=(wind?.aft??time*24)%cloudSpan
+    distance.value=(wind?.aft??time*airspeed)%cloudSpan
     volume.crossDrift.value=wind?.across??0
+    const travel=time*airspeed%32768
+    uniforms.terrainTravel.value=travel
+    uniforms.cloudSeaFlow.value=travel+410*Math.sin(travel*Math.PI*2/32768)
     const cycle=Math.floor(time/8)
     const variant=cycle%strikeTimes.length
     const strikeTime=cycle*8+strikeTimes[variant]
@@ -308,5 +416,5 @@ export async function createStorm(scene){
     }
     return flash.value
   }
-  return {update,bind,applyFog}
+  return {update,bind,applyFog,uniforms}
 }
