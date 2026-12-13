@@ -23,7 +23,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   const objective=el('objective'),nav=navigation(),blood=makeBlood(scene)
   const {open,move}=nav
   let deck='hall', enginesRunning=false,courseLocked=false,clearance=false,serum=false
-  let tuned=0,sweepStart=0
+  let tuned=0,sweepStart=0,radioMissUntil=0
   function signal(){
     const period=[2.8,2.45,2.1][tuned]
     const cursor=Math.floor(((clock-sweepStart)%period)/period*15)
@@ -35,7 +35,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
   let moving=false,lastPulse=-Infinity,lastMelee=-Infinity,sprinting=false
   let jumpHeight=0,verticalSpeed=0,deathTime=0,deathHeight=0,lastScroll=-1
   let message, messageUntil, nextGrowl
-  let firing=false, beaconSent=false, beaconWave=0
+  let firing=false, beaconSent=false, beaconWave=0, beaconInterrupted=false
   const play=el('play'), title=el('title'), overlay=el('overlay')
   const aim=el('aim'), status=el('status'), flash=el('flash')
   const ammoDisplay=el('ammo'), feedback=el('feedback')
@@ -124,9 +124,10 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       kit.resupply()
       announce('ENGINES ONLINE  ·  +250 PTS','Double damage   /   Reserves restored')
     }else if(deck==='radio'){
-      if(!signal().locked){hint('Missed signal  ·  Try the next sweep',.45);return}
+      if(!signal().locked){radioMissUntil=clock+1.2;return}
       tuned++
       sweepStart=clock
+      radioMissUntil=0
       if(tuned<3){audio.relay(true);messageUntil=0;return}
       clearance=true
       audio.relay(true)
@@ -141,23 +142,27 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       if(!enginesRunning||!clearance){hint(!enginesRunning?'Engine power required':'Decode flight clearance in the radio room');return}
       courseLocked=true
       audio.course()
-      announce('COURSE LOCKED  ·  +250 PTS','Defend the lounge for one complete wave')
+      announce('COURSE LOCKED  ·  +250 PTS','Enter the lounge before a wave starts and stay until it ends')
     }else return
     score+=250
     messageUntil=0
   }
   function objectiveText(){
-    if(clock<messageUntil)return message
     if(deck==='radio'&&!clearance&&distance(pos,controls.radio)<=2.3){
       const {locked,meter}=signal()
-      return 'RADIO  '+(tuned+1)+'/3   '+meter+'   '+(locked?'PRESS E NOW':'Press E inside the band')
+      const timing=locked?'PRESS E NOW':clock<radioMissUntil?'Missed  ·  Try the next band':'Press E when ◆ reaches the band'
+      return 'RADIO  '+tuned+'/3 locked   '+meter+'   '+timing
     }
+    if(clock<messageUntil)return message
     if(beaconSent)return 'MISSION COMPLETE  ·  Endless survival  /  Esc for debrief'
-    if(deck==='lounge'&&courseLocked)return wave<beaconWave?'BEACON  ·  Finish wave '+wave+' then defend the lounge for wave '+beaconWave:'TRANSMITTING  ·  Stay in lounge  /  '+(remaining+enemies.length)+' remaining'
+    if(deck==='lounge'&&courseLocked){
+      if(wave<beaconWave)return 'BEACON  ·  Hold here for all of wave '+beaconWave+'  /  Waiting to start'
+      return 'BEACON  ·  Wave '+beaconWave+'  /  '+(remaining+enemies.length)+' left  ·  Leaving resets the hold'
+    }
     const id=!enginesRunning?'engine':!clearance?'radio':!courseLocked?'bridge':'lounge'
     const gate=gates.find(g=>g.id===id)
     const target=open.has(id)?controls[id]||world('lounge',0,1,0):gate
-    const task=({engine:'Start engines',radio:'Decode clearance',bridge:'Set course',lounge:'Defend lounge'})[id]
+    const task=({engine:'Start engines',radio:'Decode clearance',bridge:'Set course',lounge:beaconInterrupted?'Hold reset  ·  Return to lounge':'Lounge hold  ·  1 full wave'})[id]
     const goal=open.has(id)?task:gate.name+'  ·  '+gate.cost+' pts'
     let via=target
     if(!nav.clear(pos,target)){
@@ -187,7 +192,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     state='survey'
     if(deck!=='hall')audio.deck('hall')
     deck='hall'
-    moving=enginesRunning=courseLocked=beaconSent=false
+    moving=enginesRunning=courseLocked=beaconSent=beaconInterrupted=false
     beaconWave=0
     clock=0
     kit=loadout()
@@ -195,7 +200,7 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
     lastPulse=-Infinity
     open.clear()
     blood.reset()
-    tuned=sweepStart=0
+    tuned=sweepStart=radioMissUntil=0
     serum=clearance=sprinting=false
     jumpHeight=verticalSpeed=deathTime=0
     lastScroll=lastMelee=-Infinity
@@ -464,9 +469,11 @@ export function game(scene,camera,canvas,el,{audio=createAudio(),getSensitivity=
       (-Math.sin(yaw)*right-Math.cos(yaw)*forward)*stride)
     const next=zone(pos.x,pos.z)
     if(next!==deck){
+      if(deck==='lounge'&&wave===beaconWave&&!beaconSent)beaconInterrupted=true
       deck=next
       audio.deck(deck)
       beaconWave=deck==='lounge'&&courseLocked?wave+1:0
+      if(beaconWave)beaconInterrupted=false
     }
     sprinting=sprint&&!!(forward||right)
     const travelled=Math.hypot(pos.x-oldX,pos.z-oldZ)

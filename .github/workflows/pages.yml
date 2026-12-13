@@ -28,6 +28,7 @@ jobs:
       - run: node tools/loadout-test.js
       - run: node tools/game-test.js
       - run: node tools/route-test.js
+      - run: node tools/navigation-test.js
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

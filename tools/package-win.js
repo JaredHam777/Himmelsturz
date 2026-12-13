@@ -2,10 +2,11 @@ import {packager} from '@electron/packager'
 import {cp,mkdir,mkdtemp,readFile,writeFile,realpath,rm} from 'node:fs/promises'
 import {resolve,dirname,basename} from 'node:path'
 const pkg=JSON.parse(await readFile('package.json','utf8'))
-const out=resolve('release')
+const candidate=process.argv.includes('--candidate')
+const out=resolve('release',candidate?'candidate':'')
 await mkdir(out,{recursive:true})
 const root=await realpath('.')
-if(await realpath(out)!==resolve(root,'release'))throw Error('Unexpected release directory')
+if(await realpath(out)!==resolve(root,'release',candidate?'candidate':''))throw Error('Unexpected release directory')
 const dir=await mkdtemp(resolve(out,'stage-'))
 try{
   const {name,productName,version,main}=pkg

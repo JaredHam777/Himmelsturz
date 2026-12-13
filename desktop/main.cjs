@@ -28,6 +28,7 @@ async function localFile(request){
   }catch{return new Response(null,{status:404})}
 }
 
+const backgroundCheck=process.argv.includes('--background-check')
 let window
 if(!app.requestSingleInstanceLock())app.quit()
 else{
@@ -46,7 +47,7 @@ else{
     session.defaultSession.setPermissionCheckHandler(allowed)
     window=new BrowserWindow({
       title:'Himmelsturz',show:false,width:1440,height:900,minWidth:860,minHeight:560,
-      backgroundColor:'#060912',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}
+      backgroundColor:'#060912',webPreferences:{backgroundThrottling:!backgroundCheck,sandbox:true,contextIsolation:true,nodeIntegration:false}
     })
     window.webContents.setWindowOpenHandler(()=>({action:'deny'}))
     window.webContents.on('will-navigate',event=>event.preventDefault())
@@ -56,7 +57,7 @@ else{
         window.setFullScreen(!window.isFullScreen())
       }
     })
-    window.once('ready-to-show',()=>{window.maximize();window.show()})
+    if(!backgroundCheck)window.once('ready-to-show',()=>{window.maximize();window.show()})
     await window.loadURL(origin+'/')
   }).catch(error=>{
     dialog.showErrorBox('Himmelsturz could not start',error.message)

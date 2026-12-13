@@ -19,6 +19,12 @@ The effort ranges are the original estimates, not calendar deadlines. Each miles
 3. Run `node tools/desktop.js airship 11,12,13,14,15,16,23,24`. Compare the PNGs with [the deck concept](art/decks.png) and [the radio and lab concept](art/cabins.png). Inspect the exit views U and I. Check silhouette, route visibility, material response and lighting by eye. Record problems even when the pixel checks pass.
 4. Run `npm run package:win` then `npm run test:win`. Inspect the menu and directory screenshots. Verify the remote commit, deployment and published asset names after pushing.
 
+## 0.9.1 onboard review · 2026-12-12
+
+The route test now deliberately misses a signal and interrupts a lounge defense. It verifies the reset, returns, survives a complete wave and visits the lab. The three rates reached wave 6 in 116, 109 and 113 simulated seconds. The new route includes an extra wave, so its durations are not directly comparable to 0.9.0.
+
+All 32 door combinations passed the navigation suite. Five seeds covered 2,400 checks including moving groups. Run npm run test:motion to regenerate the frame sheets. The first inspection showed weak visual separation between the jump apex and descent. Check the next revision against the same timestamps. See QUALITY_GATES.md for the unattended desktop workflow.
+
 ## 0.9.0 connected airship Â· 2026-12-12
 
 The six rooms now occupy one continuous map. Five paid doors replace timed lift travel. The crew pursue the player through open doors. At the radio, press E while the marker is inside the band three times to earn flight clearance. A miss allows another attempt on the next sweep. The optional lab serum raises maximum health to 150. Setting the course and holding the lounge for a full wave still completes Chapter 1.

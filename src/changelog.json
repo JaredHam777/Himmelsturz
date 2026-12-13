@@ -1,5 +1,14 @@
 [
   {
+    "id": "flight-signals-091",
+    "date": "2026-12-12",
+    "title": "Clearer flight signals",
+    "notes": [
+      "The radio keeps the tuning band visible after a miss and shows how many signals you have locked.",
+      "The lounge shows which wave counts toward the beacon, how many crew remain and what happens if you leave."
+    ]
+  },
+  {
     "id": "one-airship-09",
     "date": "2026-12-12",
     "title": "One continuous airship",

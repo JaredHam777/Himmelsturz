@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.9.0** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.9.1** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight through six connected rooms, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The upper gantries are scenery and docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -65,6 +65,12 @@ Open Settings before starting or while paused. Native resolution follows the scr
 ## Sound
 
 See [audio sources and review](AUDIO.md) for the CC0 recordings and the listening test. Run `node tools/audio-test.js` to produce review/Mix.wav.
+
+## Development checks
+
+Read [the latest handoff](DEVELOPMENT_STATE.md), [backlog](BACKLOG.md), [player feedback](PLAYER_FEEDBACK.md) and [release checks](QUALITY_GATES.md) before resuming a cycle. The [game design](GAME_DESIGN.md), [art direction](ART_DIRECTION.md) and [asset registry](ASSET_REGISTRY.md) record design decisions.
+
+Use `node tools/navigation-test.js 42` to replay a specific pursuit seed. Run `npm run test:motion` for the walking, collapse, first-person motion and reload sheets. Inspect the frames manually after the static-motion checks.
 
 ## Review cameras
 
