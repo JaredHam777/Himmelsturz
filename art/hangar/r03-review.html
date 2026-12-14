@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Himmelsturz · Mountain hangar 03</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#07141e;color:#ecf4f4;font:16px/1.5 "Segoe UI",sans-serif;max-width:1620px;padding:2vw}small,a{color:#81dfca}small{letter-spacing:.17em}h1{font-size:clamp(26px,3vw,48px);margin:5px 0 10px}nav{display:flex;flex-wrap:wrap;gap:5px;margin:15px 0}button{font:inherit;background:#173446;color:white;padding:7px 14px;border:1px solid #345569;cursor:pointer}button[aria-pressed=true]{background:#93e4d3;color:#081d26}img{width:100%;display:block;max-height:74vh;object-fit:contain;background:#0a1925}p{max-width:94ch;color:#c1d4dc}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px;border-bottom:1px solid #284659}details{margin:1em 0;overflow:auto}summary{cursor:pointer;color:#ffcb83}footer{border-top:1px solid #345569;padding-top:12px}a{margin-right:16px}
+</style>
+<small>HIMMELSTURZ &nbsp; / &nbsp; DESIGN 03 &nbsp; / &nbsp; AWAITING APPROVAL</small>
+<h1>Mountain hangar opening</h1>
+<nav></nav>
+<a id="full" style="margin:0"><img id="plate"></a><p aria-live="polite" id="caption"></p>
+<details open><summary>Door states and route checks</summary>
+<table><thead><tr><th>Bridge</th><th>Staff doors open</th><th>Rooms</th><th>Links</th><th>Mean degree</th><th>Cycles</th><th>Single-room chokepoints</th></tr></thead>
+<tbody>
+<tr><td>A · first visit</td><td>None</td><td>37</td><td>60</td><td>3.24</td><td>24</td><td>Dock overlook, Rigging lock</td></tr>
+<tr><td>A · returned</td><td>Rigging pair</td><td>37</td><td>62</td><td>3.35</td><td>26</td><td>None</td></tr>
+<tr><td>Moving to B</td><td>Rigging pair</td><td>37</td><td>61</td><td>3.30</td><td>25</td><td>None</td></tr>
+<tr><td>B · first visit</td><td>Rigging pair</td><td>41</td><td>66</td><td>3.22</td><td>26</td><td>Bridge booth, Test lock</td></tr>
+<tr><td>A or B · both returned</td><td>All four</td><td>41</td><td>68</td><td>3.32</td><td>28</td><td>None</td></tr>
+<tr><td>Moving · both returned</td><td>All four</td><td>41</td><td>67</td><td>3.27</td><td>27</td><td>None</td></tr>
+</tbody></table>
+<p>Zero dead ends in every reachable state. Only the aligned span connects the landings. Both ends close to crew and player while moving. Collecting a permit leaves the doors locked until registration at the booth.</p></details>
+<footer><a href="r03-controls.md">Controls and recovery</a><a href="r03-ship.md">Ship measurements</a><a href="r03-graph.md">Graph inventory</a><a href="r03-review.md">Design decisions</a></footer>
+<script>
+const plates=[
+['Arrival','arrival.png','Look north from the assembly bay. The lit socket and the cart frame the way to the west stair. The paintings set material and sightline targets. Use the measured drawings for placement.'],
+['Assembly  0','assembly.svg','The 145.7 m ship needs more depth than the original 120 m floor. A 90 × 160 m west extension keeps the complete twin hull in view from the shop and clear of the moving span. Blue leads to the stairs. Gold follows the drive. Mint leads aboard.'],
+['Overlook','bridge.png','Facing south into the mountain, A is on the right. B is on the left. The far rail cannot be walked. Keep the fixed rim entrances visible at the edges of the wider gameplay view.'],
+['Gallery  +12','gallery.svg','One bridge makes two round trips possible. Bring Load Records’ permit back across A, register it and shift to B. Return from Test Archive across B. Both four-room loops stay accessible from the rim after registration.'],
+['Service  −7','service.svg','S gives an immediate sheltered retreat near spawn. H comes up in the court. L returns to the upper test gallery outside the locked doors.'],
+['Installation','section.svg','The cart moves 35 m. Lift the drive clear, withdraw the cart, traverse 5 m, lower and seat it, then close both clamp pairs. Checkout releases the mooring once the hoist parks.'],
+['Boarding','boarding.png','Follow the lit stair or loop behind the console through the shop. The painting places the drive too high. Keep it low on the saddle as drawn in section. Take the helm, stow the stair, rise 2 m and fly straight until the stern clears. The proposed next objective is radio clearance.']]
+const nav=document.querySelector('nav')
+function show(i){const [name,file,copy]=plates[i];plate.alt=name;full.href=plate.src='r03-'+file;caption.textContent=copy;Array.from(nav.children).forEach((b,n)=>b.setAttribute('aria-pressed',n===i))}
+plates.forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);nav.append(b)})
+show(0)
+</script></html>

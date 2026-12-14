@@ -15,3 +15,13 @@ See README.md for current mechanics and MILESTONES.md for exit criteria. Finish 
 ## Vertical routes
 
 The six main rooms share two transverse galleries. Either end of Engine or Lounge unlocks that entire compartment. The lift pads offer free alternatives to the central ring. The lower rooms have four open doorways apiece. The roof has two parallel walks and two lookouts. A lift transfers immediately, while a pursuer must reach the pad and complete the hatch warning on the destination floor. The onboard objectives remain on the main deck.
+
+## Planned opening in the mountain hangar
+
+Use the [mountain hangar design brief](HANGAR_DESIGN.md) and [revision 03 review](art/hangar/r03-review.html) for the current proposal. The west launch bay and the transition from helm to radio clearance await confirmation. The existing Hall start remains playable.
+
+Start on foot in the main assembly bay with the player's airship already in its cradle and its engine missing. The first objective is to install the engine using the hangar machinery and fly the ship out of the mountain. From the starting area, show the empty engine mount, the engine on its transfer cradle, and the route between them. The airship in the bay is the one the player will fly.
+
+Tie the two required bridge round trips to launch preparation. At berth A, recover the rigging permit needed to operate the engine transfer equipment. At berth B, recover the test permit needed to use the installation and checkout controls. Both permits are brought back to the bridge booth. Each return unlocks the corresponding annex's permanent staff doors for follow-up trips.
+
+Use the transfer cradle and hoist to move the engine into alignment, seat and lock it into the ship, then run a checkout from the hangar console. Give every lever or button a visible job. The cradle moves along its rails, the hoist lowers the engine toward the mount, and the locking clamps close around it. A successful checkout releases the mooring so the player can board, take the helm, and launch. [Upper gallery revision 02](art/hangar/upper-gallery-r02.svg)

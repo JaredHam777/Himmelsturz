@@ -1,5 +1,10 @@
 # Asset registry
 
+## Mountain hangar · design references only
+
+- The [original prompt record](art/hangar/concept-prompts.md) covers the cliff approach and reverse view. Those two project references informed the OpenAI ImageGen paintings `r03-arrival.png`, `r03-bridge.png` and `r03-boarding.png` in `art/hangar/`. See [revision 03 prompts and bridge correction](art/hangar/r03-prompts.md).
+- [Plan generator](art/hangar/r03-plans.mjs) produces the gallery, assembly, service and section SVGs and PNG previews using the earlier project plans and [ship measurements](art/hangar/r03-ship.md). [Graph generator](art/hangar/r03-graph.mjs) records the room and door inventory. These studies are for owner review and camera comparisons.
+
 | Files | Origin and use |
 |---|---|
 | src/airship.ogg and src/clips.json | 31 adapted CC0 clips. See AUDIO.md for source links, authors and processing. |
@@ -25,3 +30,9 @@ The project-authored vector plans in art/three-decks.svg and public/*-plan.svg a
 - `tools/alpine-data.py` compresses horizontal distances, reshapes the flight corridor, adjusts regional elevations, tapers the edges, adds procedural spurs and bakes sky visibility and directional shadows. Run `node tools/circuit-plan.js` after rebaking to update the contour chart in `art/circuit.svg` from the terrain and flight path. The game landscape is fictional and unsuitable for navigation.
 - `public/alpine-detail.bin` contains original procedural cloud heights, lighting and fracture gradients. No external textures are used in either binary. The existing `public/alps.png` supplies the storm ceiling.
 - Rebuild with `python tools/alpine-data.py` from the project root using NumPy, SciPy and Pillow. Raw tiles stay in the ignored review/dem directory. The packaged game uses the two baked files offline.
+
+## Unreal first-person equipment
+
+The right-hand topology, joint locations and finger weights in `unreal/Art/HandBase.npz` derive from MakeHuman's [base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), [default skeleton](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/rigs/default.mhskel) and [default weights](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/rigs/default_weights.mhw). All three data files declare [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Credit to Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community. Only the hand and wrist subset is included. No MakeHuman program code is included.
+
+`unreal/Tools/extract_hand.py` converts the source data into wrist coordinates. `unreal/Tools/gloves.py` fits and mirrors that mesh, adds glove thickness, sleeves, cuffs and stitching, and bakes three armature poses. The 12 fictional gun models use new surfaces from `unreal/Tools/finish_equipment.mjs` with ornaments, wood and brushed textures derived from the project's `src/equipment.js` and `src/arsenal.js`. Side nameplates are excluded from the Unreal meshes.

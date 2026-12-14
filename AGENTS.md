@@ -1,5 +1,14 @@
 # Himmelsturz playtests
 
+## Unreal Engine 5.9
+
+- Use Blender armatures and blended skin weights for smooth character deformation, including first-person arms and zombies. Check geometry from multiple angles and poses in Blender before import. Use Unreal for material and in-game camera checks. Reserve rigid pieces for hard props and accessories.
+
+- For the active Windows rewrite, start with the [Unreal development skills](unreal/README.md#unreal-development-skills). Read `~/.codex/skills/router/SKILL.md` and load only the guides relevant to the task. Tell the owner when a guide influences a decision.
+- Use free resources and assets only. Preserve running sessions and inspect actual in-game renders. Follow the [Unreal review](unreal/README.md#review) and [packaging instructions](unreal/README.md#local-play) for this target.
+
+## Original browser and Electron builds
+
 - Use the Electron app as the default playtest launcher. Build with `npm run package:win` and verify with `npm run test:win`. Keep the executable path stable for the Windows desktop shortcut.
 - Keep the browser build compatible with GitHub Pages. Run the gameplay regression and production build before publishing changes to origin/master, then check the remote commit and Pages deployment.
 - Prepend player-facing release notes in src/changelog.json. Keep prior entries.

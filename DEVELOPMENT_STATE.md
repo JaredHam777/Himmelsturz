@@ -1,5 +1,32 @@
 # Operation Airship Polish
 
+## Unreal movement and combat review · 2026-12-14
+
+The regular **Himmelsturz** shortcut targets the Unreal Shipping build. **Himmelsturz - Electron** preserves the original launcher. Hold right click to aim, use F or V for melee, and E for interactions. The pulse uses a brief light without the long beam.
+
+The hangar now samples walkable floor positions and connects them using swept clearance checks, with explicit ramp endpoints. Route costs are shared across pursuers. Moving span and door changes refresh local areas. The ship retains its separate route graph and lift logic. The hall export opens the boarding entrance. Collision ramps cover the open ship stair treads and the exterior shell no longer blocks movement.
+
+StairReview passed 18 hangar and 16 ship traversals plus two open-floor and doorway checks at 30 fps with one pursuer. HangarWalk passed through takeoff. CombatReview passed aim and release, missed and connected melee, and single discharge. SurfaceReview compares seven fixed camera views and ranks overlapping rectangular faces. The fixed catwalk sample dropped from 0.186% to 0.089% large interframe pixel changes. Distant overhead grating still warrants review in motion. See [review instructions](unreal/README.md#review).
+
+## Unreal Engine 5.9 handoff · 2026-12-13
+
+The active Windows rewrite lives in `unreal/`. Start with the [Unreal development skills](unreal/README.md#unreal-development-skills) and the installed `router`. The hangar notes below are design context for the original game.
+
+The **Himmelsturz - Electron** shortcut opens the original build. **Himmelsturz** now launches `release/HimmelUE/Windows/Himmel.exe`. A prior build restored three original crew models and revised the Pennine terrain and weather. Compare new in-game captures with the local baseline in `review/ue-final/`. The crew still looks stylized and distant rain is hard to see. Keep assets free and report which skills informed changes.
+
+## Session handoff · 2026-12-13 · Mountain hangar revision 03
+
+The owner requested the opening design pass and a review before grayboxing. The plans and paintings were shown. **Resume with the [seven-view review](art/hangar/r03-review.html) and [brief](HANGAR_DESIGN.md).** No playable hangar exists yet. Check the owner's latest direction before starting a graybox. The Hall start described below is still the live game.
+
+Two proposals remain open. The 145.7 m ship needs more than the old 120 m depth, so the plan adds a 90 × 160 × 52 m west launch bay clear of both bridge berths. The proposed helm handoff carries the installed drive into flight and continues at radio clearance. Keep the two required permit returns and installation sequence in either case.
+
+- [Design decisions and camera positions](art/hangar/r03-review.md) include the three aligned slices and hoist section. Use their dimensions over the paintings, especially the low engine saddle and isolated annex landings.
+- [Controls and pursuit traces](art/hangar/r03-controls.md) cover both returns, persistent doors, interrupted operations and boarding. [Ship fit](art/hangar/r03-ship.md) records clearances and the proposed gangway.
+- [Graph check](art/hangar/r03-graph.md) covers seven states. With both permits and the bridge moving, all 41 rooms remain reachable with 67 links, 27 cycles, no dead ends and no single-room chokepoints. Run `node art/hangar/r03-graph.mjs --check` from the project root.
+- After approval, use the actual camera, movement and pursuit. Verify the opening sightline, both crossing directions, moving bridge exclusion, control recovery, boarding under the nacelle and the entire flight exit. Compare renders to the three concepts. Review the graybox with the owner before production models.
+
+Continue in this working folder. At handoff the hangar brief and art are local and untracked. Preserve the separate staged 0.11.1 circuit work based on 4377754. The desktop shortcut still opens stable 0.11.0, behind candidate 0.11.1. Neither package contains the hangar. No build, deployment or player session change was needed for design review.
+
 Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.11.0 at 4377754. The current layout has three levels, eleven paid shutters sharing five purchases, four short switchback stairways, a gallery loop, two cargo elevators and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
@@ -81,3 +108,11 @@ Direct wall purchases now persist for the run with their remaining ammunition. O
 Preserve any open game. The desktop shortcut uses the stable build under release in Zombies. Keep any older open session running separately until the player exits. Run software-rendered suites sequentially and check for concurrent edits. If interrupted before publication, check git status and review/*094.log.
 
 Next review ship atmosphere. Compare several times in each sky-facing room, verify the reduced flashing setting, and check lighting continuity while crossing thresholds. Use the concepts and inspect both directions. Keep shore work on hold.
+
+### 2026-12-14 Unreal first-person equipment
+
+Rebuilt the Windows Shipping package at the existing Himmelsturz - Unreal 5.9 shortcut target. The desktop shortcut is current. Verified 15 runtime file hashes against the pak and launched the Shipping binary offscreen. Development camera review completed for the hangar, ship, recharge and 12-model gallery. See unreal/Art/EquipmentReview.png and unreal/Art/FlightGloves.blend. The first-person hands use weighted Blender deformation baked into two poses per rig. The separate legacy crew renderer still needs conversion to weighted character deformation.
+
+### 2026-12-14 Hand anatomy and long-gun proportions
+
+The three Blender rigs now use the CC0 MakeHuman hand subset and finger weights. Mesh review runs in Blender before staging. The Unreal camera gallery showed all 12 models without side labels, with the original sidearm proportions and revised length, reach and framing on the other ten. The Windows Shipping package is current at the verified Unreal desktop shortcut. All 15 equipment hashes matched the packaged archive and the offscreen startup check ran for 20 seconds. See unreal/Art/GloveAngles.png and unreal/Art/EquipmentReview.png.

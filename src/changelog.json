@@ -1,5 +1,32 @@
 [
   {
+    "id": "unreal-hangar-movement",
+    "date": "2026-12-14",
+    "title": "Smoother stairs and a new hangar departure",
+    "notes": [
+      "Start in the mountain hangar, bring the drive aboard and take the helm. Zombies can chase you across open floors and through doorways.",
+      "Stairs feel smoother and catwalks flicker less. Hold right click to aim, press F or V for melee and use E to interact in the Windows Unreal build."
+    ]
+  },
+  {
+    "id": "unreal-crew-and-clouds",
+    "date": "2026-12-13",
+    "title": "The crew returns to the Alps",
+    "notes": [
+      "The Unreal preview restores the three original crew members, their uniforms, expressions and movements.",
+      "Look out from the bridge or roof for sharper snow-covered ridges and rolling cloud banks beneath the ship."
+    ]
+  },
+  {
+    "id": "unreal-59-preview",
+    "date": "2026-12-13",
+    "title": "Unreal Engine preview for Windows",
+    "notes": [
+      "The separate Unreal preview starts in Resonance Hall. Restore the engines, decode flight clearance, set the course and hold the lounge for a full wave.",
+      "Use E to interact and left click to release a pulse. The browser and Electron editions keep their existing controls."
+    ]
+  },
+  {
     "id": "circuit-0111",
     "date": "2026-12-13",
     "title": "Around the peaks",

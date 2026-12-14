@@ -1,5 +1,13 @@
 # Operation Airship Polish backlog
 
+## Mountain hangar opening · separate design pass
+
+- [x] Present [revision 03](art/hangar/r03-review.html) with three aligned slices, hoist section, three concept views and seven checked bridge states.
+- [ ] Confirm the west launch bay and proposed radio-clearance handoff with the owner. See [the brief](HANGAR_DESIGN.md).
+- [ ] After approval, graybox the full opening through flight. Run the [pursuit and interruption traces](art/hangar/r03-controls.md) and compare cameras against [the concept views](art/hangar/r03-review.md). Review with the owner before production modeling.
+
+## Onboard polish
+
 Work top to bottom unless a regression needs priority. Keep one lead reviewer and use GPT-6.2 Sol for separate implementation tasks. Mark completed items with their evidence. Each cycle should deliver a tested improvement and leave a small handoff.
 
 - [x] First cycle. Clarify radio misses and interrupted lounge defense. Test door topology, pursuit, motion and hidden packaged rendering.

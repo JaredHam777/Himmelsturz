@@ -1,5 +1,13 @@
 # Himmelsturz
 
+## Unreal Engine 5.9 for Windows
+
+Start development with the [Unreal skills and routing guide](unreal/README.md#unreal-development-skills). Use **Himmelsturz** on the desktop to play the packaged build.
+
+The native rewrite starts in the mountain hangar. Open [Play.cmd](unreal/Play.cmd) to play or [Editor.cmd](unreal/Editor.cmd) to edit the ship. See the [Unreal setup and controls](unreal/README.md) for the first build, asset pipeline and editor connection. The Windows preview has its own project and leaves existing player saves and shortcuts intact.
+
+## Original browser and Electron game
+
 **Version 0.11.1** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
