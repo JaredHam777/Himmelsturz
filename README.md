@@ -1,6 +1,6 @@
 # Himmelsturz
 
-**Version 0.11.0** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
+**Version 0.11.1** is a single-player Three.js survival prototype aboard a fictional 1947 research airship. Fight across three levels, set a course and transmit a distress signal. You can walk back through every door you open. The undead can follow you. The exposed roof and lower machinery galleries are playable. Docking is planned. See [milestones and release checks](MILESTONES.md).
 
 ## Play
 
@@ -35,7 +35,7 @@ A defeat earns 100 points. Headshots deal double damage and earn 150 points on a
 
 [Open the deck plans and cross-section](art/three-decks.svg). Hold Tab for your current level and location. At either end, climb the two 16-step flights on the port side (G) to the upper gallery or take the starboard stairs (B) down to machinery. The upper gallery forms a loop. Cross to either starboard elevator. Press E to call an absent cage, then step inside and press E to ride. Crew can use both elevators. Press E at the brass drum halfway along the port roof walk to rappel through the port lounge window.
 
-The flight follows a 32.768 km looping route through a fictionalized stretch of the Pennine Alps. Press / in the camera menu to watch the mountains go by. The snow line, rock faces and low cloud cover are rendered locally. The terrain is scenery only. See [terrain credits](ASSET_REGISTRY.md#pennine-alps).
+The airship flies a [32.6 km clockwise circuit](art/circuit.svg) around a group of summits in the Pennine Alps. At 24 m/s, each lap takes 22 minutes 37 seconds. Press / in the camera menu to watch the mountains go by. The snow line, rock faces and low cloud cover are rendered locally. The terrain is scenery only. See [terrain credits](ASSET_REGISTRY.md#pennine-alps).
 
 The open stairs have grated steps, brass rails and caged lights. Rain, snow and dry spells alternate randomly, sharing equal time over every six spells. Gusts carry precipitation aft. The balloons, rooms and walks cast directional weather shadows. Flakes swirl through the open ends of the hall and along the gallery. For frozen comparisons use `?review&cam=26&weather=snow`, substituting `rain` or `dry` as needed.
 

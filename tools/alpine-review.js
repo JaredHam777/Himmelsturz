@@ -1,3 +1,4 @@
+import {lapSeconds} from '../src/circuit.js'
 import assert from 'node:assert/strict'
 import {mkdir, writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -14,6 +15,7 @@ const views = [
   ...cameras.map(camera=>({name:camera.name, camera:camera.index+1, time:1})),
   {name:'starboard-42s', camera:29, time:42},
   {name:'forward-165s', camera:31, time:165},
+  ...[0,1,2,3,4].map(i=>({name:'circuit-'+i,camera:29,time:i*lapSeconds/4})),
   {name:'mid-pass', camera:30, time:670},
   {name:'approach', camera:29, time:1180},
   {name:'lightning', camera:29, time:3.3},

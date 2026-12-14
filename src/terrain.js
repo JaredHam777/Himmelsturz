@@ -45,8 +45,9 @@ const fragmentShader=alpineAtmosphere+snowShader+`
     float distanceToEye=length(sight);
     vec3 ray=sight/distanceToEye;
     if(distanceToEye>14500.||summit.y< -680.)discard;
-    vec3 p=summit-vec3(0.,0.,terrainTravel);
-    vec4 surface=texture2D(mountainFaces,p.xz/32768.+vec2(.5,0.)+.5/2048.);
+    vec3 p=summit;
+    p.xz=mapPosition(summit.xz);
+    vec4 surface=texture2D(mountainFaces,p.xz/32768.+.5+.5/2048.);
     vec2 slope=(surface.rg*255.-128.)/127.;
     vec3 normal=normalize(vec3(slope.x,sqrt(max(.002,1.-dot(slope,slope))),slope.y));
     vec3 c=alpineSurface(p,normal,surface.b,surface.a);
@@ -64,11 +65,11 @@ const fragmentShader=alpineAtmosphere+snowShader+`
   }
 `
 
-// Every tile shares its last sample with its neighbour. The ship is fixed
-// at x=0, so only the north/south coordinate needs to recycle.
+// Each tile shares its last sample with its neighbour.
 function mountainTile(h,x0,z0){
-  // Full resolution around the pass, half resolution beyond 4 km.
-  const fine=Math.abs(x0+tileWidth/2-period/2)<4096
+  // Keep the entire circuit at full resolution and thin the distant rim.
+  const fineX=6144,fineZ=8192
+  const fine=Math.abs(x0+tileWidth/2-period/2)<fineX&&Math.abs(z0+tileWidth/2-period/2)<fineZ
   const pitch=fine?spacing:spacing*2
   const cells=tileWidth/pitch, row=cells+1
   const xyz=new Float32Array(row*row*3), indices=[]
@@ -77,11 +78,13 @@ function mountainTile(h,x0,z0){
     const sample=((z/spacing)%size)*size+(x/spacing)%size
     let height=h[sample]*.5
     // Odd edge vertices follow the coarse neighbour exactly.
-    if(fine&&Math.abs(x-period/2)===4096&&j%2)
+    if(fine&&Math.abs(x-period/2)===fineX&&j%2)
       height=(h[sample-size]+h[(sample+size)%count])*.25
+    if(fine&&Math.abs(z-period/2)===fineZ&&i%2)
+      height=(h[sample-1]+h[sample+1])*.25
     xyz[3*k]=x-period/2
     xyz[3*k+1]=height
-    xyz[3*k+2]=z-z0
+    xyz[3*k+2]=z-period/2
     if(!i||!j)continue
     const a=k-row-1,b=k-row,c=k-1
     if(Math.max(height,xyz[3*a+1],xyz[3*b+1],xyz[3*c+1])< -680)continue
@@ -98,13 +101,8 @@ function mountainTile(h,x0,z0){
   return geometry
 }
 
-export function tilePosition(z,travel){
-  // Swap ends only when the whole patch is beyond the atmospheric cutoff.
-  return T.MathUtils.euclideanModulo(z+travel+period/2+tileWidth/2,period)-period/2-tileWidth/2
-}
-
 export async function buildTerrain(scene,weather){
-  const response=await fetch(import.meta.env.BASE_URL+'pennine.bin')
+  const response=await fetch(import.meta.env.BASE_URL+'pennine.bin?circuit=1')
   if(!response.ok)throw Error('Could not load alpine terrain: '+response.status)
   const data=response.body.pipeThrough(new DecompressionStream('deflate'))
   const {h,surface}=decodePass(await new Response(data).arrayBuffer())
@@ -116,20 +114,23 @@ export async function buildTerrain(scene,weather){
   faces.needsUpdate=true
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,toneMapped:false,
     uniforms:{...weather.uniforms,mountainFaces:{value:faces}}})
-  const rows=[]
+  const heading=new T.Group(),landscape=new T.Group()
+  scene.add(heading)
+  heading.add(landscape)
   for(let z=0;z<period;z+=tileWidth){
-    const row=new T.Group()
     for(let x=0;x<period;x+=tileWidth){
       const geometry=mountainTile(h,x,z)
       if(!geometry)continue
       const patch=new T.Mesh(geometry,material)
       patch.renderOrder=5
-      row.add(patch)
+      landscape.add(patch)
     }
-    rows.push({row,z})
-    scene.add(row)
   }
+  // The simulation stays in deck coordinates. Translate the chart under
+  // the ship first, then turn about the ship so the bow faces local -Z.
+  const {flightOrigin,flightBearing}=weather.uniforms
   return ()=>{
-    for(const {row,z} of rows)row.position.z=tilePosition(z,weather.uniforms.terrainTravel.value)
+    landscape.position.set(-flightOrigin.value.x,0,-flightOrigin.value.y)
+    heading.rotation.y=Math.atan2(flightBearing.value.y,flightBearing.value.x)
   }
 }

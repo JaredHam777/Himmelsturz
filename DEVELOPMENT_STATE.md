@@ -1,10 +1,16 @@
 # Operation Airship Polish
 
-Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.10.0 at d0d8818. The current layout has three levels, eleven paid shutters sharing five purchases, four short switchback stairways, a gallery loop, two cargo elevators and one roof rappel.
+Read this first after an interruption. Work from the root of the Zombies Codex project. The repository, app and public site retain the name Himmelsturz. Read AGENTS.md before edits. The prior release was 0.11.0 at 4377754. The current layout has three levels, eleven paid shutters sharing five purchases, four short switchback stairways, a gallery loop, two cargo elevators and one roof rappel.
 
 The player wants independent iteration with three GPT-6.2 Sol implementation agents and a lead reviewer. Give agents separate files and short briefs. Inspect actual game captures and listen to sound before judging quality. Avoid relying on happy-path simulations. Use free assets with documented rights and original designs. Stay aboard until the player authorizes destinations.
 
 The route starts in Hall. Power the engine, time three radio signals, plot a course at the helm and hold the lounge through a full wave. The lab serum is optional. E interacts, G refills, F strikes, Space jumps, wheel or Q swaps, Tab shows the chart.
+
+## 0.11.1 clockwise flight
+
+The old pass scrolled straight along one axis and recycled distant tiles. The player wanted a real circuit. src/circuit.js defines an asymmetric closed course around the central summits and samples by arc length. The west leg starts northbound. Each lap covers 32,565 m in approximately 22 minutes 37 seconds at 24 m/s. Heading follows the tangent. The world transform keeps navigation, combat and the elevators in deck coordinates. Haze, the panorama, lightning and distant cloud layers follow the map frame. Cloud drift continues independently across laps.
+
+The terrain bake and contour chart read the runtime route. After changing its shape run python tools/alpine-data.py, node tools/circuit-plan.js and node tools/terrain-test.js. The last checks lap closure, heading, turn rate, speed and clearance every half second. Camera views in review/alpine/circuit-0.png through circuit-4.png show the four quarters and return from the same starboard angle. The same peaks return with different fog. Compare with art/alpine-pass.png and the new art/circuit.svg.
 
 ## 0.11.0 Pennine Alps
 
@@ -14,7 +20,7 @@ The 32.768 km circuit scrolls at 24 m/s, repeating after about 22 minutes 45 sec
 
 The old photo contributes clouds above the horizon. Sky and terrain integrate the same lower cloud bank until the first surface. Early versions showed regular slices near the horizon and a hard cut under the mountains. The new version filters the oblique samples, refines cloud boundaries and shares fog between the two shaders. The window reflections remain an inexpensive approximation of sky light. Reproduce angle and time comparisons with node tools/alpine-review.js. The valley floor is intentionally omitted from the rendered mesh below −680 m.
 
-Full regression, 36-camera review, production build and hidden Windows candidate passed. The desktop shortcut is current at 0.11.0. Candidate and stable app.asar share SHA-256 C8768B7E86B96C2BA48C574E3FB7A2B4DE08B3093A916001FB6D8ED705E4698F. See review/0110-test.log, 0110-pass.log and 0110-win.log. Manual fullscreen play and hardware GPU performance remain unverified.
+Full regression, 36-camera review, production build and hidden Windows candidate passed. The previous desktop package was 0.11.0. Candidate and stable app.asar share SHA-256 C8768B7E86B96C2BA48C574E3FB7A2B4DE08B3093A916001FB6D8ED705E4698F. See review/0110-test.log, 0110-pass.log and 0110-win.log. Manual fullscreen play and hardware GPU performance remain unverified.
 
 ## 0.10.0 upper gallery and cargo elevators
 

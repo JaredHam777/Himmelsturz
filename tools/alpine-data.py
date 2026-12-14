@@ -5,11 +5,13 @@ See ASSET_REGISTRY.md for sources. Pixel axes are east and south.
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
+import json
+import subprocess
 import zlib
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, maximum_filter, zoom
+from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter, zoom
 
 cache = Path("review/dem")
 cache.mkdir(parents=True, exist_ok=True)
@@ -33,24 +35,19 @@ def smooth(t):
 
 
 with ThreadPoolExecutor(6) as pool:
-    tiles = list(pool.map(tile, [(x, y) for y in range(1453, 1461) for x in range(2132, 2140)]))
-dem = np.block([tiles[i:i+8] for i in range(0, 64, 8)])
+    tiles = list(pool.map(tile, [(x, y) for y in range(1452, 1461) for x in range(2133, 2142)]))
+dem = np.block([tiles[i:i+9] for i in range(0, 81, 9)])
 assert 4300 < dem.max() < 4900
 # Shorten the geographic distances. Retain steep massifs and lift the lower
 # ridgelines so that the entire route passes through a high alpine landscape.
 size, step = 2048, 16
-dem = np.roll(dem, -64, axis=1)
+dem = dem[30:30+size, 64:64+size]
 base = zoom(gaussian_filter(dem[::8, ::8], 18), 8, order=3)
 h = (dem - .70 * base - 1030) * .91
-# Overlap the remote northern and southern valleys for a continuous circuit.
-overlap = 128
-mix = smooth(np.arange(overlap, dtype=np.float32)[:, None] / overlap)
-h[:overlap] = h[:-overlap-1:-1]*(1-mix) + h[:overlap]*mix
 # Lift the lower passes at the southern end of the route to keep summits
 # visible throughout the loop. The correction is broad relative to a ridge.
 uplift = gaussian_filter(maximum_filter(h[::8, ::8], size=27, mode="wrap"), 12, mode="wrap")
 h += zoom(np.maximum(0, 790-uplift), 8, order=3)
-h = np.roll(h, -798, axis=0)
 # Reintroduce smaller fractured spurs lost to the DEM's sampling filter.
 rng = np.random.default_rng(1947)
 relief = h - gaussian_filter(h, 4, mode="wrap")
@@ -60,10 +57,21 @@ for scale, amplitude in [(6, 17), (3, 9), (1, 4.8)]:
     n = rng.standard_normal((size, size), dtype=np.float32)
     field = gaussian_filter(n, scale, mode="wrap")
     h += (.27+.73*rough) * amplitude * (field / field.std())
-# Cut a glacial trough under the ship. No wall at the boundary, no peak
-# crossing the flight path. Use the same y datum throughout the renderer.
-x = abs(np.arange(size, dtype=np.float32) - size/2)*step
-h -= (1-smooth((x-500)/1900))*np.maximum(h+930, 0)
+# Sample the runtime track at sub-pixel spacing. A distance transform
+# cuts the pass around the actual bends while retaining the central peaks.
+track = subprocess.check_output([
+    "node", "--input-type=module", "-e",
+    "import {flightAt,lapSeconds} from './src/circuit.js';"
+    "console.log(JSON.stringify(Array.from({length:8192},(_,i)=>flightAt(i*lapSeconds/8192))))"
+])
+outside = np.ones_like(h, dtype=bool)
+for pos in json.loads(track):
+    outside[round(pos["z"]/step)+size//2, round(pos["x"]/step)+size//2] = False
+distance = gaussian_filter(distance_transform_edt(outside)*step, 3)
+h -= (1-smooth((distance-480)/1830))*np.maximum(h+930, 0)
+# Sink the finite map edges into the inversion, beyond the flight corridor.
+border = np.minimum(np.arange(size), np.arange(size)[::-1])
+h -= (1-smooth(np.minimum.outer(border, border)/96))*np.maximum(h+930, 0)
 h = np.clip(h, -2200, 1640).astype(np.float32)
 # Horizon search supplies broad cast shadows from the NW and local sky
 # visibility. Bake once, instead of marching shadow rays for each fragment.

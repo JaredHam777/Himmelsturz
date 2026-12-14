@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {shelteredRooms} from './shelter.js'
 import {airspeed} from './weather.js'
+import {flightAt} from './circuit.js'
 
 const cloudSpan=768
 const cabinMaskMin=[-20,-10,-48],cabinMaskSpan=[40,20,96]
@@ -8,7 +9,16 @@ const vec3=values=>'vec3('+values.map(n=>n.toFixed(1)).join(',')+')'
 
 const cloudShader = `
   uniform float flightDistance, crossDrift, lightning;
+  uniform vec2 flightOrigin, flightBearing, upperCloudDrift;
   uniform highp sampler3D cloudMap, cabinMask;
+
+  vec2 mapDirection(vec2 shipXZ){
+    return mat2(flightBearing.x,flightBearing.y,-flightBearing.y,flightBearing.x)*shipXZ;
+  }
+
+  vec2 mapPosition(vec2 shipXZ){
+    return flightOrigin+mapDirection(shipXZ);
+  }
 
   float openAir(vec3 p){
     vec3 uv=(p-${vec3(cabinMaskMin)})/${vec3(cabinMaskSpan)};
@@ -48,7 +58,8 @@ const cloudShader = `
       for(int i=0;i<8;i++){
         if(i>=farSamples)break;
         vec3 p=cameraPosition+ray*(nearRange+(float(i)+.5)*farStep);
-        float field=textureLod(cloudMap,(p-drift)/vec3(480.,144.,${cloudSpan}.),0.).r;
+        vec2 horizonUV=(mapPosition(p.xz)-upperCloudDrift)/vec2(480.,${cloudSpan}.);
+        float field=textureLod(cloudMap,vec3(horizonUV.x,p.y/144.,horizonUV.y),0.).r;
         float edge=smoothstep(-115.,-25.,p.y)*(1.-smoothstep(42.,135.,p.y));
         float density=edge*smoothstep(.35,.70,field)*openAir(p);
         farDepth+=density;
@@ -67,11 +78,13 @@ const cloudShader = `
 `
 
 export const alpineAtmosphere = cloudShader+`
-  uniform float terrainTravel, cloudSeaFlow;
+  uniform vec2 lowCloudDrift;
   uniform sampler2D alpineDetail;
 
   vec3 alpineHaze(vec3 ray){
-    float glow=.4+.6*pow(max(dot(normalize(vec3(-.72,.12,-.8)),ray),0.),2.);
+    vec2 direction=mapDirection(ray.xz);
+    vec3 mapRay=vec3(direction.x,ray.y,direction.y);
+    float glow=.4+.6*pow(max(dot(normalize(vec3(-.72,.12,-.8)),mapRay),0.),2.);
     vec3 horizon=mix(vec3(.081,.125,.183),vec3(.166,.238,.332),glow);
     vec3 upper=vec3(.031,.049,.078);
     vec3 lower=vec3(.105,.161,.234);
@@ -81,7 +94,7 @@ export const alpineAtmosphere = cloudShader+`
 
   // Sample the same periodic cloud cover for sky rays and mountain fragments.
   vec2 alpineCloudUV(vec2 p){
-    return (p-vec2(crossDrift*2.8,cloudSeaFlow))/vec2(4608.,4096.);
+    return (mapPosition(p)-lowCloudDrift)/vec2(4608.,4096.);
   }
 
   vec2 rolls(vec2 uv,float lod){
@@ -157,7 +170,7 @@ const weatherShader = alpineAtmosphere+`
   uniform vec2 strikeCenter;
   uniform sampler2D channelMap, mountainLight;
 
-  // Patch over the photographed strike while keeping the ridge stationary.
+  // Patch over the photographed bolt so only simulated strikes are visible.
   vec3 alpineSky(vec2 uv,float bias){
     float upper=smoothstep(.485,.557,uv.y);
     float centre=mix(.288,.303,upper);
@@ -173,7 +186,8 @@ const weatherShader = alpineAtmosphere+`
 
   vec3 weather(vec3 direction,float bias){
     vec3 ray=normalize(direction);
-    float azimuth=fract(.5+atan(ray.x,-ray.z)/6.2831853);
+    vec2 directionXZ=mapDirection(ray.xz);
+    float azimuth=fract(.5+atan(directionXZ.x,-directionXZ.y)/6.2831853);
     float elevation=atan(ray.y,length(ray.xz));
     float height=.52+.73*elevation;
     // Lift the panorama's lower UV into the clean cloud portion of the image.
@@ -197,8 +211,7 @@ const weatherShader = alpineAtmosphere+`
     // Smaller eddies share the fog's world-space velocity, even directly overhead.
     if(height>.71){
       vec2 skyPoint=cameraPosition.xz+ray.xz*(164.-cameraPosition.y)/max(ray.y,.08);
-      skyPoint-=vec2(crossDrift,flightDistance);
-      vec2 uv=skyPoint/vec2(480.,${cloudSpan}.);
+      vec2 uv=(mapPosition(skyPoint)-upperCloudDrift)/vec2(480.,${cloudSpan}.);
       float field=textureLod(cloudMap,vec3(uv.x,.65,uv.y),0.).r;
       field+=.26*(textureLod(cloudMap,vec3(uv.x*5.,.1,uv.y*5.),0.).r-.5);
       vec3 overcast=mix(vec3(.012,.022,.043),vec3(.091,.13,.196),smoothstep(.31,.77,field));
@@ -330,8 +343,15 @@ export async function createStorm(scene){
   canvas.width=canvas.height=512
   const channel=new T.CanvasTexture(canvas)
   const distance={value:0}, flash={value:0}, strike={value:new T.Vector2()}
-  const volume={crossDrift:{value:0},flightDistance:distance,lightning:flash,cloudMap:{value:buildCloudMap()},cabinMask:{value:buildCabinMask()}}
-  const uniforms={...volume,alpineDetail:{value:detail},terrainTravel:{value:0},cloudSeaFlow:{value:0},strikeCenter:strike,
+  const initial=flightAt(0)
+  const volume={
+    crossDrift:{value:0},flightDistance:distance,lightning:flash,
+    flightOrigin:{value:new T.Vector2(initial.x,initial.z)},
+    flightBearing:{value:new T.Vector2(Math.cos(initial.heading),Math.sin(initial.heading))},
+    upperCloudDrift:{value:new T.Vector2()},
+    cloudMap:{value:buildCloudMap()},cabinMask:{value:buildCabinMask()}
+  }
+  const uniforms={...volume,alpineDetail:{value:detail},lowCloudDrift:{value:new T.Vector2()},strikeCenter:strike,
     channelMap:{value:channel},mountainLight:{value:panorama}}
   function bind(shader){
     Object.assign(shader.uniforms,uniforms)
@@ -393,12 +413,15 @@ export async function createStorm(scene){
   const strikeHeadings=[.50,.73,.18,.36,.91]
   let boltCycle=-1, previousTime=0
   function update(time,flashes=true,thunder,wind){
-    // The ship flies along -Z, so cloud features move past it along +Z.
+    // Cabin turbulence uses the ship frame. Distant cloud layers share
+    // the terrain frame and drift at wind speed independently of flight.
     distance.value=(wind?.aft??time*airspeed)%cloudSpan
     volume.crossDrift.value=wind?.across??0
-    const travel=time*airspeed%32768
-    uniforms.terrainTravel.value=travel
-    uniforms.cloudSeaFlow.value=travel+410*Math.sin(travel*Math.PI*2/32768)
+    const {x,z,heading}=flightAt(time)
+    volume.flightOrigin.value.set(x,z)
+    volume.flightBearing.value.set(Math.cos(heading),Math.sin(heading))
+    volume.upperCloudDrift.value.set((3.2*time)%480,(5.8*time)%cloudSpan)
+    uniforms.lowCloudDrift.value.set((1.7*time)%4608,(3.8*time)%4096)
     const cycle=Math.floor(time/8)
     const variant=cycle%strikeTimes.length
     const strikeTime=cycle*8+strikeTimes[variant]
